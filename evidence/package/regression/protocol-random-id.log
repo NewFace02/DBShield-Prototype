@@ -1,0 +1,21 @@
+SUMMARY: 13 passed, 0 failed
+
+----- STDERR -----
+test_candidate_rid_cannot_be_substituted_with_another_valid_row (__main__.RandomRecordIdentityTests) ... ok
+test_checkpoint_has_no_id_map_and_fresh_process_can_query (__main__.RandomRecordIdentityTests) ... ok
+test_client_identity_reaches_sc_emm_and_p2_unchanged (__main__.RandomRecordIdentityTests) ... ok
+test_direct_preparation_requires_the_client_identity_without_a_primary_key_map (__main__.RandomRecordIdentityTests) ... ok
+test_ds3_envelope_is_rejected_instead_of_guessing_identity (__main__.RandomRecordIdentityTests) ... ok
+test_entropy_source_is_32_byte_cryptographic_random (__main__.RandomRecordIdentityTests) ... ok
+test_equal_business_rows_have_independent_identities (__main__.RandomRecordIdentityTests) ... ok
+test_identity_is_encrypted_even_after_host_sc_emm_unmasking (__main__.RandomRecordIdentityTests) ... ok
+test_malformed_p1_identity_rejected_before_freshness_or_pending_changes (__main__.RandomRecordIdentityTests) ... ok
+test_missing_or_malformed_wire_identity_rejected_without_consuming_request (__main__.RandomRecordIdentityTests) ... ok
+test_remote_host_rpc_does_not_receive_random_identity (__main__.RandomRecordIdentityTests) ... ok
+test_repeated_rebuild_and_later_insert_preserve_original_binding (__main__.RandomRecordIdentityTests) ... ok
+test_small_primary_key_dictionary_no_longer_matches_rid (__main__.RandomRecordIdentityTests) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 16.029s
+
+OK

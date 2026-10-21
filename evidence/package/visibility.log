@@ -1,0 +1,56 @@
+{
+  "backend": "memory",
+  "real_remote_host": true,
+  "namespace": null,
+  "insert_search_calls": 0,
+  "lake_first": true,
+  "lake_locator_in_encrypted_db_row": true,
+  "plaintext_marker_hits": {
+    "raw_file": false,
+    "business_value": false,
+    "lake_row_id": false,
+    "random_record_id": false
+  },
+  "secret_key_material_in_host_view": false,
+  "raw_data_or_source_digest_in_disk_plaintext": false,
+  "secret_key_material_in_disk_plaintext": false,
+  "random_record_id_in_disk_plaintext": false,
+  "random_record_id_in_host_query_view": false,
+  "random_record_id_bits": 256,
+  "legacy_pk_attack_positive_control": true,
+  "business_pk_dictionary_matches": 0,
+  "query_plan_or_predicate_in_host_request": false,
+  "query_plan_result_matches": true,
+  "post_search_inner_payload_still_symmetric_ciphertext": true,
+  "extra_host_rows": 0,
+  "extra_host_keywords": 0,
+  "runtime_global_K1": false,
+  "long_term_row_maps": false,
+  "restart": true,
+  "counter_trace": [
+    {
+      "c": 0,
+      "invariant": true
+    },
+    {
+      "c": 1,
+      "invariant": true
+    },
+    {
+      "c": 2,
+      "invariant": true
+    }
+  ],
+  "paper_Q2_resolved": false,
+  "counter_numbering_user_approved": true,
+  "observed_remaining_leakage": {
+    "business_primary_key_enumerable_from_queried_rid": false,
+    "public_lake_object_addresses": true,
+    "lake_row_numbers_visible_at_lake_storage": true,
+    "ciphertext_lengths": true,
+    "operation_counts_and_access_patterns": true
+  },
+  "source_sha256": "42e1a15838192dd91bb26795fa5d07dc5b1df75138888dcc653edf2190b6b9b7",
+  "formal_leakage_security_proof": false,
+  "hardware_TEE_verified": false
+}

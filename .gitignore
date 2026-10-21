@@ -1,0 +1,32 @@
+# Python and local dependencies
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vendor/
+.pytest_cache/
+build/
+dist/
+*.egg-info/
+
+# Local credentials, runtime data and generated runs
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.bin
+logs/
+runtime/
+lake-data/
+blobs/
+lake_registry.json
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# evidence/ contains intentional, reviewed verification records.

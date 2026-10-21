@@ -1,0 +1,157 @@
+DBShield Phase 3/4.1 — 恶意 Host 测试（三性质分离）
+Python 3.9.6  |  cwd=G:\Encrypted_database
+backend: coincurve 21.0.0 (native)
+
+==========================================================================
+(A) 明文条件正确性：Enclave 不会返回不满足条件的行
+==========================================================================
+  PASS  基线：诚实 Host 下结果正确
+  ERROR in test_A_plaintext_soundness:
+
+==========================================================================
+(B) 单行数据完整性：返回的每一行都真实且未被改动
+==========================================================================
+  PASS  行权威存储是 EMM（清空 edb.rows 不影响查询）
+  ERROR in test_B_row_integrity:
+
+==========================================================================
+(C) 查询结果完备性：**本系统不提供**（如实记录）
+==========================================================================
+  PASS  基线：age∈[20,31] 返回 5 行
+  PASS  Cover 分解为 2 个节点（N[20,23] + N[24,31]）
+  ERROR in test_C_completeness_NOT_provided:
+
+==========================================================================
+块头 K2=H3(st)：对无能力第三方不可伪造，**对 Host 可伪造**
+==========================================================================
+  ERROR in test_block_header_forgeable_by_host:
+
+==========================================================================
+Phase 4.1：表级计数器 c_T 语义
+==========================================================================
+  PASS  Setup 后 c_T = 0
+  PASS  Setup 后查询集合为空
+  FAIL  c_T=0 时发放能力被拒绝（不退化到空前缀或全域）
+  PASS  c_T=0 时查询返回空结果（不发放任何 F2 能力）
+  PASS  第 1 批提交后 c_T = 1
+  PASS  查询集合为 {1}
+  PASS  已提交批次可检索
+  PASS  第 2 批提交后 c_T = 2
+  PASS  查询集合为 {1,2}
+  PASS  两批数据都能检索
+  PASS  stage 后 c_T 仍为 0（未提交）
+  PASS  [Phase 4.1.3] stage 后 Host 块数仍为 0（未提交数据不触达 Host）
+  PASS  [Phase 4.1.3] stage 后 Host EMM 仍为空
+  PASS  [Phase 4.1.3] stage 后 Host 索引关键词仍为 0
+  FAIL  [Phase 4.1.3] 未提交数据只在 Enclave 暂存区
+  PASS  未提交的下一轮状态不可检索（返回空）
+  PASS  未提交状态确实不在查询集合内
+  PASS  提交后数据才落 Host
+  PASS  提交后可检索
+  FAIL  abort 前暂存区有数据
+  PASS  abort 返回 True
+  PASS  [abort] Host 块数零变化
+  PASS  [abort] c_T 零变化
+  PASS  [abort] 暂存区已清空
+  PASS  [abort] 被放弃的记录查不到
+  PASS  [abort] 无暂存批次时 abort 返回 False
+
+==========================================================================
+3.0.1 重复主键必须被拒绝（不得静默覆盖）
+==========================================================================
+  FAIL  重复插入 id=1 被拒绝   <- 未抛出异常
+  FAIL  重复插入 id=2 被拒绝   <- 未抛出异常
+  FAIL  重复插入 id=3 被拒绝   <- 未抛出异常
+  FAIL  重复插入 id=4 被拒绝   <- 未抛出异常
+  FAIL  重复插入 id=5 被拒绝   <- 未抛出异常
+  FAIL  拒绝后 EDB/EMM/索引规模不变（无部分写入）   <- ((0, 5, 0), (0, 10, 0))
+  FAIL  原记录 id=1 未被覆盖   <- [{'id': 1, 'age': 20, 'score': 90}, {'id': 1, 'age': 20, 'score': 90}]
+  FAIL  原记录 id=2 未被覆盖   <- [{'id': 2, 'age': 22, 'score': 85}, {'id': 2, 'age': 22, 'score': 85}]
+  FAIL  原记录 id=3 未被覆盖   <- [{'id': 3, 'age': 25, 'score': 95}, {'id': 3, 'age': 25, 'score': 95}]
+  FAIL  原记录 id=4 未被覆盖   <- [{'id': 4, 'age': 21, 'score': 88}, {'id': 4, 'age': 21, 'score': 88}]
+  FAIL  原记录 id=5 未被覆盖   <- [{'id': 5, 'age': 28, 'score': 76}, {'id': 5, 'age': 28, 'score': 76}]
+  PASS  新主键 id=6 仍可插入
+  FAIL  被拒绝的插入不推进 Enclave update_counter   <- (11, 12)
+
+==========================================================================
+3.0.2 可信侧无明文缓存 + 状态常量级
+==========================================================================
+  PASS  可信侧不保存明文字段
+  FAIL  可信侧记录 100 条   <- {'K0': ('bytes', 0), 'sk_db': ('bytes', 32), 'sigma_cols': 3, 'sigma_tables': 1, 'trusted_rows': 0, 'trusted_bytes': 769, 'holds_plaintext_fields': False}
+  PASS  100 条记录的可信侧状态 < 200 字节/条
+  PASS  SecretState 内不存在明文标量容器（label_to_content 已消除）
+  PASS  SecretState 不再有 label_to_content 属性
+  PASS  越域值被 OutOfDomainError 拒绝
+  PASS  int64 溢出值被拒绝
+
+==========================================================================
+Host 侧无明文（回归）
+==========================================================================
+  PASS  块存储不含明文字段值的 4/8 字节编码
+  PASS  可信侧不保存明文字段
+  PASS  Host 不持有 K1 / sk_db
+
+==========================================================================
+SUMMARY: 37 passed, 20 failed
+==========================================================================
+FAILURES:
+  - test_A_plaintext_soundness   <- unhandled exception
+  - test_B_row_integrity   <- unhandled exception
+  - test_C_completeness_NOT_provided   <- unhandled exception
+  - test_block_header_forgeable_by_host   <- unhandled exception
+  - c_T=0 时发放能力被拒绝（不退化到空前缀或全域）
+  - [Phase 4.1.3] 未提交数据只在 Enclave 暂存区
+  - abort 前暂存区有数据
+  - 重复插入 id=1 被拒绝   <- 未抛出异常
+  - 重复插入 id=2 被拒绝   <- 未抛出异常
+  - 重复插入 id=3 被拒绝   <- 未抛出异常
+  - 重复插入 id=4 被拒绝   <- 未抛出异常
+  - 重复插入 id=5 被拒绝   <- 未抛出异常
+  - 拒绝后 EDB/EMM/索引规模不变（无部分写入）   <- ((0, 5, 0), (0, 10, 0))
+  - 原记录 id=1 未被覆盖   <- [{'id': 1, 'age': 20, 'score': 90}, {'id': 1, 'age': 20, 'score': 90}]
+  - 原记录 id=2 未被覆盖   <- [{'id': 2, 'age': 22, 'score': 85}, {'id': 2, 'age': 22, 'score': 85}]
+  - 原记录 id=3 未被覆盖   <- [{'id': 3, 'age': 25, 'score': 95}, {'id': 3, 'age': 25, 'score': 95}]
+  - 原记录 id=4 未被覆盖   <- [{'id': 4, 'age': 21, 'score': 88}, {'id': 4, 'age': 21, 'score': 88}]
+  - 原记录 id=5 未被覆盖   <- [{'id': 5, 'age': 28, 'score': 76}, {'id': 5, 'age': 28, 'score': 76}]
+  - 被拒绝的插入不推进 Enclave update_counter   <- (11, 12)
+  - 可信侧记录 100 条   <- {'K0': ('bytes', 0), 'sk_db': ('bytes', 32), 'sigma_cols': 3, 'sigma_tables': 1, 'trusted_rows': 0, 'trusted_bytes': 769, 'holds_plaintext_fields': False}
+
+----- STDERR -----
+Traceback (most recent call last):
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 523, in main
+    fn()
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 134, in test_A_plaintext_soundness
+    tok_out = encl.issue_range_token("age", 22, 22)          # 区间外（age=22）
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 971, in issue_range_token
+    raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
+dbshield.roles.F1AuthorizationError: missing Client F1 output; no trusted fallback
+Traceback (most recent call last):
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 523, in main
+    fn()
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 203, in test_B_row_integrity
+    got = ids(client.query_range(encl, host, "age", 20, 31))
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 1428, in query_range
+    return enclave.process_block_entries(column, lo, hi, entries, payloads)
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 1017, in process_block_entries
+    envelope = self._unmask_row(payload, entry.rtk)
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 995, in _unmask_row
+    raise ValueError(f"payload is not a live row (op={op!r})")
+ValueError: payload is not a live row (op='del')
+Traceback (most recent call last):
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 523, in main
+    fn()
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 253, in test_C_completeness_NOT_provided
+    st2431 = st_of(encl, "age", 24, 31)
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 118, in st_of
+    tok = encl.issue_range_token(column, lo, hi)
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 971, in issue_range_token
+    raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
+dbshield.roles.F1AuthorizationError: missing Client F1 output; no trusted fallback
+Traceback (most recent call last):
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 523, in main
+    fn()
+  File "G:\Encrypted_database\project\tests\test_malicious_host.py", line 291, in test_block_header_forgeable_by_host
+    tok = encl.issue_range_token("age", 20, 23)
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 971, in issue_range_token
+    raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
+dbshield.roles.F1AuthorizationError: missing Client F1 output; no trusted fallback

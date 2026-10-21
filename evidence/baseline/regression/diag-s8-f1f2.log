@@ -1,0 +1,58 @@
+==========================================================================
+Q1. Are crypto.prf and the cprf leaf the SAME function under one key?
+==========================================================================
+  x in 1..1024 where crypto.prf(K,x) == cprf leaf(K,x): []
+  crypto.prf(K,1) = c364f4c75321aa066e14c70f278de6c78e9d4285dc2ec934de3ca9c7dc3d749f
+  cprf leaf (K,1) = b709088c39c0968c195b0adc4acf1833274b29849532c59c9ca24d99f4c6b805
+  -> same byte length (32), different functions; NOT interchangeable as tags.
+
+==========================================================================
+Q2. Authorization entanglement when F1 and F2 share one key on one tree
+==========================================================================
+  F1-only holder (tables {5,6,7}) can evaluate the SAME indices as F2:
+    x=5: eval(f1_ck,x)==eval(f2_ck,x)==eval_master(K,x): True
+    x=6: eval(f1_ck,x)==eval(f2_ck,x)==eval_master(K,x): True
+    x=7: eval(f1_ck,x)==eval(f2_ck,x)==eval_master(K,x): True
+  F2-only holder (counters 1..8) can evaluate F1's table ids 1..8:
+    eval(f2_ck, 5) is bytes: True
+  -> the constraint lives on TREE INDICES, not on a logical F1/F2 domain.
+     A single GGMCPRF instance + one key cannot express two independent scopes.
+
+==========================================================================
+Q3. Does a public domain tag on top of the leaf seed fix it?  NO.
+==========================================================================
+  Define F(domain,x) = crypto.hash_bytes(domain, leaf_seed(K,x)).
+  An F1-constrained holder still reproduces F2 for its own indices:
+    x=5: hash_bytes('F2-counter', eval(f1,x)) == master path: True
+    x=6: hash_bytes('F2-counter', eval(f1,x)) == master path: True
+    x=7: hash_bytes('F2-counter', eval(f1,x)) == master path: True
+  -> hashing with a public tag adds NO authorization separation; only key or
+     index-space separation does.
+
+==========================================================================
+Q4. Fix A: separate keys derived with crypto.prf as a KDF
+==========================================================================
+  len(k_f1) = 32  len(k_f2) = 32  -> GGMCPRF._check_key OK
+  cross-key value equality at any x: False
+  a key-1 constrained key cannot produce key-2 values: True
+  -> scopes are now independent; crypto.prf serves only as the KDF, never as the
+     constrained function (it has no constrain interface at all).
+
+==========================================================================
+Q5. Fix B: one key, one tree, DISJOINT index spaces (F2 low, F1 high)
+==========================================================================
+  tables at [513, 514, 515]  counters at 1..512
+  table-scoped key reaches a counter index: False
+  counter-scoped key reaches a table index : False
+  BUT constrain_prefix(K, 600) would authorize tables 513..600 too:
+    eval(prefix600, 513) is bytes: True  <- upper layer MUST clamp c <= L_C
+
+==========================================================================
+Q6. Output-domain compatibility (paper: F1 -> Z_p, F2 -> {0,1}^lambda)
+==========================================================================
+  cprf leaf length is always 32; crypto.prf out_len is 1..32 (32 -> byte-compatible)
+    crypto.prf(K, b'x', out_len=16) -> 16 bytes; differs from the 32-byte leaf
+    crypto.prf(K, b'x', out_len=32) -> 32 bytes; matches leaf width
+  Neither returns a Z_p element: a 32-byte string must be reduced/mapped to Z_p
+  (SME F1 leg) by the upper layer; that mapping is public and lossy, so it does not
+  create or remove authorization separation.

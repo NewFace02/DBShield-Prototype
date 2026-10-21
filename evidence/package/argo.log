@@ -1,0 +1,12 @@
+{
+  "argo": {
+    "source": "data/argo/D13857_001.nc",
+    "records": 32,
+    "encrypted_query_matches": true,
+    "object_sha256": "f20e7ba5a08e21943f9c6d6b8b60fc0d2442936a2ed46c4353926753c744b7f5",
+    "restart": true,
+    "lake_locator_in_encrypted_row": true,
+    "insert_performs_search": false,
+    "conjunctive_plan_aggregate_matches": true
+  }
+}

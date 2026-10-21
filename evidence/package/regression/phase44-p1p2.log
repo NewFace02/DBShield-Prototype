@@ -1,0 +1,204 @@
+DBShield Phase 4.4 —— P1/P2 动态更新协议集成
+Python 3.9.25  |  cwd=/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021
+backend: coincurve 21.0.0 (native)
+
+==========================================================================
+模块自检 p1p2.self_check()
+==========================================================================
+  PASS  p1p2.self_check.group_identity_holds
+  PASS  p1p2.self_check.identity_is_not_a_valid_rho
+  PASS  p1p2.self_check.p1_message_uses_1_plus_f_not_c_T
+  PASS  p1p2.self_check.trusted_f_map_absent_from_state
+
+==========================================================================
+E1 初始化：c_T=0 / SME committed=0 / ct_DB 解密=[0]
+==========================================================================
+  FAIL  模块 docstring 声明实现 P1/P2 的 l.1–52
+  PASS  c_T = 0
+  PASS  SME committed = 0
+  PASS  query_states 为空（无已提交批次）
+  PASS  ct_DB 解密为 [0]（群元素比较）
+  PASS  cr 是因子点（33 字节）
+  ERROR in test_e1_initialization:
+
+==========================================================================
+E2 第一次批量更新：3 条记录 -> c_T=1，全部可检索
+==========================================================================
+  ERROR in test_e2_first_batch:
+
+==========================================================================
+E3 第二次更新：+1 条 -> c_T=2，age=22 返回 id=2,4
+==========================================================================
+  PASS  第一批后 c_T = 1
+  PASS  第二批后 c_T = 2
+  PASS  SME committed = 2
+  PASS  密文解密对应 [2]（群元素比较）
+  PASS  不变量成立
+  PASS  age=22 返回 id=2 和 id=4
+  PASS  id=4 可查询
+  PASS  查询授权集合 = {1,2}
+  PASS  授权范围**不含**轮次 3
+  ERROR in test_e3_second_batch:
+
+==========================================================================
+E4 多表：表级计数独立（SME 计数器层真实多表）
+==========================================================================
+  PASS  初始三表全 0
+  PASS  A 自增后 A=1/B=0/C=0
+  PASS  批量增量的 affected_slots = {A,C}
+  PASS  批量增量每槽位增量为 1
+  PASS  批量增量验证通过
+  PASS  一次批量后 A=2/B=0/C=1（B 未被涉及）
+  PASS  表级可信计数独立
+  PASS  B 三次后 A=2/B=3/C=1（A、C 不受影响）
+  PASS  数据库层 P2 的 tables 分组只含本表
+  PASS  [如实] 当前数据库层 Schema 为**单表**（Phase 4.5 才多表）
+
+==========================================================================
+E5 授权值异常：伪造 f / 错误表 / 错误群点 / 旧 seq_u
+==========================================================================
+  PASS  无 k_C -> F1AuthorizationError
+  PASS  k_C 不含目标表 -> F1AuthorizationError
+  FAIL  伪造 f -> P1 群元素校验失败（F1VerificationError）
+  FAIL  错误 [ρ] -> 校验失败
+  PASS  槽位集合不符 -> P1P2Error
+  PASS  首次 seq_u 被接受
+  PASS  同一 seq_u 重放 -> StaleSeqError
+  ERROR in test_e5_authorization_failures:
+
+==========================================================================
+E6 事务异常：失败必须整体回滚，不留半提交
+==========================================================================
+  PASS  [P1 失败] c_T 未变
+  PASS  [P1 失败] SME committed 未变
+  PASS  [P1 失败] Host 无块写入
+  FAIL  [P1 失败] 待处理队列为空
+  FAIL  [EDB 失败] P2 抛错
+  PASS  [EDB 失败] c_T 回滚
+  PASS  [EDB 失败] SME committed 回滚
+  PASS  [EDB 失败] Host 块回滚
+  PASS  [EDB 失败] Host EMM 回滚
+  FAIL  [EDB 失败] 待处理队列保留（可重试）
+  PASS  [EDB 失败] 不变量仍成立
+  ERROR in test_e6_transaction_failures:
+
+==========================================================================
+任务 A：Manager 可信 f_T 初始化与边界
+==========================================================================
+  ERROR in test_trusted_f_boundary:
+
+==========================================================================
+任务 D：三类计数状态统一不变量
+==========================================================================
+  PASS  提交后不变量成立
+  PASS  ① TableCounter.c_T == SME committed
+  PASS  ② Dec(sk,cr,ct_DB) == [c_T]
+  PASS  [检测] cr 与 ct_DB 不同步 -> 被检出
+  PASS  [检测] cr 被改 -> 被检出
+  PASS  [检测] committed 与 c_T 不符 -> 被检出
+  PASS  恢复后不变量重新成立
+
+==========================================================================
+论文 Algorithm 2 结构性断言
+==========================================================================
+  PASS  l.10 的 f = [m_T]-[c_T]-[1] 与 [c_T+1+f] 等价（真实群运算）
+  ERROR in test_paper_structural_assertions:
+
+==========================================================================
+P2 批量构建优化：块内容与逐条构建**逻辑等价**
+==========================================================================
+  PASS  build_block 是**非确定性**的（随机 nonce，符合设计）
+  ERROR in test_p2_batch_build_equivalence:
+
+==========================================================================
+回归：模拟模式仍可用，且 SME 模式守卫仍在
+==========================================================================
+  FAIL  默认模式为 simulated
+  PASS  模拟模式 INSERT/查询正常
+  PASS  模拟模式 c_T 正常推进
+  PASS  SME 模式下旧 commit_batch() 仍被拒绝（守卫未删除）
+  PASS  P1/P2 路径可以合法推进 c_T
+  FAIL  模拟模式下 P1 被拒绝（无 ct_DB）
+
+==========================================================================
+SUMMARY: 54 passed, 16 failed
+==========================================================================
+FAILURES:
+  - 模块 docstring 声明实现 P1/P2 的 l.1–52
+  - test_e1_initialization   <- unhandled exception
+  - test_e2_first_batch   <- unhandled exception
+  - test_e3_second_batch   <- unhandled exception
+  - 伪造 f -> P1 群元素校验失败（F1VerificationError）
+  - 错误 [ρ] -> 校验失败
+  - test_e5_authorization_failures   <- unhandled exception
+  - [P1 失败] 待处理队列为空
+  - [EDB 失败] P2 抛错
+  - [EDB 失败] 待处理队列保留（可重试）
+  - test_e6_transaction_failures   <- unhandled exception
+  - test_trusted_f_boundary   <- unhandled exception
+  - test_paper_structural_assertions   <- unhandled exception
+  - test_p2_batch_build_equivalence   <- unhandled exception
+  - 默认模式为 simulated
+  - 模拟模式下 P1 被拒绝（无 ct_DB）
+
+----- STDERR -----
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 725, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 141, in test_e1_initialization
+    f_T = trusted_f_for(encl._st, tid)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/p1p2.py", line 168, in trusted_f_for
+    raise NotImplementedError("Enclave-side scalar F1 tables have been removed")
+NotImplementedError: Enclave-side scalar F1 tables have been removed
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 725, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 167, in test_e2_first_batch
+    f_T = trusted_f_for(encl._st, tid)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/p1p2.py", line 168, in trusted_f_for
+    raise NotImplementedError("Enclave-side scalar F1 tables have been removed")
+NotImplementedError: Enclave-side scalar F1 tables have been removed
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 725, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 248, in test_e3_second_batch
+    tok = encl.issue_range_token("age", 22, 22)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 971, in issue_range_token
+    raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
+dbshield.roles.F1AuthorizationError: missing Client F1 output; no trusted fallback
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 725, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 376, in test_e5_authorization_failures
+    ct_shifted=req4.ct_shifted, f_client=req4.f_client,
+AttributeError: 'P1Request' object has no attribute 'f_client'
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 725, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 438, in test_e6_transaction_failures
+    rep = enclave_p2_maintain(encl, host)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/p1p2.py", line 404, in enclave_p2_maintain
+    raise P1P2Error("P2 requires a distinct consistent f_T for each table")
+dbshield.p1p2.P1P2Error: P2 requires a distinct consistent f_T for each table
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 725, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 499, in test_trusted_f_boundary
+    f_T = trusted_f_for(st, tid)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/p1p2.py", line 168, in trusted_f_for
+    raise NotImplementedError("Enclave-side scalar F1 tables have been removed")
+NotImplementedError: Enclave-side scalar F1 tables have been removed
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 725, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 591, in test_paper_structural_assertions
+    f_T = trusted_f_for(encl_s._st, tid)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/p1p2.py", line 168, in trusted_f_for
+    raise NotImplementedError("Enclave-side scalar F1 tables have been removed")
+NotImplementedError: Enclave-side scalar F1 tables have been removed
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 725, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase44_p1p2.py", line 678, in test_p2_batch_build_equivalence
+    for st, ents in encl._st.blocks_entries.items():
+AttributeError: 'SecretState' object has no attribute 'blocks_entries'

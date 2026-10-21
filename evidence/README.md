@@ -1,0 +1,9 @@
+# 验证记录
+
+- baseline/regression.json 与 regression/*.log：整理后的来源工作区Windows全量35套件。22通过、13失败，1521项通过、129项失败，与整理前各套件结果相同。
+- baseline/protocol-windows*、protocol-linux*：此前Windows/Linux协议专项各67项。
+- baseline/visibility-postgresql.json 与 integration.json：此前真实PostgreSQL、独立Host和Argo验证。
+- baseline/prior-source-manifest.json：此前验证时的部分源码摘要；交付全部文件以根目录MANIFEST.json为准。
+- package/：复制后的独立交付目录实跑证据，具体命令和环境见 verification.json。
+
+baseline文件保留原始内容，因此JSON中的log路径、堆栈中的绝对路径仍指向来源工作区；对应日志按原套件名收录在相邻目录。它们不是运行依赖。跳过的可选依赖测试不算验证通过。测试驱动中保存输入和预期结果用于对拍，不参与Client、Host或可信端的运行时求值。

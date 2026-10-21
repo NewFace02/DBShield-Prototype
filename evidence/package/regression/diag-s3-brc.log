@@ -1,0 +1,117 @@
+==========================================================================
+A. exhaustive cover() verification, every range, k = 0..10
+==========================================================================
+  k= 0 L=    1 ranges=      1 problems=0  OK
+  k= 1 L=    2 ranges=      3 problems=0  OK
+  k= 2 L=    4 ranges=     10 problems=0  OK
+  k= 3 L=    8 ranges=     36 problems=0  OK
+  k= 4 L=   16 ranges=    136 problems=0  OK
+  k= 5 L=   32 ranges=    528 problems=0  OK
+  k= 6 L=   64 ranges=   2080 problems=0  OK
+  k= 7 L=  128 ranges=   8256 problems=0  OK
+  k= 8 L=  256 ranges=  32896 problems=0  OK
+  k= 9 L=  512 ranges= 131328 problems=0  OK
+  k=10 L= 1024 ranges= 524800 problems=0  OK
+  total problems: 0   (34.1s)
+
+==========================================================================
+B. exhaustive path() verification, k = 0..10
+==========================================================================
+  k= 0 L=    1 values=    1 problems=0  OK
+  k= 1 L=    2 values=    2 problems=0  OK
+  k= 2 L=    4 values=    4 problems=0  OK
+  k= 3 L=    8 values=    8 problems=0  OK
+  k= 4 L=   16 values=   16 problems=0  OK
+  k= 5 L=   32 values=   32 problems=0  OK
+  k= 6 L=   64 values=   64 problems=0  OK
+  k= 7 L=  128 values=  128 problems=0  OK
+  k= 8 L=  256 values=  256 problems=0  OK
+  k= 9 L=  512 values=  512 problems=0  OK
+  k=10 L= 1024 values= 1024 problems=0  OK
+
+==========================================================================
+C. non-zero / negative domain origins (alignment is offset-dependent)
+==========================================================================
+  domain=[5,20] k=4 ranges=136 problems=0  OK
+     path problems: 0
+  domain=[7,14] k=3 ranges=36 problems=0  OK
+     path problems: 0
+  domain=[-4,3] k=3 ranges=36 problems=0  OK
+     path problems: 0
+  domain=[-1,2] k=2 ranges=10 problems=0  OK
+     path problems: 0
+  domain=[100,131] k=5 ranges=528 problems=0  OK
+     path problems: 0
+  domain=[3,66] k=6 ranges=2080 problems=0  OK
+     path problems: 0
+
+==========================================================================
+D. domain validation, height, aliases, _children
+==========================================================================
+  BRCDomain(0,3).height                        -> 2
+  BRCDomain(0,0).height                        -> 0
+  BRCDomain(0,0).size                          -> 1
+  path(BRCDomain(0,0),0)                       -> (BRCNode(lo=0, hi=0),)
+  cover(BRCDomain(0,0),0,0)                    -> (BRCNode(lo=0, hi=0),)
+  BRCDomain(5,5)                               -> BRCDomain(lo=5, hi=5)
+  BRCDomain(0, 2)                              -> ValueError: strict BRC domain size must be a power of two, got 3; encode/pad the application domain first
+  BRCDomain(0, 4)                              -> ValueError: strict BRC domain size must be a power of two, got 5; encode/pad the application domain first
+  BRCDomain(0, 6)                              -> ValueError: strict BRC domain size must be a power of two, got 7; encode/pad the application domain first
+  BRCDomain(0, 8)                              -> ValueError: strict BRC domain size must be a power of two, got 9; encode/pad the application domain first
+  BRCDomain(1, 3)                              -> ValueError: strict BRC domain size must be a power of two, got 3; encode/pad the application domain first
+  BRCDomain(0, 1)                              -> BRCDomain(lo=0, hi=1)
+  BRCDomain(2, 1)                              -> ValueError: domain lower bound must not exceed upper bound
+  cover(dom,3,2) reversed                      -> ValueError: query lower bound must not exceed upper bound
+  cover(dom,-1,3) out of domain                -> ValueError: query [-1, 3] is outside domain [0, 7]
+  cover(dom,0,8) out of domain                 -> ValueError: query [0, 8] is outside domain [0, 7]
+  path(dom,8) out of domain                    -> ValueError: value 8 is outside domain [0, 7]
+  path(dom,-1)                                 -> ValueError: value -1 is outside domain [0, 7]
+  path(dom,True) -> uses bool as 1             -> TypeError: value must be int (not bool/float), got bool=True
+  path(dom,1.5) float value                    -> TypeError: value must be int (not bool/float), got float=1.5
+  cover(dom,1.5,3) float range                 -> TypeError: query lower bound must be int (not bool/float), got float=1.5
+  _children(leaf)                              -> ValueError: leaf nodes do not have children
+  _children(BRCNode(1,2)) non-dyadic           -> (BRCNode(lo=1, hi=1), BRCNode(lo=2, hi=2))
+  BRCNode(3,2) invalid                         -> ValueError: invalid node interval [3, 2]
+  BRCNode(1,2).is_leaf                         -> False
+  Path is path / Cover is cover                -> (True, True)
+  cover(dom,1,1) single value                  -> (BRCNode(lo=1, hi=1),)
+  cover(dom,0,7) full domain                   -> (BRCNode(lo=0, hi=7),)
+
+  -- height() uses log2(float) for huge domains; sweep all powers of two
+     powers 2^0..2^1023 with wrong height: [] count 0
+     BRCDomain(0, 2**1024 - 1).height -> 1024
+     (construction itself succeeds: 2**1024 is a power of two)
+
+==========================================================================
+E. paper example check (TDAG Fig.1, domain [0,7])
+==========================================================================
+  cover(2,5) = [b'N[2,3]', b'N[4,5]']  paper: N[2,3] and N[4,5]
+  cover(1,7) = [b'N[1,1]', b'N[2,3]', b'N[4,7]']  paper: N[1], N[2,3], N[4,7]
+  path(3)    = [b'N[0,7]', b'N[0,3]', b'N[2,3]', b'N[3,3]']  docstring: [0,7],[0,3],[2,3],[3,3]
+
+==========================================================================
+F. labels: injectivity, canonicality, non-tree nodes
+==========================================================================
+  tree nodes labelled: 4095; distinct labels: 4095; collisions: []
+  label round-trip parse of every label: True
+  sample labels: [b'N[0,7]', b'N[2,3]', b'N[-1,0]', b'N[10,10]']
+  non-tree node BRCNode(1,2).label() = b'N[1,2]' (constructible, not a node of any power-of-two domain)
+  cross-domain: BRCDomain(0,7) node [0,3] label == BRCDomain(0,15) node [0,3] label -> True
+  same label always denotes the same VALUE interval, so the collision is
+  value-consistent; but it is NOT session/field/table-scoped (see integration grep).
+
+==========================================================================
+G. query semantics: v in Q  <=>  some cover node contains v
+==========================================================================
+  exhaustive k<=7 mismatches: [] count 0
+
+==========================================================================
+H. covered_values ordering / duplication semantics
+==========================================================================
+  cover(2,5) -> covered_values: (2, 3, 4, 5)
+  cover(0,7) -> covered_values: (0, 1, 2, 3, 4, 5, 6, 7)
+  overlapping nodes [0,3],[2,5] -> (0, 1, 2, 3, 2, 3, 4, 5) (duplicated, unsorted)
+  reversed nodes [4,5],[2,3] -> (4, 5, 2, 3) (not globally sorted)
+  empty: ()
+
+TOTAL TIME 38.0s

@@ -1,0 +1,63 @@
+{
+ "environment": {
+  "ok": true,
+  "backend": "coincurve 21.0.0 (native, 2 个扩展文件, 符号探测=OK)",
+  "python": "3.9.6",
+  "platform": "Windows-10-10.0.26200-SP0"
+ },
+ "suites": [
+  {
+   "name": "protocol-insert",
+   "path": "project/tests/test_protocol_insert_20261021.py",
+   "phase": "整改",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 26,
+   "failed": 0,
+   "min_checks": 26,
+   "duration_s": 9.987,
+   "log": "logs\\implementation-20261021c\\protocol\\protocol-insert.log",
+   "reasons": []
+  },
+  {
+   "name": "protocol-followup",
+   "path": "project/tests/test_protocol_followup_20261021.py",
+   "phase": "整改",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 28,
+   "failed": 0,
+   "min_checks": 28,
+   "duration_s": 34.963,
+   "log": "logs\\implementation-20261021c\\protocol\\protocol-followup.log",
+   "reasons": []
+  },
+  {
+   "name": "protocol-random-id",
+   "path": "project/tests/test_random_record_id_20261021.py",
+   "phase": "整改",
+   "kind": "assert",
+   "ok": false,
+   "exit_code": 1,
+   "passed": 12,
+   "failed": 1,
+   "min_checks": 13,
+   "duration_s": 4.465,
+   "log": "logs\\implementation-20261021c\\protocol\\protocol-random-id.log",
+   "reasons": [
+    "退出码 1 != 0",
+    "内部检查有 1 项失败",
+    "检查项 12 < 期望下限 13（可能有断言被删除/跳过）"
+   ]
+  }
+ ],
+ "totals": {
+  "suites_passed": 2,
+  "suites_failed": 1,
+  "checks_passed": 66,
+  "checks_failed": 1,
+  "duration_s": 49.416
+ }
+}

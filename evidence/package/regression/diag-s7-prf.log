@@ -1,0 +1,3 @@
+distinct (key, values) pairs yielding a repeated digest:
+  explained by HMAC zero-padding equivalence : 161
+  GENUINE unexplained collisions            : 0 []

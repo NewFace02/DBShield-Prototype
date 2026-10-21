@@ -1,0 +1,11 @@
+  BRCNode(  0,  3)  valid root               -> RETURNED 4b4b4b4b4b4b4b4b
+  BRCNode(  0,  1)  valid left child         -> RETURNED f7758a2bf8361896
+  BRCNode(  2,  3)  valid right child        -> RETURNED ed9e16eb5d489365
+  BRCNode(  1,  1)  valid leaf               -> RETURNED 807d1a6b5e7e9e59
+  BRCNode(  0,  2)  non-dyadic, inside       -> RAISED ValueError target is not a valid GGM tree node
+  BRCNode(  1,  2)  non-dyadic, inside       -> RAISED ValueError target is not a valid GGM tree node
+  BRCNode( -1,  0)  lo below domain          -> RAISED ValueError target node [-1,0] is not a valid node of domain [0,3]
+  BRCNode(  4,  4)  lo above domain          -> RAISED ValueError target node [4,4] is not a valid node of domain [0,3]
+  BRCNode(  4,  7)  fully above domain       -> RAISED ValueError target node [4,7] is not a valid node of domain [0,3]
+  BRCNode( -4, -1)  fully below domain       -> RAISED ValueError target node [-4,-1] is not a valid node of domain [0,3]
+  BRCNode(  0,  7)  spans past domain        -> RAISED ValueError target node [0,7] is not a valid node of domain [0,3]

@@ -1,0 +1,4 @@
+# Versions used for the current protocol acceptance tests.
+coincurve==21.0.0
+cryptography==46.0.3
+cffi==2.0.0

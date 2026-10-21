@@ -1,0 +1,23 @@
+{
+  "stage": "prototype",
+  "inserted": 2,
+  "committed_batches": 1,
+  "query_rows": [
+    {
+      "id": 13,
+      "value": 42
+    },
+    {
+      "id": 14,
+      "value": 55
+    }
+  ],
+  "aggregate": {
+    "n": 2,
+    "total": 97
+  },
+  "raw_file_sha256_matches": true,
+  "restart_query_matches": true,
+  "real_remote_host": true,
+  "hardware_tee": false
+}

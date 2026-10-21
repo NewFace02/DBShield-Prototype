@@ -1,0 +1,337 @@
+"""Algorithm 3: Client query parsing, one qt, candidate filtering and plan F.
+
+F is a declarative plan, never executable Python/pickle. Supported computation:
+conjunctions, projections, equijoins, grouping, Count/Sum/Avg/Min/Max. All row
+collections below belong to this query only and are discarded on return.
+"""
+from __future__ import annotations
+
+import itertools
+
+
+def canonical_capabilities(capabilities):
+    """qtk is a set: duplicate clauses and BRC traversal order are not sent."""
+    unique={}
+    for cap in capabilities:
+        key=(cap.c,cap.domain_size,tuple((n.lo,n.hi,n.seed) for n in cap.ck.nodes))
+        unique[key]=cap
+    return tuple(unique[key] for key in sorted(unique))
+
+
+def prepare(schemas, where=(), select=None, aggregates=None, group_by=(), joins=(), distinct=False):
+    """Client-side translation into F and basic queries (public schema only)."""
+    schemas = list(schemas)
+    by_name = {s.table_name: s for s in schemas}
+    if not schemas or len(by_name) != len(schemas):
+        raise ValueError("query needs distinct source tables")
+
+    def reference(value):
+        if isinstance(value, str):
+            if '.' in value:
+                name, column = value.split('.', 1)
+                schema = by_name[name]
+            elif len(schemas) == 1:
+                schema, column = schemas[0], value
+            else:
+                raise ValueError("qualify columns in a multi-table query")
+        else:
+            name, column = value
+            schema = by_name[name.table_name if hasattr(name, 'table_name') else name]
+        if column not in schema.columns:
+            raise ValueError("unknown query column")
+        return dict(table_id=schema.table_id.hex(), column=column)
+
+    predicates = []
+    for item in where:
+        column, op, *args = item
+        ref = reference(column)
+        if op.lower() == 'between':
+            if len(args) != 2:
+                raise ValueError("between requires two bounds")
+        elif op not in ('=', '==', '!=', '<', '<=', '>', '>=') or len(args) != 1:
+            raise ValueError("unsupported predicate")
+        if any(type(v) is not int for v in args):
+            raise TypeError("query values must be integers")
+        predicates.append(dict(ref, op=op.lower(), args=args))
+    if select is None and len(schemas)>1:
+        select=[s.table_name+'.'+c for s in schemas for c in s.columns]
+    selections = None if select is None else [dict(reference(c), alias=c if isinstance(c,str) else c[1]) for c in select]
+    aggregate_plan = []
+    for alias, (op, column) in (aggregates or {}).items():
+        if not isinstance(alias, str) or not alias or op.lower() not in ('count','sum','avg','min','max'):
+            raise ValueError("unsupported aggregate")
+        ref = None if column == '*' and op.lower() == 'count' else reference(column)
+        aggregate_plan.append(dict(alias=alias, op=op.lower(), field=ref))
+    plan = dict(sources=[s.table_id.hex() for s in schemas],
+                select=selections, aggregates=aggregate_plan,
+                group_by=[dict(reference(c), alias=c if isinstance(c,str) else c[1]) for c in group_by],
+                joins=[dict(left=reference(a),right=reference(b)) for a,b in joins], distinct=bool(distinct))
+    return plan, predicates
+
+
+def validate(plan, predicates, worlds):
+    if set(plan) != {'sources','select','aggregates','group_by','joins','distinct'}:
+        raise ValueError("invalid computation plan fields")
+    sources = plan['sources']
+    if not sources or len(set(sources)) != len(sources) or any(bytes.fromhex(t) not in worlds for t in sources):
+        raise ValueError("unknown or duplicate query source")
+    if type(plan['distinct']) is not bool:
+        raise ValueError("invalid distinct option")
+
+    def ref(r):
+        if r['table_id'] not in sources or r['column'] not in worlds[bytes.fromhex(r['table_id'])].schema.columns:
+            raise ValueError("plan references a column outside its sources")
+
+    aliases = []
+    for r in (plan['select'] or []) + plan['group_by']:
+        ref(r)
+        if not isinstance(r['alias'],str) or not r['alias']:
+            raise ValueError("invalid projection alias")
+    for a in plan['aggregates']:
+        if a['op'] not in ('count','sum','avg','min','max') or not isinstance(a['alias'],str):
+            raise ValueError("invalid aggregate")
+        if a['field'] is not None: ref(a['field'])
+        elif a['op'] != 'count': raise ValueError("only Count accepts *")
+        aliases.append(a['alias'])
+    aliases += [r['alias'] for r in plan['group_by']]
+    if len(set(aliases)) != len(aliases): raise ValueError("duplicate result aliases")
+    if plan['select'] is not None and len({r['alias'] for r in plan['select']}) != len(plan['select']):
+        raise ValueError("duplicate projection aliases")
+    if plan['aggregates'] and plan['select'] is not None:
+        raise ValueError("use group_by for aggregate grouping columns")
+    if plan['group_by'] and not plan['aggregates']:
+        raise ValueError("group_by requires aggregate output")
+    for j in plan['joins']: ref(j['left']); ref(j['right'])
+    for p in predicates:
+        ref(p)
+        if p['op'] not in ('=','==','!=','<','<=','>','>=','between'):
+            raise ValueError("invalid predicate operator")
+        if len(p['args']) != (2 if p['op']=='between' else 1) or any(type(v) is not int for v in p['args']):
+            raise ValueError("invalid predicate values")
+    return sources
+
+
+def bounds(domain, predicate):
+    op, args = predicate['op'], predicate['args']
+    value = args[0]
+    if op == 'between':
+        return domain.check_range(*args)
+    if op in ('=','=='):
+        domain.check_value(value); return value,value
+    if not domain.indexed:
+        raise ValueError("non-range column supports equality only")
+    lo, hi = domain.lo, domain.hi
+    if op == '>': lo = max(lo, value+1)
+    elif op == '>=': lo = max(lo, value)
+    elif op == '<': hi = min(hi, value-1)
+    elif op == '<=': hi = min(hi, value)
+    # != retrieves the domain, then evaluates the exact predicate inside st.
+    return (lo,hi) if lo <= hi else None
+
+
+def matches(row, p):
+    value, args, op = row[p['column']], p['args'], p['op']
+    if op in ('=','=='): return value == args[0]
+    if op == '!=': return value != args[0]
+    if op == '<': return value < args[0]
+    if op == '<=': return value <= args[0]
+    if op == '>': return value > args[0]
+    if op == '>=': return value >= args[0]
+    return args[0] <= value <= args[1]
+
+
+def compute(plan, rows):
+    sources = plan['sources']
+    def value(context, ref): return context[ref['table_id']][ref['column']]
+    contexts = []
+    for values in itertools.product(*(rows[t] for t in sources)):
+        context = dict(zip(sources,values))
+        if all(value(context,j['left']) == value(context,j['right']) for j in plan['joins']):
+            contexts.append(context)
+    if plan['aggregates']:
+        groups = {}
+        for context in contexts:
+            key = tuple(value(context,r) for r in plan['group_by'])
+            groups.setdefault(key,[]).append(context)
+        if not plan['group_by'] and not contexts: groups[()] = []
+        output = []
+        for key, group in groups.items():
+            result = {r['alias']:v for r,v in zip(plan['group_by'],key)}
+            for a in plan['aggregates']:
+                values = [value(c,a['field']) for c in group] if a['field'] is not None else [1]*len(group)
+                op = a['op']
+                result[a['alias']] = (len(values) if op=='count' else None if not values else
+                    sum(values) if op=='sum' else sum(values)/len(values) if op=='avg' else
+                    min(values) if op=='min' else max(values))
+            output.append(result)
+        return output if plan['group_by'] else output[0]
+    result = []
+    seen = set()
+    for context in contexts:
+        if plan['select'] is None:
+            row = dict(context[sources[0]]) if len(sources)==1 else {
+                t+'.'+c:v for t,fields in context.items() for c,v in fields.items()}
+        else:
+            row = {r['alias']:value(context,r) for r in plan['select']}
+        key = tuple(row.items())
+        if not plan['distinct'] or key not in seen: result.append(row);seen.add(key)
+    return result
+
+
+def execute(worlds, host, client_id, seq_u, plan, predicates, basic_queries):
+    """Enclave side: validate F/qi, derive ONE qtk, then decrypt/filter/compute."""
+    from .roles import SearchToken
+    from .codec import H1
+    from cryptography.exceptions import InvalidTag
+    sources = validate(plan,predicates,worlds)
+    if {q['table_id'] for q in basic_queries} != set(sources):
+        raise ValueError("basic queries must cover every plan source")
+    expected = [dict(table_id=p['table_id'],column=p['column'],op=p['op'],args=p['args']) for p in predicates]
+    for t in sources:
+        if not any(p['table_id']==t for p in predicates):
+            expected.append(dict(table_id=t,column=worlds[bytes.fromhex(t)].schema.primary_key,op='all',args=[]))
+    if [{k:v for k,v in q.items() if k!='f'} for q in basic_queries] != expected:
+        raise ValueError("basic queries differ from the declared predicates")
+    first = worlds[bytes.fromhex(sources[0])].enclave
+    first.check_client_sequence(client_id,seq_u,operation='query',advance=False)
+    caps = []
+    for q in basic_queries:
+        enclave = worlds[bytes.fromhex(q['table_id'])].enclave
+        domain = enclave._domain(q['column'])
+        interval = (domain.lo,domain.hi) if q['op']=='all' else bounds(domain,q)
+        if interval is not None:
+            caps.extend(enclave.issue_range_token(q['column'],*interval,f=q['f']).capabilities)
+    token = SearchToken(column_id=b'',keywords=(),table_id=b'',capabilities=canonical_capabilities(caps),nodes=())
+    first.check_client_sequence(client_id,seq_u,operation='query')
+    rows = {t:[] for t in sources}
+    with host.search_delivery(token) as (entries,payloads):
+        by_address = dict(payloads)
+        seen = set()
+        for entry in entries:
+            key = entry.rid,entry.rtk
+            if key in seen: continue
+            seen.add(key)
+            envelope = first._unmask_row(by_address[H1(entry.rtk)],entry.rtk)
+            located = False
+            for t in sources:
+                enclave = worlds[bytes.fromhex(t)].enclave
+                try:
+                    row = enclave._decrypt_row(envelope,expected_rid=entry.rid)
+                    enclave._validate_record(row)
+                except (ValueError,TypeError,InvalidTag):
+                    continue
+                located = True
+                if all(matches(row,p) for p in predicates if p['table_id']==t): rows[t].append(row)
+                break
+            if not located: raise ValueError("candidate does not bind to any requested table")
+        result = compute(plan,rows)
+    return result
+
+
+def attach_f(plan, predicates, schema_by_id, f_values):
+    """Client constructs qi; no Enclave key, f table or answer is consulted."""
+    basic = [dict(p) for p in predicates]
+    for t in plan['sources']:
+        if not any(p['table_id']==t for p in predicates):
+            basic.append(dict(table_id=t,column=schema_by_id[t].primary_key,op='all',args=[]))
+    return [dict(q,f=f_values[q['table_id']]) for q in basic]
+
+
+def parse_sql(sql, schemas):
+    """Parse a SELECT subset, without executing SQL or accepting user code.
+
+    Tables/columns are unquoted identifiers, no aliases for table names. WHERE
+    is a conjunction of integer comparisons/BETWEEN. Equijoins and aggregates
+    are supported. Unsupported syntax is rejected in full, never approximated.
+    """
+    import re
+    if not isinstance(sql,str): raise TypeError('SQL must be text')
+    pattern=r'\s*([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?|-?\d+|<=|>=|!=|<>|[(),*=<>;])'
+    tokens=[];position=0
+    while position<len(sql.rstrip()):
+        match=re.match(pattern,sql[position:])
+        if match is None: raise ValueError('unsupported SQL token')
+        tokens.append(match[1]);position+=match.end()
+    if tokens and tokens[-1]==';': tokens.pop()
+    cursor=0
+    def peek(): return tokens[cursor].upper() if cursor<len(tokens) else None
+    def take():
+        nonlocal cursor
+        if cursor>=len(tokens): raise ValueError('incomplete SQL')
+        token=tokens[cursor];cursor+=1;return token
+    def need(token):
+        if take().upper()!=token: raise ValueError('expected SQL '+token)
+    def identifier():
+        token=take()
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?',token):
+            raise ValueError('expected an identifier')
+        return token
+    def integer():
+        token=take()
+        if not re.fullmatch(r'-?\d+',token): raise ValueError('expected an integer literal')
+        return int(token)
+    need('SELECT')
+    distinct=False
+    if peek()=='DISTINCT':take();distinct=True
+    selection=[];aggregates={};star=False
+    while True:
+        if peek()=='*':take();star=True
+        else:
+            name=identifier()
+            if peek()=='(':
+                take();op=name.lower()
+                column=take() if peek()=='*' else identifier()
+                need(')')
+                alias=op+'_'+column.replace('.','_').replace('*','all')
+                if peek()=='AS':take();alias=identifier()
+                if alias in aggregates: raise ValueError('duplicate aggregate alias')
+                aggregates[alias]=(op,column)
+            else:
+                alias=name
+                if peek()=='AS':take();alias=identifier()
+                selection.append((name,alias))
+        if peek()!=',':break
+        take()
+    need('FROM')
+    names=[identifier()];joins=[]
+    while peek() in (',','JOIN','INNER'):
+        kind=take().upper()
+        if kind=='INNER':need('JOIN')
+        names.append(identifier())
+        if kind!=',':
+            need('ON');left=identifier();need('=');right=identifier();joins.append((left,right))
+    by_name={s.table_name:s for s in schemas}
+    if any(name not in by_name for name in names):
+        raise ValueError('unknown or unauthorized SQL source')
+    where=[]
+    if peek()=='WHERE':
+        take()
+        while True:
+            column=identifier();op=take().lower()
+            if op=='between':
+                lo=integer();need('AND');hi=integer();where.append((column,op,lo,hi))
+            else:
+                where.append((column,'!=' if op=='<>' else op,integer()))
+            if peek()!='AND':break
+            take()
+    groups=[]
+    if peek()=='GROUP':
+        take();need('BY')
+        while True:
+            groups.append(identifier())
+            if peek()!=',':break
+            take()
+    if cursor!=len(tokens): raise ValueError('unsupported trailing SQL clause')
+    if star and (selection or aggregates or groups): raise ValueError('unsupported SELECT * combination')
+    if not star and not selection and not aggregates: raise ValueError('empty SQL projection')
+    if aggregates and set(c for c,_ in selection)!=set(groups):
+        raise ValueError('unaggregated SELECT columns must match GROUP BY')
+    if groups and not aggregates: raise ValueError('GROUP BY requires aggregate output')
+    plan,predicates=prepare([by_name[n] for n in names],where,
+        None if star or aggregates else [c for c,_ in selection],aggregates,groups,joins,distinct)
+    if plan['select'] is not None and not star:
+        for ref,(_,alias) in zip(plan['select'],selection):ref['alias']=alias
+    alias_by_column=dict(selection)
+    for group in plan['group_by']:
+        group['alias']=alias_by_column.get(group['alias'],group['alias'])
+    return plan,predicates

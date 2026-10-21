@@ -1,0 +1,165 @@
+DBShield Phase 3 — 任务 3.1：BRC 数据与范围编码
+Python 3.9.6  |  cwd=G:\Encrypted_database
+backend: coincurve 21.0.0 (native)
+
+==========================================================================
+3.1.2 属性域：三者分别保存且互不混淆
+==========================================================================
+  PASS  三个属性各自有域对象
+  PASS  id 域 = [0,255]
+  PASS  age 域 = [0,31]
+  PASS  score 域 = [0,127]
+  PASS  三个域的大小互不相同（256/32/128）
+  PASS  域对象是独立实例，不是同一个被复用
+  PASS  age=32 越域被拒绝
+  PASS  age=-1 越域被拒绝
+  PASS  score=128 越域被拒绝
+  PASS  id=256 越域被拒绝
+  PASS  score=200 对 id 域合法但对 score 域非法（证明域未被混淆）
+  PASS  非整数 True 被拒绝
+  PASS  非整数 20.0 被拒绝
+  PASS  非整数 20.5 被拒绝
+  PASS  非整数 '20' 被拒绝
+  PASS  非整数 None 被拒绝
+  PASS  非 2 的幂域被拒绝
+
+==========================================================================
+3.1.3 插入路径：BRC.Path 逐节点建索引
+==========================================================================
+  PASS  id: Path 覆盖域内每个值且与 primitive.brc.path 一致
+  PASS  id: Path 长度 = height+1 = 9
+  PASS  id: Path 以根开始、以叶结束且叶区间含该值
+  PASS  id: Path 逐层嵌套（祖先 -> 后代）
+  PASS  age: Path 覆盖域内每个值且与 primitive.brc.path 一致
+  PASS  age: Path 长度 = height+1 = 6
+  PASS  age: Path 以根开始、以叶结束且叶区间含该值
+  PASS  age: Path 逐层嵌套（祖先 -> 后代）
+  PASS  score: Path 覆盖域内每个值且与 primitive.brc.path 一致
+  PASS  score: Path 长度 = height+1 = 8
+  PASS  score: Path 以根开始、以叶结束且叶区间含该值
+  PASS  score: Path 逐层嵌套（祖先 -> 后代）
+
+==========================================================================
+3.1.3 索引项数量 = 路径上节点数（去重后）
+==========================================================================
+  FAIL  索引关键词数 == 去重后的节点总数   <- index=0 expected=54
+  PASS  节点总数远多于记录数（证明确实按路径逐节点挂载）
+  PASS  朴素求和 115 > 去重后 54（根/祖先节点被共享）
+  ERROR in test_path_inserts_every_node:
+
+==========================================================================
+3.1.4 查询覆盖：BRC.Cover 精确性（穷举）
+==========================================================================
+  PASS  id: 全部 32896 个区间 Cover 精确
+  PASS  id: 全部区间 Cover 基数与 primitive.brc 一致（最小）
+  PASS  id: 覆盖节点左到右有序且互不相交
+  PASS  age: 全部 528 个区间 Cover 精确
+  PASS  age: 全部区间 Cover 基数与 primitive.brc 一致（最小）
+  PASS  age: 覆盖节点左到右有序且互不相交
+  PASS  score: 全部 8256 个区间 Cover 精确
+  PASS  score: 全部区间 Cover 基数与 primitive.brc 一致（最小）
+  PASS  score: 覆盖节点左到右有序且互不相交
+
+==========================================================================
+3.1.4 边界情形：单点 / 全域 / 边界 / 非法 / 越域
+==========================================================================
+  PASS  单点 Cover 恰好 1 个节点（论文 TABLE I: equality -> 1）
+  PASS  全域 Cover 恰好 1 个节点（根）
+  PASS  左边界 [0,0] -> 1 个节点
+  PASS  右边界 [31,31] -> 1 个节点
+  PASS  [0,30] 跨多子树 -> 不多于对数上界
+  PASS  [1,30] 内部跨子树
+  PASS  非法区间 [10,5] 被拒绝
+  PASS  越域 [0,32] 被拒绝
+  PASS  越域 [-1,5] 被拒绝
+  PASS  非整数区间被拒绝
+
+==========================================================================
+3.1/3.5 查询语义与明文基准一致
+==========================================================================
+  PASS  age = 22 与明文基准一致
+  PASS  age BETWEEN 20 AND 23 与明文基准一致
+  PASS  age >= 25 与明文基准一致
+  PASS  score < 90 与明文基准一致
+  PASS  id = 3 与明文基准一致
+  PASS  age 全域 [0,31] 正确
+  PASS  score 全域 正确
+  PASS  id 全域 正确
+  PASS  age = 99 无结果 正确
+  PASS  score = 76 边界 正确
+  PASS  score = 127 边界 正确
+  PASS  重复执行结果一致
+  PASS  范围查询不含超出范围的记录
+
+==========================================================================
+安全：Host 可见关键词不是裸 BRC 标签、不含明文值
+==========================================================================
+  PASS  关键词全部为 32 字节定长
+  FAIL  关键词数量 > 0
+  PASS  与可枚举的裸 BRC 标签（N[lo,hi]）零交集
+  PASS  不含明文数值的定长大端编码
+  PASS  关键词不等于任何明文的编码形式（值/8字节大端/ASCII）
+  PASS  无 K_col 者无法重算任何关键词（错误密钥零交集）
+  PASS  无 k^eta/K1 者无法重算 st 派生关键词（随机 st 零交集）
+  PASS  同数值 22 在三个属性的叶节点关键词互不相同
+  PASS  同一数据在不同 Setup 下关键词不同（不可跨库关联）
+  PASS  不同属性的同一 (lo,hi) 得到不同 node_id
+  PASS  同一节点用 BRCNode 或 (lo,hi) 表示得到相同 node_id
+
+==========================================================================
+安全：Host 侧字节流不含明文字段值
+==========================================================================
+  PASS  完整 BRC 标签集合非空（检查不是在空转）
+  PASS  Host 字节流不含任何**完整**的裸 BRC 标签（如 N[20,23]）
+  PASS  反向有效性：完整标签在自身拼接串里确实可命中
+  PASS  Host 字节流不含 b'age'
+  PASS  Host 字节流不含 b'score'
+  PASS  Host 字节流不含 b'Student'
+  PASS  Host 字节流不含任何明文字段值的定长编码
+
+==========================================================================
+安全：查询经过索引/EDB Block 而非全表遍历
+==========================================================================
+  ERROR in test_index_is_actually_used:
+
+==========================================================================
+回归：Phase 2/3.0 行为未被破坏
+==========================================================================
+  FAIL  重复主键仍被拒绝   <- no exception raised
+  FAIL  拒绝后索引关键词数不变
+  PASS  查询拒绝 float
+  PASS  插入拒绝 float
+  PASS  可信侧仍不含明文字段
+  PASS  query_equality 兼容名仍工作
+  PASS  未知列报错
+
+==========================================================================
+SUMMARY: 85 passed, 6 failed
+==========================================================================
+FAILURES:
+  - 索引关键词数 == 去重后的节点总数   <- index=0 expected=54
+  - test_path_inserts_every_node   <- unhandled exception
+  - 关键词数量 > 0
+  - test_index_is_actually_used   <- unhandled exception
+  - 重复主键仍被拒绝   <- no exception raised
+  - 拒绝后索引关键词数不变
+
+----- STDERR -----
+Traceback (most recent call last):
+  File "G:\Encrypted_database\project\tests\test_phase3_brc.py", line 550, in main
+    fn()
+  File "G:\Encrypted_database\project\tests\test_phase3_brc.py", line 220, in test_path_inserts_every_node
+    kw = encl.node_keyword(cid, root, write_state)
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 861, in node_keyword
+    return index_mod.state_keyword(self.node_state(col_id, node, c, f))
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 858, in node_state
+    return self._st.f2.state(self.node_key(col_id, node, f), c)
+  File "G:\Encrypted_database\project\dbshield\roles.py", line 849, in node_key
+    raise F1AuthorizationError("node derivation requires the request's f or SME-recovered [f]")
+dbshield.roles.F1AuthorizationError: node derivation requires the request's f or SME-recovered [f]
+Traceback (most recent call last):
+  File "G:\Encrypted_database\project\tests\test_phase3_brc.py", line 550, in main
+    fn()
+  File "G:\Encrypted_database\project\tests\test_phase3_brc.py", line 483, in test_index_is_actually_used
+    check("[Block] 范围查询返回条目数 ≤ 命中行数", fetched[-1] <= 3, fetched)
+IndexError: list index out of range

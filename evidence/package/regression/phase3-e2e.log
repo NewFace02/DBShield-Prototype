@@ -1,0 +1,233 @@
+DBShield Phase 3 — 任务 3.5：端到端查询测试（最终验收）
+Python 3.9.25  |  cwd=/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021
+
+==========================================================================
+要求 10：真实原生 coincurve 后端（不得是替身）
+==========================================================================
+  PASS  coincurve 版本 = 21.0.0（实测 21.0.0）
+  PASS  存在原生扩展文件（本平台后缀 ('.so', '.dylib')）
+  PASS  原生扩展包含 _libsecp256k1
+  PASS  coincurve 来源可解释（Windows: .vendor 官方 wheel；Linux: venv manylinux wheel）
+  PASS  原生库暴露 secp256k1_ec_pubkey_create
+  PASS  原生库暴露 secp256k1_ec_pubkey_tweak_mul（SME 依赖）
+  PASS  ffi 是 cffi 的 FFI 实例（不是纯 Python 替身）
+  PASS  primitive.sme 使用 coincurve/libsecp256k1 后端
+  PASS  backend_info 报告的 coincurve 版本为 21.0.0
+  PASS  真实 secp256k1 密钥生成正常（33 字节压缩公钥）
+  PASS  真实群运算正常（7G 可还原）
+
+==========================================================================
+要求 1：五条 SQL 语义与明文基准一致（经 EDB Block）
+==========================================================================
+  PASS  SELECT * FROM Student WHERE age = 22
+  PASS  SELECT * FROM Student WHERE age BETWEEN 20 AND 23
+  PASS  SELECT * FROM Student WHERE age >= 25
+  PASS  SELECT * FROM Student WHERE score < 90
+  PASS  SELECT * FROM Student WHERE id = 3
+  PASS  题目预期结果完全吻合：age=22 -> [{'id':2,'age':22,'score':85}]
+  PASS  额外语义：age 全域 0..31
+  PASS  额外语义：score 全域 0..127
+  PASS  额外语义：id 全域 0..255
+  PASS  额外语义：score = 127（域上界，无匹配）
+  PASS  额外语义：age = 30（域内无匹配）
+  PASS  额外语义：AGE = 20（域下界，有匹配）
+
+==========================================================================
+要求 3：范围查询不含超出范围的记录
+==========================================================================
+  PASS  age∈[20,23]：无越界记录且条数正确
+  PASS  age∈[21,21]：无越界记录且条数正确
+  PASS  age∈[25,31]：无越界记录且条数正确
+  PASS  age∈[0,19]：无越界记录且条数正确
+  PASS  age∈[29,31]：无越界记录且条数正确
+  PASS  age∈[22,28]：无越界记录且条数正确
+  PASS  age∈[0,31]：无越界记录且条数正确
+  PASS  score∈[0,89]：无越界记录且条数正确
+  PASS  score∈[90,95]：无越界记录且条数正确
+  PASS  score∈[76,76]：无越界记录且条数正确
+  PASS  score∈[86,88]：无越界记录且条数正确
+  PASS  非法区间 [10,5] 被拒绝
+  PASS  越域 [0,99] 被拒绝
+  PASS  越域 [-1,5] 被拒绝
+  PASS  非整数被拒绝
+
+==========================================================================
+要求 2：重复查询结果一致
+==========================================================================
+  PASS  连续 5 次查询结果完全一致
+  PASS  中间插入其它查询不影响结果
+  ERROR in test_repeatable:
+
+==========================================================================
+要求 4：相同数值但不同列不会发生索引混淆
+==========================================================================
+  PASS  三列同值 22：WHERE id = 22 命中唯一那行
+  PASS  三列同值 22：WHERE age = 22 命中唯一那行
+  PASS  三列同值 22：WHERE score = 22 命中唯一那行
+  PASS  同值 22 在三列落在不同域（size 256/32/128）
+  PASS  任意两列的节点 ID 集合零交集
+  ERROR in test_no_cross_column_confusion:
+
+==========================================================================
+要求 5：查询经过真实 EDB Block（不经过旧关键词字典）
+==========================================================================
+  FAIL  EDB Block 已建立（54 个节点块）   <- 169
+  FAIL  默认路径调用了 Host.search_blocks   <- {'search_blocks': 0, 'search_index': 0, 'fetch_rows_by_token': 1}
+  PASS  默认路径调用了 Host.fetch_rows_by_token
+  PASS  默认路径**未**调用字典索引 Host.search_index
+  ERROR in test_uses_real_edb_block:
+
+==========================================================================
+要求 6：Host 不能从索引条目直接读取明文属性值
+==========================================================================
+  PASS  Host 侧总字节数 > 0
+  PASS  不含任何明文字段值的 4/8 字节大端编码
+  PASS  不含表/列 ID 的完整编码
+  PASS  不含任何完整的 BRC 裸标签（如 N[20,23]）
+  PASS  上述标签检查有效（对照数据里能命中）
+  ERROR in test_host_cannot_read_plaintext:
+
+==========================================================================
+要求 7：第一批在状态 1 上写入、提交后可检索（Phase 4.1 表级计数器）
+==========================================================================
+  PASS  Setup 后各列报告同一个表级 c_T = 0
+  PASS  Setup 后 next_write_state = 1（第一批写入状态）
+  PASS  Setup 后查询集合为空（c_T=0 -> 无可授权状态）
+  PASS  c_T=0 时查询返回空结果（不发放任何 F2 能力）
+  PASS  写入后未提交：c_T 仍为 0
+  PASS  提交后 c_T = 1
+  PASS  查询集合为 {1}
+  ERROR in test_first_batch_c1_retrievable:
+
+==========================================================================
+要求 8：Rebuilding 后仍可再次查询
+==========================================================================
+  ERROR in test_query_after_rebuild:
+
+==========================================================================
+要求 9a：Phase 1 原语回归
+==========================================================================
+  PASS  BRC path(3) 仍为 4 节点
+  PASS  BRC cover(2,5) 仍为 [2,3],[4,5]
+  PASS  BRC 非 2 的幂域仍被拒绝
+  PASS  BRC 非整数仍被拒绝
+  PASS  CPRF 授权语义精确（区间内相等、外为 None）
+  PASS  CPRF L=1 仍被拒绝
+  PASS  CPRF constrain_prefix(c=L) 仍被拒绝
+  PASS  CPRF 非整数仍被拒绝
+  PASS  crypto AEAD 往返正常
+  PASS  crypto AAD 不匹配必失败
+  PASS  crypto.encode 单射（bool/int 分离）
+  PASS  hash_bytes 域分离
+  PASS  SCEMM 行存储往返正常
+  PASS  SCEMM 地址由 H1(r) 派生
+  PASS  SME 加解密往返正常（真后端）
+  PASS  SME Shift 累加正确
+
+==========================================================================
+要求 9b：Phase 2 行为回归
+==========================================================================
+  FAIL  查询经 EDB Block   <- 169
+  PASS  字典关键词与可枚举 BRC 标签零交集
+  PASS  可信侧不保存明文字段
+  PASS  可信侧每条状态为常量级（< 200 字节）
+  FAIL  重复主键被拒绝
+  PASS  插入拒绝非整数
+  PASS  未知列报错
+  ERROR in test_phase2_regression:
+
+==========================================================================
+附加：跨 Setup 不可关联
+==========================================================================
+  PASS  两组 Setup 的块地址零交集
+  PASS  两组 Setup 的字典关键词零交集
+  ERROR in test_cross_setup_unlinkability:
+
+==========================================================================
+SUMMARY: 82 passed, 12 failed
+==========================================================================
+FAILURES:
+  - test_repeatable   <- unhandled exception
+  - test_no_cross_column_confusion   <- unhandled exception
+  - EDB Block 已建立（54 个节点块）   <- 169
+  - 默认路径调用了 Host.search_blocks   <- {'search_blocks': 0, 'search_index': 0, 'fetch_rows_by_token': 1}
+  - test_uses_real_edb_block   <- unhandled exception
+  - test_host_cannot_read_plaintext   <- unhandled exception
+  - test_first_batch_c1_retrievable   <- unhandled exception
+  - test_query_after_rebuild   <- unhandled exception
+  - 查询经 EDB Block   <- 169
+  - 重复主键被拒绝
+  - test_phase2_regression   <- unhandled exception
+  - test_cross_setup_unlinkability   <- unhandled exception
+
+----- STDERR -----
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 685, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 267, in test_repeatable
+    encl.column_round("age"), len(encl._st.blocks_entries))
+AttributeError: 'SecretState' object has no attribute 'blocks_entries'
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 685, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 319, in test_no_cross_column_confusion
+    kw_by_col[col] = {encl.node_keyword(cid, nd, _ws) for nd in doms[col].path(22)}
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 319, in <setcomp>
+    kw_by_col[col] = {encl.node_keyword(cid, nd, _ws) for nd in doms[col].path(22)}
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 861, in node_keyword
+    return index_mod.state_keyword(self.node_state(col_id, node, c, f))
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 858, in node_state
+    return self._st.f2.state(self.node_key(col_id, node, f), c)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 849, in node_key
+    raise F1AuthorizationError("node derivation requires the request's f or SME-recovered [f]")
+dbshield.roles.F1AuthorizationError: node derivation requires the request's f or SME-recovered [f]
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 685, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 368, in test_uses_real_edb_block
+    tok = encl.issue_range_token("age", 20, 23, include_keywords=False)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 971, in issue_range_token
+    raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
+dbshield.roles.F1AuthorizationError: missing Client F1 output; no trusted fallback
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 685, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 442, in test_host_cannot_read_plaintext
+    rtks = {row.row_token for row in encl._st.label_to_row.values()}
+AttributeError: 'SecretState' object has no attribute 'label_to_row'
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 685, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 492, in test_first_batch_c1_retrievable
+    cap = encl._st.f2.constrain_prefix(encl.node_key(cid, node), 1, b"")
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 849, in node_key
+    raise F1AuthorizationError("node derivation requires the request's f or SME-recovered [f]")
+dbshield.roles.F1AuthorizationError: node derivation requires the request's f or SME-recovered [f]
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 685, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 528, in test_query_after_rebuild
+    rep = rebuild_blocks(host, encl)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/rebuild.py", line 237, in rebuild_blocks
+    st_j = enclave.node_state(cid, node, j)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 858, in node_state
+    return self._st.f2.state(self.node_key(col_id, node, f), c)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 849, in node_key
+    raise F1AuthorizationError("node derivation requires the request's f or SME-recovered [f]")
+dbshield.roles.F1AuthorizationError: node derivation requires the request's f or SME-recovered [f]
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 685, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 646, in test_phase2_regression
+    encl.issue_range_token("age", 20, 23).capabilities[0], 2) is None)
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 971, in issue_range_token
+    raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
+dbshield.roles.F1AuthorizationError: missing Client F1 output; no trusted fallback
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 685, in main
+    fn()
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/tests/test_phase3_e2e.py", line 661, in test_cross_setup_unlinkability
+    check("两组 Setup 的 f_T 不同", e1.f1_value("") != e2.f1_value(""))
+  File "/mnt/g/Encrypted_database/submission/DBShield_Prototype_20261021/project/dbshield/roles.py", line 845, in f1_value
+    raise F1AuthorizationError("f is request data; Enclave does not retain or recover a scalar from a trusted table")
+dbshield.roles.F1AuthorizationError: f is request data; Enclave does not retain or recover a scalar from a trusted table

@@ -1,0 +1,2 @@
+usage: verify_protocol_insert.py [-h] [--pg] [--argo] [--output OUTPUT]
+verify_protocol_insert.py: error: Set DBSHIELD_PG_DSN before using --pg; no local credentials are bundled

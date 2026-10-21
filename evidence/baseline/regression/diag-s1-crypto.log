@@ -1,0 +1,70 @@
+======================================================================
+A. encode(): structural TLV, injectivity, prefix-freeness
+======================================================================
+distinct encodings produced: 49
+collisions: []
+  bool/int               True         vs 1          -> distinct=True  b'Z\x00\x00\x00\x01\x01' / b'I\x00\x00\x00\x02\x00\x01'
+  bool/int               False        vs 0          -> distinct=True  b'Z\x00\x00\x00\x01\x00' / b'I\x00\x00\x00\x02\x00\x00'
+  tuple/list             (1, 2)       vs [1, 2]     -> distinct=True  b'T\x00\x00\x00\x0eI\x00\x00\x00\x02\x00\x01I\x00\x00\x00\x02\x00\x02' / b'L\x00\x00\x00\x0eI\x00\x00\x00\x02\x00\x01I\x00\x00\x00\x02\x00\x02'
+  tuple/int              (1,)         vs 1          -> distinct=True  b'T\x00\x00\x00\x07I\x00\x00\x00\x02\x00\x01' / b'I\x00\x00\x00\x02\x00\x01'
+  zero/-0                0            vs 0          -> distinct=False  b'I\x00\x00\x00\x02\x00\x00' / b'I\x00\x00\x00\x02\x00\x00'
+  bytes/str              b'0'         vs '0'        -> distinct=True  b'B\x00\x00\x00\x010' / b'S\x00\x00\x00\x010'
+  None/empty-bytes       None         vs b''        -> distinct=True  b'N\x00\x00\x00\x00' / b'B\x00\x00\x00\x00'
+  empty tuple/empty list ()           vs []         -> distinct=True  b'T\x00\x00\x00\x00' / b'L\x00\x00\x00\x00'
+  nested                 (1, (2, 3))  vs ((1, 2), 3) -> distinct=True  b'T\x00\x00\x00\x1aI\x00\x00\x00\x02\x00\x01T\x00\x00\x00\x0eI\x00\x00\x00\x02\x00\x02I\x00\x00\x00\x02\x00\x03' / b'T\x00\x00\x00\x1aT\x00\x00\x00\x0eI\x00\x00\x00\x02\x00\x01I\x00\x00\x00\x02\x00\x02I\x00\x00\x00\x02\x00\x03'
+prefix-relation violations among distinct encodings: []
+tuples tested: 2955; duplicate encodings: []
+
+======================================================================
+B. _pack length bound
+======================================================================
+  _pack(FakeLen(4294967295)) -> TypeError: can't concat FakeLen to bytes
+  _pack(FakeLen(4294967296)) -> OverflowError: int too big to convert
+  _pack(FakeLen(4294967297)) -> OverflowError: int too big to convert
+  note: real bytes of that size are unreachable in practice (4 GiB).
+
+======================================================================
+C. prf / hash_bytes / xor_bytes edges
+======================================================================
+  prf(k,'x',out_len=0)                                 -> ValueError: out_len must be between 1 and 32
+  prf(k,'x',out_len=1)                                 -> b'\xa8'
+  prf(k,'x',out_len=32)                                -> 32
+  prf(k,'x',out_len=33)                                -> ValueError: out_len must be between 1 and 32
+  prf(k,'x',out_len=-1)                                -> ValueError: out_len must be between 1 and 32
+  prf(k,'x',out_len=1.5)                               -> TypeError: slice indices must be integers or None or have an __index__ method
+  prf(k)  (no values)                                  -> b'4\xac\x1e\xfaR\x00h\xa6\x92.o\xb2\x95\x04%<\x8c\xa7\x88\xcd\x8d\xf24\xcd\xe1G\xb2\x96V\x16\x97\x7f'
+  prf(b'', 'x')  empty key                             -> b'S\xa2s\xc6\x02\xe2Mb\xb6X\x19)\x817k7\xef\xce\x053\xb5?{\xddPW\x9c\xc7\x9d\x14eo'
+  prf(b'A'*1, 'x')  1-byte key                         -> b'\'\xc9\x0b\xadm<\xf8g\xf1\xa3\x9438\xe5\x9e/\x7f"P\x88B\x9d\x87\x0b|2%3\xf96=\xc0'
+  prf('strkey', 'x')  str key                          -> TypeError: key: expected bytes or bytearray, but got 'str'
+  prf(12345, 'x')  int key                             -> TypeError: key: expected bytes or bytearray, but got 'int'
+  hash_bytes('D',out_len=0)                            -> ValueError: out_len must be positive
+  hash_bytes('D',out_len=-1)                           -> ValueError: out_len must be positive
+  hash_bytes('D')  default len                         -> 32
+  hash_bytes('D',out_len=64)                           -> 64
+  hash_bytes(1,2,out_len=1)                            -> b'\x8d'
+  xor_bytes(b'',b'')                                   -> b''
+  xor_bytes(b'a',b'bb')                                -> ValueError: XOR inputs must have equal length
+
+  -- same key/values, prf vs hash_bytes must not collide (different families)
+  prf(k,b'x')      = 3ac40691d81f1cfd9c19ee443bab9e323a57afbb2fde116ecb3b1f65ee408a86
+  hash_bytes(k,b'x') = 521f2e768b528a687e7f39045c02545a1be0784e7d67f2243f54672879861aa0
+
+  -- prf domain separation: are the domain tag and the payload unambiguous?
+  prf(k,'A')      = 3930ef5d1b2cc5597a081af9
+  prf(k)          = 34ac1efa520068a6922e6fb2
+  hash_bytes('A') = 2abc5817af278e71fe750956
+  hash_bytes(('A',)) = 10de8f877bfa66d7043ff9d0
+  hash_bytes('A',()) = ad53d1d288a8036b64f56af9
+  prf(k,('A',)) vs hash? (separate families by construction)
+
+  -- exhaustive 3-way collision hunt: 120k random (domain, values) pairs
+  hash_bytes collisions: 0 over 28320 successful encodings
+   COLLISION (b'', (b'',)) (b'\x00\x00\x00\x00\x00\x00\x00\x00', (b'',))
+   COLLISION (b'\x00\x00\x00\x00\x00\x00\x00\x00', (b'',)) (b'', (b'',))
+   COLLISION (b'', (False,)) (b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', (False,))
+   COLLISION (b'', ()) (b'\x00\x00\x00\x00\x00\x00\x00\x00', ())
+  prf collisions: 196
+
+======================================================================
+D. docstring vs code mismatches observed above (collected at the end)
+======================================================================

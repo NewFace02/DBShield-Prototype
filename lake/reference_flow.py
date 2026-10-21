@@ -1,0 +1,215 @@
+"""Lake-first ingestion with the Lake row number inside DBShield ciphertext.
+
+No record->token/object map is retained. File references live in authenticated,
+encrypted Lake rows; DBShield stores their locator as an ordinary integer field.
+"""
+from contextlib import nullcontext
+import hashlib
+import os
+
+from dbshield import identity as identity_mod, p1p2
+from . import persist
+from .blobstore import LocalFileBlobStore, BlobNotFound, BlobCorrupted
+from .rows import ROW_COLUMN, reference_domains
+from .schema import validate_metadata
+
+
+class ReferenceFlow:
+    def _clean_record(self,ds,metadata):
+        return validate_metadata(metadata,{c:d for c,d in ds.domains.items() if c!=ROW_COLUMN})
+
+    def _write_files(self,ds,files,versions,written):
+        from .lake import ObjectHandle, new_object_id, LakeError
+        result = []
+        for item,version in zip(files,versions):
+            if type(version) is not int or not 1 <= version < (1 << 32):
+                raise LakeError('object version must be a positive integer')
+            if isinstance(item,ObjectHandle):
+                key=LocalFileBlobStore.make_key(ds.dataset_id,item.object_id,item.version)
+                # An imported handle is a locator, not proof of file content.
+                data=self.blobs.get(key)
+                result.append(dict(object_id=item.object_id.hex(),version=item.version,
+                    plaintext_len=len(data),source_sha256=hashlib.sha256(data).hexdigest()))
+                continue
+            oid=new_object_id()
+            key=LocalFileBlobStore.make_key(ds.dataset_id,oid,version)
+            if self.blobs.exists(key): raise LakeError('new object identifier already exists')
+            written.append(key)
+            if isinstance(item,(bytes,bytearray,memoryview)):
+                data=bytes(item)
+                info=self.blobs.put_bytes(key,data)
+                digest=hashlib.sha256(data).hexdigest()
+            else:
+                source=open(item,'rb') if isinstance(item,(str,os.PathLike)) else item
+                context=source if source is not item else nullcontext(source)
+                hasher=hashlib.sha256()
+                class HashingReader:
+                    def read(self,size=-1):
+                        chunk=source.read(size);hasher.update(chunk);return chunk
+                    def seekable(self): return source.seekable()
+                    def tell(self): return source.tell()
+                    def seek(self,offset,whence=0):
+                        nonlocal hasher
+                        position=source.seek(offset,whence)
+                        hasher=hashlib.sha256()
+                        return position
+                with context:
+                    if not source.seekable():
+                        raise LakeError('input stream must be seekable; plaintext temporary files are not created')
+                    info=self.blobs.put_stream(key,HashingReader())
+                digest=hasher.hexdigest()
+            result.append(dict(object_id=oid.hex(),version=version,
+                plaintext_len=int(info['total_len']),source_sha256=digest))
+        return result
+
+    def ingest(self,dataset,metadata,files=(),*,object_versions=None,commit=True,client=None):
+        files=list(files)
+        versions=list(object_versions) if object_versions is not None else [1]*len(files)
+        report=self._ingest(dataset,[(metadata,files)],commit,client,[versions])
+        return dict(report['items'][0],dataset=dataset,c_T=report['c_T_after'],p2_updates=report['p2_updates'])
+
+    def batch_ingest(self,dataset,records,*,commit=True,client=None):
+        rows=[(metadata,list(files)) for metadata,files in records]
+        return self._ingest(dataset,rows,commit,client,[[1]*len(files) for _,files in rows])
+
+    def _ingest(self,dataset,records,commit,client,versions):
+        from .lake import LakeError
+        ds=self._ds(dataset)
+        resolved=self._resolve_client(ds,client)
+        if hasattr(resolved,'authorized_table_ids'): resolved._resolve(ds.schema)
+        if not records: raise LakeError('batch_ingest requires at least one record')
+        cleaned=[self._clean_record(ds,metadata) for metadata,_ in records]
+        ids=[r[ds.schema.primary_key] for r in cleaned]
+        if len(ids)!=len(set(ids)): raise LakeError('duplicate primary key inside batch')
+        for (_,files),ver in zip(records,versions):
+            if len(files)!=len(ver): raise LakeError('object_versions length differs from files')
+        written,planned,rows=[],[],[]
+        before=ds.enclave.counter
+        committed=False
+        try:
+            for clean,(_,files),ver in zip(cleaned,records,versions):
+                objects=self._write_files(ds,files,ver,written)
+                self.file_permissions.register(ds.name,objects)
+                number=self.rows.put(ds.dataset_id,objects)
+                written.append(self.rows.key(ds.dataset_id,number))
+                planned.append((number,objects))
+                rows.append(dict(clean,**{ROW_COLUMN:number}))
+            # All Lake data is encrypted and stored before any DBShield P1/P2.
+            if hasattr(resolved,'authorized_table_ids'):
+                rep=resolved.insert(ds.schema,rows)
+            else:
+                rep=p1p2.batch_insert(resolved,ds.host,ds.enclave,rows)
+            committed=True
+        except Exception as exc:
+            if not committed and not getattr(exc,'outcome_unknown',False):
+                numbers={n for n,_ in planned}
+                ds.enclave._st.pending_updates[:]=[u for u in ds.enclave._st.pending_updates
+                    if not (u.table_id==ds.dataset_id and u.record.get(ROW_COLUMN) in numbers)]
+                for key in reversed(written): self.blobs.delete(key)
+            # Unknown Host outcome keeps encrypted files: deleting them could
+            # invalidate a DBShield row that actually committed. No retry rule.
+            raise
+        items=[]
+        for clean,(number,objects) in zip(cleaned,planned):
+            pk=clean[ds.schema.primary_key]
+            rk=identity_mod.record_key_of(ds.dataset_id,pk)
+            items.append(dict(record_id=pk,logical_id=identity_mod.logical_id_of(ds.dataset_id,rk).hex(),
+                              lake_row_id=number,objects=objects))
+        if commit: self._commit_dataset(dataset)
+        return dict(dataset=dataset,records=len(items),c_T_before=before,c_T_after=ds.enclave.counter,
+                    p2_batches=1,p2_updates=rep.updates,blocks_written=getattr(rep,'blocks_written',None),items=items)
+
+    def _result_item(self,ds,row):
+        from .lake import AssociationError
+        if ROW_COLUMN not in row: raise AssociationError('DBShield row has no Lake locator')
+        number=row[ROW_COLUMN]
+        objects=self.rows.get(ds.dataset_id,number)
+        metadata={c:v for c,v in row.items() if c!=ROW_COLUMN}
+        rk=identity_mod.record_key_of(ds.dataset_id,metadata[ds.schema.primary_key])
+        return dict(metadata=metadata,logical_id=identity_mod.logical_id_of(ds.dataset_id,rk).hex(),
+                    lake_row_id=number,objects=objects)
+
+    def query(self,dataset,column,operator,value=None,lower=None,upper=None,*,client=None):
+        from .lake import LakeError
+        ds=self._ds(dataset);resolved=self._resolve_client(ds,client)
+        if column not in ds.schema.columns: raise LakeError('unknown query column')
+        if operator.lower() in ('=','==','equal','eq'):
+            rows=self._do_query(resolved,dataset,ds,column,'eq',value,None,None)
+        elif operator.lower() in ('range','between'):
+            rows=self._do_query(resolved,dataset,ds,column,'range',None,lower,upper)
+        else: raise LakeError('unsupported query operator')
+        result=[self._result_item(ds,row) for row in rows]
+        return sorted(result,key=lambda r:r['metadata'][ds.schema.primary_key])
+
+    def get_object(self,dataset,object_id,*,version=None,lake_row_id=None,client=None):
+        from .lake import AssociationError, ObjectHandle
+        ds=self._ds(dataset);resolved=self._resolve_client(ds,client)
+        oid=bytes.fromhex(object_id) if isinstance(object_id,str) else object_id
+        if not isinstance(oid,bytes) or len(oid)!=32: raise AssociationError('invalid object identifier')
+        if lake_row_id is None:
+            # Legacy object-only API: locate references by a genuine authorized
+            # DB query, not a trusted reverse map. Prefer passing lake_row_id.
+            domain=ds.domains[ds.schema.primary_key]
+            candidates=self._do_query(resolved,dataset,ds,ds.schema.primary_key,'range',None,domain.lo,domain.hi)
+        else:
+            candidates=self._do_query(resolved,dataset,ds,ROW_COLUMN,'eq',lake_row_id,None,None)
+        found=None
+        for row in candidates:
+            for obj in self.rows.get(ds.dataset_id,row[ROW_COLUMN]):
+                if obj['object_id']==oid.hex() and (version is None or obj['version']==version):
+                    found=obj;break
+            if found is not None:break
+        if found is None: raise AssociationError('object is not referenced by an authorized DBShield row')
+        handle=ObjectHandle(oid,found['version'],b'',found['plaintext_len'],bytes.fromhex(found['source_sha256']))
+        if client is not None: self._check_object_permission(ds,handle,client)
+        key=LocalFileBlobStore.make_key(ds.dataset_id,oid,found['version'])
+        if not self.blobs.exists(key): raise BlobNotFound('referenced encrypted file is missing')
+        data=self.blobs.get(key)
+        if len(data)!=found['plaintext_len'] or hashlib.sha256(data).hexdigest()!=found['source_sha256']:
+            raise BlobCorrupted('file differs from its authenticated Lake reference')
+        return data
+
+    def _object_tables(self,digest):
+        return self.file_permissions.tables(digest)
+
+    def attach_database(self,db,*,extras=None):
+        from .lake import Dataset, LakeError
+        for world in db.tables.values():
+            if ROW_COLUMN not in world.schema.columns or reference_domains(world.enclave.domains)!=world.enclave.domains:
+                raise LakeError('declare reference_schema/reference_domains BEFORE DBShield Setup; existing schemas are not mutated')
+        if any(set(extra)-{'lake_flow'} for extra in (extras or {}).values()):
+            raise persist.StateCorrupted('legacy association checkpoints require explicit migration')
+        self._db=db
+        registered={}
+        for tid,w in db.tables.items():
+            name=w.schema.table_name
+            self.datasets[name]=Dataset(name,w.schema,dict(w.enclave.domains),w.host,w.enclave,None,
+                                        pg_namespace=getattr(w.public,'_remote_namespace',None))
+            self._generations[name]=0;registered[tid.hex()]=name
+        self._write_registry()
+        return dict(tables=len(registered),datasets=registered,clients=sorted(db.clients))
+
+    def object_extras(self):
+        return {t.hex():{'lake_flow':'row-reference-v1'} for t in self._db.tables} if self._db else {}
+
+    def _commit_dataset(self,name):
+        import os
+        ds=self._ds(name)
+        if ds.client is None:
+            from .multi_persist import save_database
+            save_database(os.path.join(self.root,'database_state'),self._db,self._passphrase,
+                          table_extra=self.object_extras())
+            return dict(dataset=name,shared_database=True)
+        gen=self._generations.get(name,0)+1
+        persist.save_lake(self._dataset_dir(name),self._host_public_snapshot(ds),ds.enclave._st,self._passphrase,
+                          generation=gen,extra={'lake_flow':'row-reference-v1'})
+        from .multi_persist import save_client_credentials
+        save_client_credentials(os.path.join(self._dataset_dir(name),'client-credential.bin'),
+                                'default',ds.client._k_C,ds.client.seq_u,self._passphrase)
+        self._generations[name]=gen
+        return dict(dataset=name,generation=gen)
+
+    def describe(self):
+        return dict(root=self.root,datasets={n:dict(ds.describe(),lake_rows=sum(1 for _ in self.rows.numbers(ds.dataset_id)))
+                                             for n,ds in self.datasets.items()},blobs=self.blobs.describe(),
+                    persistence=persist.describe(),lake_reference_column=ROW_COLUMN)
