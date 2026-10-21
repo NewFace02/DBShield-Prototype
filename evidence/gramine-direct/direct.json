@@ -1,0 +1,38 @@
+{
+  "counter": 2,
+  "host_stats": {
+    "blocks": 98,
+    "counter_mode": "sme",
+    "edb_rows": 0,
+    "emm": 3,
+    "index_keys": 0,
+    "storage": "memory"
+  },
+  "unlisted_file_blocked": true,
+  "coincurve": "21.0.0",
+  "enclave_source": "dbshield.roles",
+  "enclave_source_sha256": "66e370334a3d91ffdb53f05d5aab30ae1f39c9efdf9ef1fcb4f37d5b8f39bd8b",
+  "ok": true,
+  "mode": "gramine-direct",
+  "hardware_tee": false,
+  "trusted_os_development_bootstrap": true,
+  "remote_attestation": false,
+  "client_pid": 522,
+  "host_pid": 524,
+  "enclave_pid": 591,
+  "enclave_executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+  "host_executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+  "gramine_pal_in_enclave_maps": true,
+  "host_outside_gramine": true,
+  "enclave_inside_gramine": true,
+  "separate_processes": true,
+  "inserted": 3,
+  "range_query_matches": true,
+  "aggregate": {
+    "n": 2,
+    "total": 97
+  },
+  "append_after_rebuild_matches": true,
+  "duration_s": 6.0,
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+}

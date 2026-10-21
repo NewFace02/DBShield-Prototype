@@ -33,6 +33,8 @@ python -m pip install -r requirements-integration.txt
 python -X utf8 scripts/verify_protocol_insert.py --argo
 ```
 
+可选：已安装Gramine 1.9时，运行 `python -B deploy/gramine/direct_smoke.py` 验证Enclave在Direct内、Host在外部运行；详见 [部署说明](docs/GRAMINE_DIRECT.md)。
+
 ## 支持功能
 
 - **查询**：整数等值、范围、AND，以及受限SQL中的投影、DISTINCT、等值连接、GROUP BY和Count/Sum/Avg/Min/Max。
@@ -47,5 +49,6 @@ python -X utf8 scripts/verify_protocol_insert.py --argo
 | Linux完整回归 | 35套件：22通过、13失败；1539项通过、129项失败 |
 | 真实Argo | 32条观测的查询、聚合、文件摘要核对及重启验证通过 |
 | PostgreSQL | 此前真实集成验证通过，交付整理时未重测 |
+| Gramine Direct | 独立Enclave的插入、查询、聚合与重建后追加通过；不是SGX硬件验证 |
 
 当前为阶段性原型：DELETE/相关UPDATE、真实TEE与远程证明尚未完成，当前版本尚未正式重测上传性能。详细约定见 [实现状态](docs/STATUS.md)，原始结果见 [验证记录](evidence/README.md)。
