@@ -1332,8 +1332,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 8166,
-      "sha256": "16b740c28109dbcf396ee89f312dea1cf64b35d663c5ca1275313b9f77584016",
+      "bytes": 2201,
+      "sha256": "adf5a53bb85c8b841090e4b7f7a6575d77ae21a852a317e3ca35af6c42148321",
       "source": null,
       "kind": "github_publication_documentation"
     },
