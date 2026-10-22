@@ -453,9 +453,16 @@ class HostService:
     def rpc_apply_update(self, req) -> Dict[str, Any]:
         h = self._require_host()
         d = req["host_update"]
-        # 用 Host 侧接口：直接写 EMM + EDB
+        # SCEMM row payload only; no duplicate row store.
         h._pt.emm.put(bytes.fromhex(d["u"]), bytes.fromhex(d["e"]))
         return {"applied": True}
+
+    def rpc_apply_updates(self, req) -> Dict[str, Any]:
+        # Decode the complete request before writing. Duplicate addresses have
+        # the same last-write-wins semantics as sequential SCEMM.Update calls.
+        updates = {bytes.fromhex(u): bytes.fromhex(e) for u, e in req["updates"]}
+        self._require_host()._pt.emm.put_many(updates)
+        return {"applied": len(updates)}
 
     def rpc_apply_index_keywords(self, req) -> Dict[str, Any]:
         h = self._require_host()
@@ -765,6 +772,10 @@ class RemoteHost:
                                                    "e": d["e"].hex()}})
         if keywords:
             self.apply_index_keywords(keywords)
+
+    def apply_updates(self, host_updates) -> None:
+        self.call("apply_updates", {"updates": [
+            [u.address.u.hex(), u.payload.e.hex()] for u in host_updates]})
 
     def apply_index_keywords(self, keywords: Mapping[bytes, bytes]) -> None:
         self.call("apply_index_keywords",

@@ -863,23 +863,27 @@ class Enclave:
     # ------------------------------------------------------------------
     # 任务 3.3：论文式 EDB Block
     # ------------------------------------------------------------------
+    def _index_nodes(self, fields):
+        """Algorithm 2 l.21–30: column-qualified BRC/equality nodes."""
+        for col in self._st.schema.columns:
+            dom = self._domain(col)
+            cid = self._st.schema.column_id(col)
+            nodes = dom.path(fields[col]) if dom.indexed else (encode_int(fields[col]),)
+            for node in nodes:
+                yield cid, node
+
     def _build_block_updates(self, fields, record_id, rtk, *, build=True,
                              f=None, rid=None, entries_by_state=None):
         """Algorithm 2 Phi is scoped to THIS maintenance batch, never st."""
         batch = {} if entries_by_state is None else entries_by_state
-        schema = self._st.schema
         if rid is None:
             raise ValueError("P2 requires the rid prepared in P1")
         touched = {}
         # User-approved Q2 correction: first batch writes 1; commit advances c.
-        for col in schema.columns:
-            dom = self._domain(col)
-            cid = schema.column_id(col)
-            nodes = dom.path(fields[col]) if dom.indexed else (encode_int(fields[col]),)
-            for node in nodes:
-                state = self.node_state(cid, node, self.next_write_state, f)
-                batch.setdefault(state, []).append(block_mod.EdbEntry(op="add", rid=rid, rtk=rtk))
-                touched[state] = b""
+        for cid, node in self._index_nodes(fields):
+            state = self.node_state(cid, node, self.next_write_state, f)
+            batch.setdefault(state, []).append(block_mod.EdbEntry(op="add", rid=rid, rtk=rtk))
+            touched[state] = b""
         if not build:
             return touched
         result = {}
@@ -1100,6 +1104,15 @@ class Host:
     def apply_index_keywords(self, keywords):
         if keywords:
             raise ValueError("legacy keyword-row indexes are not part of the protocol")
+
+    def apply_updates(self, host_updates):
+        """Apply a batch of opaque SCEMM tokens in the caller's transaction."""
+        updates = {}
+        for update in host_updates:
+            if not isinstance(update, HostUpdate):
+                raise TypeError("apply_updates expects HostUpdate items")
+            updates[update.address.u] = update.payload.e
+        self._pt.emm.put_many(updates)
 
     # ---- 任务 3.3：EDB Block 存取 ----
     def apply_block_updates(self, updates: Mapping[bytes, bytes]) -> None:

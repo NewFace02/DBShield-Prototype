@@ -20,7 +20,9 @@ def main():
     counts = collections.Counter()
     fields = collections.defaultdict(set)
     forbidden = collections.Counter()
-    report = dict(host_pid=os.getpid(), requests=0, responses=0)
+    report = dict(host_pid=os.getpid(), requests=0, responses=0,
+                  test_passphrase_in_host_environment=any(name in os.environ for name in
+                      ('DBSHIELD_SCALE_PASSPHRASE', 'DBSHIELD_PERF_PASSPHRASE')))
     service = HostService()
     prohibited = {'record', 'record_id', 'rho', 'seq_u', 'predicates', 'queries',
                   'sk_db', 'secret_keys', 'pending_updates', 'k_C', 'expected', 'answer'}

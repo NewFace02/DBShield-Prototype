@@ -407,6 +407,17 @@ class PgEMM:
             f"INSERT INTO {T_EMM}(u, e) VALUES (%s, %s) "
             "ON CONFLICT (u) DO UPDATE SET e = EXCLUDED.e", (u, e))
 
+    def put_many(self, updates: Mapping[bytes, bytes]) -> None:
+        """Bulk UPSERT without committing the enclosing P2 savepoint."""
+        from psycopg2.extras import execute_values
+        if not updates:
+            return
+        with self._b.conn.cursor() as cur:
+            execute_values(cur,
+                f"INSERT INTO {T_EMM}(u, e) VALUES %s "
+                "ON CONFLICT (u) DO UPDATE SET e = EXCLUDED.e",
+                list(updates.items()), page_size=128)
+
     def get(self, u: bytes) -> Optional[bytes]:
         row = self._b.fetchone(f"SELECT e FROM {T_EMM} WHERE u = %s", (u,))
         return None if row is None else bytes(row[0])

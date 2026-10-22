@@ -231,7 +231,7 @@ class InsertProtocolTests(unittest.TestCase):
         view=a._views[w.table_id];req=p1p2.client_submit_p1(view,w.host,{'id':2,'v':3})
         update=p1p2.enclave_accept_p1(w.enclave,w.host,req,client_id='A')
         before=dict(w.public.blocks._blocks);ct=dict(w.host.ct_db.slots)
-        with patch.object(w.host,'apply_update',side_effect=OSError('test write failure')):
+        with patch.object(w.host,'apply_updates',side_effect=OSError('test write failure')):
             with self.assertRaises(p1p2.P2CommitError):p1p2.enclave_p2_maintain(w.enclave,w.host)
         self.assertEqual(w.public.blocks._blocks,before);self.assertEqual(dict(w.host.ct_db.slots),ct)
         self.assertIs(w.secret.pending_updates[0].trusted,update.trusted)

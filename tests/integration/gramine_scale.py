@@ -206,7 +206,8 @@ def phase(args):
     sources, rows, data_info = prepare_data(args.data_dir, args.records)
     schema = reference_schema(ocean_schema('direct_argo'))
     domains = reference_domains(ocean_domains(0))
-    passphrase = bytes.fromhex(os.environ['DBSHIELD_SCALE_PASSPHRASE'])
+    # Consume the parent-to-manager secret before spawning the untrusted Host.
+    passphrase = bytes.fromhex(os.environ.pop('DBSHIELD_SCALE_PASSPHRASE'))
     namespace = os.environ['DBSHIELD_SCALE_NAMESPACE']
     dsn = os.environ['DBSHIELD_PG_DSN']
     append = max(1, args.records//20)
@@ -329,6 +330,8 @@ def phase(args):
         if args.phase==2:
             result['visibility'] = scan_storage(dsn,namespace,args.state/'lake',sources,client,checks)
         observer = json.loads(observer_path.read_text())
+        checks.verify('visibility/no_test_passphrase_in_host_environment',
+                      not observer['test_passphrase_in_host_environment'])
         checks.verify('visibility/no_private_query_or_record_fields_in_host_rpc',not observer['forbidden_plaintext_fields'])
         checks.verify('visibility/no_pending_or_extra_row_index_maps', result['status']['pending_updates']==0
             and result['status']['host']['edb_rows']==0 and result['status']['host']['index_keys']==0)

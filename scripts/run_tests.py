@@ -162,6 +162,9 @@ SUITES: List[Suite] = [
     Suite("protocol-random-id",
           "project/tests/test_random_record_id_20261021.py", "整改", 13,
           note="Random record identity / unchanged H3 binding / no PK enumeration / restart without maps"),
+    Suite("protocol-batch",
+          "project/tests/test_protocol_batch_20261023.py", "优化", 13,
+          note="Phi分组等价/单次行RPC/部分写回滚/Lake批内认证与篡改检测"),
     # ---- Phase 1 断言型套件 ----
     Suite("sme-behavior", "tests/phase1/sme_tests.py", "Phase 1", 65,
           note="SME 行为测试（真后端）"),

@@ -399,35 +399,36 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
     # ---- l.16：按表分组 DBu ----
     batch = list(st.pending_updates)
     tables = tuple(dict.fromkeys(u.table_id for u in batch))
-    for table_id in tables:
-        if len({u.f_point for u in batch if u.table_id == table_id}) != 1:
+    by_table = {t: [] for t in tables}
+    for upd in batch:
+        by_table[upd.table_id].append(upd)
+    for table_updates in by_table.values():
+        if len({u.f_point for u in table_updates}) != 1:
             raise P1P2Error("P2 requires a distinct consistent f_T for each table")
     write_round = enclave.next_write_state
     counters_before = {t: st.table_counters.get(t).c_T for t in tables}
 
     snap = None
     try:
-        # ---- l.17–42：构建 EDB'（复用现有块构建，按 write_round 写）----
-        trusted_list: List[TrustedUpdate] = []
-        entries_by_state = {}
-        # Φ 只在本次 P2 中存在；每个节点最后生成独立 header/entry KV。
-        dirty: List[bytes] = []
-        for upd in batch:
-            target = getattr(enclave, "_table_enclaves", {}).get(upd.table_id, enclave)
-            trusted = upd.trusted
-            fields = trusted.content.fields
-            row = trusted.trusted
-            # build=False：返回 {块状态号: b""}，故键即本次触及的块状态
-            touched = target._build_block_updates(
-                fields, row.record_id, row.row_token, build=False,
-                f=upd.f_point, rid=upd.rid, entries_by_state=entries_by_state)
-            dirty.extend(touched.keys())
-            trusted_list.append(trusted)
-        dirty = list(dict.fromkeys(dirty))            # 去重（保序）
+        # ---- l.17–42: collect Phi FIRST, then derive each distinct node once.
+        # Phi is local to this table and this P2; never retained in trusted state.
         from . import edb_block
+        trusted_list = [u.trusted for u in batch]
         blocks = {}
-        for state in dirty:
-            blocks.update(edb_block.index_entries(state, entries_by_state[state]))
+        for table_id, table_updates in by_table.items():
+            target = getattr(enclave, "_table_enclaves", {}).get(table_id, enclave)
+            phi = {}
+            for upd in table_updates:
+                trusted = upd.trusted
+                entry = edb_block.EdbEntry(op="add", rid=upd.rid,
+                                           rtk=trusted.trusted.row_token)
+                for node in target._index_nodes(trusted.content.fields):
+                    phi.setdefault(node, []).append(entry)
+            for (cid, node), entries in phi.items():
+                state = target.node_state(cid, node, target.next_write_state,
+                                          table_updates[0].f_point)
+                blocks.update(edb_block.index_entries(state, entries))
+            del phi
         # EDB' is an abstract set. Publish in opaque-address order so Python
         # insertion order cannot reveal the private Phi node grouping.
         blocks = dict(sorted(blocks.items()))
@@ -444,8 +445,7 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
 
         # ---- l.46–50：Host 应用块 / 行载荷 / 索引（顺序固定）----
         host.apply_block_updates(dict(blocks))
-        for trusted in trusted_list:
-            host.apply_update(trusted.host_update, {})
+        host.apply_updates(u.host_update for u in trusted_list)
 
         # ---- 常数个诊断计数，不登记逐行历史 ----
         for upd, trusted in zip(batch, trusted_list):

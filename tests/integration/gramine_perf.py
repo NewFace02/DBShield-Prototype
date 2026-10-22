@@ -77,7 +77,8 @@ def phase(args):
     state=Path(os.environ['DBSHIELD_PERF_STATE'])
     schema=reference_schema(ocean_schema('direct_argo'))
     domains=reference_domains(ocean_domains(0))
-    passphrase=bytes.fromhex(os.environ['DBSHIELD_PERF_PASSPHRASE'])
+    # Consume the parent-to-manager secret before spawning the untrusted Host.
+    passphrase=bytes.fromhex(os.environ.pop('DBSHIELD_PERF_PASSPHRASE'))
     started=time.perf_counter()
     runtime=DirectRuntime(output=state/f'runtime{args.phase}',passphrase=passphrase,
         schemas=[schema],clients={'reader':[schema]},domains=domains,

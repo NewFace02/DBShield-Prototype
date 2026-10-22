@@ -30,7 +30,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Mapping, Tuple
 
 # 信封版本前缀。更改载荷格式必须同时改它，便于将来识别旧格式。
 ENVELOPE_MAGIC = b"DS4"
@@ -174,6 +174,9 @@ class EMM:
 
     def put(self, u: bytes, e: bytes) -> None:
         self.entries[u] = e
+
+    def put_many(self, updates: Mapping[bytes, bytes]) -> None:
+        self.entries.update(updates)
 
     def get(self, u: bytes) -> bytes:
         return self.entries[u]

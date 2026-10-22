@@ -1,0 +1,115 @@
+"""Real PostgreSQL batch/rollback tests in an isolated temporary cluster."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import uuid
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT), str(ROOT / 'project')]
+from dbshield import p1p2
+from dbshield.domain import AttributeDomain
+from dbshield.multiclient import setup_database
+from dbshield.pg_backend import PgBackend, PgEMM
+from dbshield.roles import Schema
+
+
+class PgBatchTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.folder = tempfile.TemporaryDirectory(prefix='dbshield-batch-pg-', dir='/tmp')
+        cls.addClassCleanup(cls.folder.cleanup)
+        root = Path(cls.folder.name)
+        binary = Path(subprocess.check_output(['pg_config', '--bindir'], text=True).strip())
+        cluster = root / 'pgdata'
+        subprocess.run([str(binary/'initdb'), '-D', str(cluster), '--auth-local=peer',
+                        '--auth-host=reject', '--no-locale'], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([str(binary/'pg_ctl'), '-D', str(cluster), '-l', str(root/'postgres.log'),
+                        '-o', f"-k {root} -p 55432 -c listen_addresses=''", '-w', 'start'],
+                       check=True, stdout=subprocess.DEVNULL)
+        cls.addClassCleanup(subprocess.run, [str(binary/'pg_ctl'), '-D', str(cluster),
+                            '-m', 'fast', '-w', 'stop'], check=True, stdout=subprocess.DEVNULL)
+        cls.dsn = f'host={root} port=55432 dbname=postgres user={os.environ.get("USER", "lenovo")}'
+
+    def backend(self):
+        backend = PgBackend(self.dsn, namespace='batch_' + uuid.uuid4().hex[:16])
+        self.addCleanup(backend.close)
+        return backend
+
+    def test_bulk_pages_roll_back_without_committing_earlier_writes(self):
+        backend = self.backend(); emm = PgEMM(backend)
+        emm.put(b'existing', b'old'); backend.commit()
+        snapshot = backend.begin_snapshot()
+        updates = {i.to_bytes(4, 'big'): b'opaque-ciphertext' for i in range(260)}
+        updates[b'existing'] = b'changed'
+        updates[b'invalid'] = None  # Fail on the third SQL page, after partial writes.
+        with self.assertRaises(Exception):
+            emm.put_many(updates)
+        backend.rollback_snapshot(snapshot)
+        self.assertEqual(len(emm), 1)
+        self.assertEqual(emm.get(b'existing'), b'old')
+        updates.pop(b'invalid')
+        snapshot = backend.begin_snapshot()
+        emm.put_many(updates); emm.put_many({})
+        backend.release_snapshot(snapshot)
+        self.assertEqual(len(emm), 261)
+        self.assertEqual(emm.get(b'existing'), b'changed')
+
+    def database(self):
+        schema = Schema('pg_batch', ('id','value'), 'id')
+        db = setup_database([schema], clients={'A':[schema]},
+                            domains={c:AttributeDomain(c,0,255) for c in schema.columns},
+                            remote=True, pg_dsn=self.dsn, pg_namespace_prefix='batch_'+uuid.uuid4().hex[:12])
+        self.addCleanup(db.close)
+        return db, schema
+
+    def test_remote_p2_lost_write_ack_rolls_back_rows_blocks_and_counters(self):
+        db, schema = self.database(); client = db.client('A'); w = db.table(schema)
+        client.insert(schema, [dict(id=0, value=5)])
+        for i in range(1,5):
+            req = p1p2.client_submit_p1(client._views[w.table_id], w.host, dict(id=i,value=7))
+            p1p2.enclave_accept_p1(w.enclave,w.host,req,client_id='A')
+        stats = w.host.call('stats', {})
+        ct = dict(w.host.ct_db.slots); cr = w.secret.sme_counter.cr
+        pending = list(w.secret.pending_updates); call = w.host.call
+        def lose_ack(op, *args, **kwargs):
+            result = call(op, *args, **kwargs)
+            if op == 'apply_updates':
+                raise OSError('test lost acknowledgement after real PostgreSQL writes')
+            return result
+        with patch.object(w.host, 'call', side_effect=lose_ack):
+            with self.assertRaises(p1p2.P2CommitError):
+                p1p2.enclave_p2_maintain(w.enclave,w.host)
+        after = w.host.call('stats', {})
+        for field in ('blocks','emm','edb_rows','index_keys'):
+            self.assertEqual(after[field], stats[field])
+        self.assertEqual(dict(w.host.ct_db.slots), ct)
+        self.assertEqual(w.secret.sme_counter.cr, cr)
+        self.assertEqual(w.secret.pending_updates, pending)
+        self.assertEqual(w.enclave.counter, 1)
+        p1p2.enclave_p2_maintain(w.enclave,w.host)
+        self.assertEqual(sorted(r['id'] for r in client.query_equal(schema,'value',7)), [1,2,3,4])
+        self.assertEqual(client.query_equal(schema,'id',0), [dict(id=0,value=5)])
+
+    def test_remote_duplicate_addresses_preserve_last_write(self):
+        db, schema = self.database(); host = db.table(schema).host
+        token = host.snapshot()
+        host.call('apply_updates', {'updates': [['61','31'], ['61','32']]})
+        host.release(token)
+        stats = host.call('stats', {})
+        self.assertEqual(stats['emm'], 1)
+        # Inspect real storage through a separate connection after commit.
+        import psycopg2
+        with psycopg2.connect(self.dsn) as conn:
+            with conn.cursor() as cur:
+                from psycopg2 import sql
+                cur.execute(sql.SQL('SELECT e FROM {}.emm WHERE u=%s').format(
+                    sql.Identifier(stats['pg_namespace'])), (b'a',))
+                self.assertEqual(bytes(cur.fetchone()[0]), b'2')
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

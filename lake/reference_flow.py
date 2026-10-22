@@ -18,7 +18,12 @@ class ReferenceFlow:
     def _clean_record(self,ds,metadata):
         return validate_metadata(metadata,{c:d for c,d in ds.domains.items() if c!=ROW_COLUMN})
 
-    def _write_files(self,ds,files,versions,written):
+    def _authenticated_file_metadata(self, key):
+        # Handles and filesystem metadata are not evidence of authentic content.
+        data = self.blobs.get(key)
+        return dict(plaintext_len=len(data), source_sha256=hashlib.sha256(data).hexdigest())
+
+    def _write_files(self,ds,files,versions,written,verified_objects):
         from .lake import ObjectHandle, new_object_id, LakeError
         result = []
         for item,version in zip(files,versions):
@@ -26,10 +31,10 @@ class ReferenceFlow:
                 raise LakeError('object version must be a positive integer')
             if isinstance(item,ObjectHandle):
                 key=LocalFileBlobStore.make_key(ds.dataset_id,item.object_id,item.version)
-                # An imported handle is a locator, not proof of file content.
-                data=self.blobs.get(key)
+                if key not in verified_objects:
+                    verified_objects[key] = self._authenticated_file_metadata(key)
                 result.append(dict(object_id=item.object_id.hex(),version=item.version,
-                    plaintext_len=len(data),source_sha256=hashlib.sha256(data).hexdigest()))
+                                   **verified_objects[key]))
                 continue
             oid=new_object_id()
             key=LocalFileBlobStore.make_key(ds.dataset_id,oid,version)
@@ -86,17 +91,23 @@ class ReferenceFlow:
         for (_,files),ver in zip(records,versions):
             if len(files)!=len(ver): raise LakeError('object_versions length differs from files')
         written,planned,rows=[],[],[]
+        verified_objects = {}  # Authenticated metadata only; lifetime = one ingest.
         before=ds.enclave.counter if ds.enclave is not None else None
         committed=False
         try:
             for clean,(_,files),ver in zip(cleaned,records,versions):
-                objects=self._write_files(ds,files,ver,written)
+                objects=self._write_files(ds,files,ver,written,verified_objects)
                 self.file_permissions.register(ds.name,objects)
                 number=self.rows.put(ds.dataset_id,objects)
                 written.append(self.rows.key(ds.dataset_id,number))
                 planned.append((number,objects))
                 rows.append(dict(clean,**{ROW_COLUMN:number}))
             # All Lake data is encrypted and stored before any DBShield P1/P2.
+            # Reauthenticate imported objects once before submission. A changed
+            # file aborts this batch, including a valid-AEAD content replacement.
+            for key, metadata in verified_objects.items():
+                if self._authenticated_file_metadata(key) != metadata:
+                    raise BlobCorrupted('imported file changed during ingestion')
             if hasattr(resolved,'authorized_table_ids'):
                 rep=resolved.insert(ds.schema,rows)
             else:
