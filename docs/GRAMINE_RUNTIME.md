@@ -50,16 +50,19 @@ Lake 接入前必须使用 `reference_schema` / `reference_domains` 声明引用
 # 小规模的多表、多客户端权限、恢复与篡改拒绝测试
 python -B tests/integration/test_direct_runtime.py
 
+# 独立临时PostgreSQL：批量SQL失败回滚、跨进程P2回滚、重复地址
+python -B tests/integration/test_batch_pg.py
+
 # 获取官方 Argo 6902746 浮标原始文件及下载凭据（目录须为新目录；需要 curl）
 python -B tests/integration/argo_real_data.py --download-dir /path/to/argo-real
 
 # 规模测试：只接受不同的真实观测，数量不足报错
 python -B tests/integration/gramine_scale.py \
   --data-dir /path/to/argo-real --output logs/gramine-10000 \
-  --records 10000 --batch 250
+  --records 10000 --batch 128
 ```
 
-规模脚本需要 `requirements-integration.txt` 依赖、PostgreSQL 的 `pg_config/initdb/pg_ctl`，以普通 Linux 用户执行。脚本创建私有临时 PostgreSQL 实例（仅 Unix socket）和新的 Lake 目录，不使用现有业务数据库。结束后停止测试数据库，保留加密文件供检查；临时管理口令仅在测试进程环境中传递，不写进结果文件。
+规模脚本需要 `requirements-integration.txt` 依赖、PostgreSQL 的 `pg_config/initdb/pg_ctl`，以普通 Linux 用户执行。脚本创建私有临时 PostgreSQL 实例（仅 Unix socket）和新的 Lake 目录，不使用现有业务数据库。结束后停止测试数据库，保留加密文件供检查；临时管理口令由父进程传给Manager后立即从环境取出，启动Host前已删除，不写进结果文件。
 
 测试数据不足时直接报错，禁止重复扩充。独立数据工具只选主采样剖面，PRES/TEMP/JULD 的 QC 必须为 1 或 2；按浮标号、周期和升降方向去重剖面，同一剖面同一原始压力只计一次，复制文件或不同文件版本不能增加观测数。每条记录对应原文件中的真实采样层，10,000 条观测并不等于 10,000 个剖面。
 
@@ -86,3 +89,5 @@ python -B tests/integration/gramine_perf.py \
 结果标记 `correctness_revalidated=false`，表示本次仅计时，不能称为“检查全部通过”。`--batch` 可增大以减少批次及通信，但它会改变更新轮数和索引形态，应和原来的 250 条批次结果分别报告。
 
 纯计时入口默认批大小为128。这个参数与论文的一个实验点一致，但数据库已有规模、数据模式、Lake计时边界及运行环境仍不同；详见 [128条批次与论文对照](../evidence/gramine-b128/README.md)。
+
+三项优化后的同数据复测及协议对照见 [优化实施记录](../evidence/gramine-optimized/README.md)。批内Φ与Lake认证元数据仅在当前操作内使用；行密文批量传输/落库仍保留同一P2事务。

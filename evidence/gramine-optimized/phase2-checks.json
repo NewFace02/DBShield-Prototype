@@ -1,0 +1,342 @@
+[
+  {
+    "name": "data/same_distinct_source_manifest",
+    "passed": true
+  },
+  {
+    "name": "process/Enclave_backend",
+    "passed": true
+  },
+  {
+    "name": "process/Host_native",
+    "passed": true
+  },
+  {
+    "name": "client/no_Enclave_or_Host_reference",
+    "passed": true
+  },
+  {
+    "name": "restart/equal_first",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.022581
+  },
+  {
+    "name": "restart/equal_last",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.005739
+  },
+  {
+    "name": "restart/missing_key",
+    "passed": true,
+    "rows": 0,
+    "seconds": 0.003833
+  },
+  {
+    "name": "restart/inclusive_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.011388
+  },
+  {
+    "name": "restart/repeat_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.013407
+  },
+  {
+    "name": "restart/all_Lake_locators_valid_unique",
+    "passed": true
+  },
+  {
+    "name": "restart/all_rows",
+    "passed": true,
+    "rows": 9500,
+    "seconds": 3.178329
+  },
+  {
+    "name": "restart/aggregate_count_sum_avg_min_max",
+    "passed": true,
+    "rows": null,
+    "seconds": 3.041091
+  },
+  {
+    "name": "restart/query_preserves_update_counter",
+    "passed": true
+  },
+  {
+    "name": "restart/counter_invariant",
+    "passed": true
+  },
+  {
+    "name": "restart/no_pending_plaintext",
+    "passed": true
+  },
+  {
+    "name": "restart/no_legacy_host_maps",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/batch_9500_9628",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/no_insert_search_9500",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/encrypted_Lake_before_DBShield_9500",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/batch_9628_9756",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/no_insert_search_9628",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/encrypted_Lake_before_DBShield_9628",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/batch_9756_9884",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/no_insert_search_9756",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/encrypted_Lake_before_DBShield_9756",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/batch_9884_10000",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/no_insert_search_9884",
+    "passed": true
+  },
+  {
+    "name": "append_after_restart/encrypted_Lake_before_DBShield_9884",
+    "passed": true
+  },
+  {
+    "name": "final/equal_first",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.004869
+  },
+  {
+    "name": "final/equal_last",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.018411
+  },
+  {
+    "name": "final/missing_key",
+    "passed": true,
+    "rows": 0,
+    "seconds": 0.006691
+  },
+  {
+    "name": "final/inclusive_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.01582
+  },
+  {
+    "name": "final/repeat_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.01667
+  },
+  {
+    "name": "final/all_Lake_locators_valid_unique",
+    "passed": true
+  },
+  {
+    "name": "final/all_rows",
+    "passed": true,
+    "rows": 10000,
+    "seconds": 4.298553
+  },
+  {
+    "name": "final/aggregate_count_sum_avg_min_max",
+    "passed": true,
+    "rows": null,
+    "seconds": 3.103928
+  },
+  {
+    "name": "final/pressure_range",
+    "passed": true,
+    "rows": 2503,
+    "seconds": 1.181279
+  },
+  {
+    "name": "final/and_predicates",
+    "passed": true,
+    "rows": 1159,
+    "seconds": 2.376173
+  },
+  {
+    "name": "final/projection",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.121233
+  },
+  {
+    "name": "final/empty_temperature_range",
+    "passed": true,
+    "rows": 0,
+    "seconds": 0.015102
+  },
+  {
+    "name": "final/group_by",
+    "passed": true,
+    "rows": 1,
+    "seconds": 3.291635
+  },
+  {
+    "name": "final/distinct",
+    "passed": true,
+    "rows": 1,
+    "seconds": 3.11804
+  },
+  {
+    "name": "final/query_preserves_update_counter",
+    "passed": true
+  },
+  {
+    "name": "final/counter_invariant",
+    "passed": true
+  },
+  {
+    "name": "final/no_pending_plaintext",
+    "passed": true
+  },
+  {
+    "name": "final/no_legacy_host_maps",
+    "passed": true
+  },
+  {
+    "name": "unsupported/UPDATE_SQL_rejected",
+    "passed": true,
+    "reason": "expected SQL SELECT"
+  },
+  {
+    "name": "unsupported/DELETE_SQL_rejected",
+    "passed": true,
+    "reason": "expected SQL SELECT"
+  },
+  {
+    "name": "unsupported/update_Enclave_rejected",
+    "passed": true,
+    "reason": "del is deferred; unsupported operations cannot execute as add"
+  },
+  {
+    "name": "unsupported/del_Enclave_rejected",
+    "passed": true,
+    "reason": "del is deferred; unsupported operations cannot execute as add"
+  },
+  {
+    "name": "unsupported/no_counter_or_row_mutation",
+    "passed": true
+  },
+  {
+    "name": "after_rejected_update/equal_first",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.003752
+  },
+  {
+    "name": "after_rejected_update/equal_last",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.003636
+  },
+  {
+    "name": "after_rejected_update/missing_key",
+    "passed": true,
+    "rows": 0,
+    "seconds": 0.003464
+  },
+  {
+    "name": "after_rejected_update/inclusive_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.018086
+  },
+  {
+    "name": "after_rejected_update/repeat_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.009916
+  },
+  {
+    "name": "after_rejected_update/all_Lake_locators_valid_unique",
+    "passed": true
+  },
+  {
+    "name": "after_rejected_update/all_rows",
+    "passed": true,
+    "rows": 10000,
+    "seconds": 3.11887
+  },
+  {
+    "name": "after_rejected_update/aggregate_count_sum_avg_min_max",
+    "passed": true,
+    "rows": null,
+    "seconds": 3.034477
+  },
+  {
+    "name": "after_rejected_update/query_preserves_update_counter",
+    "passed": true
+  },
+  {
+    "name": "after_rejected_update/counter_invariant",
+    "passed": true
+  },
+  {
+    "name": "after_rejected_update/no_pending_plaintext",
+    "passed": true
+  },
+  {
+    "name": "after_rejected_update/no_legacy_host_maps",
+    "passed": true
+  },
+  {
+    "name": "file/0/metadata",
+    "passed": true
+  },
+  {
+    "name": "file/0/sha256",
+    "passed": true
+  },
+  {
+    "lake_files_scanned": 10003,
+    "marker_hits": {
+      "client_capability_0": false,
+      "record_json": false,
+      "source_0": false
+    },
+    "name": "visibility/known_plaintext_and_client_key_not_in_storage",
+    "passed": true
+  },
+  {
+    "name": "visibility/no_test_passphrase_in_host_environment",
+    "passed": true
+  },
+  {
+    "name": "visibility/no_private_query_or_record_fields_in_host_rpc",
+    "passed": true
+  },
+  {
+    "name": "visibility/no_pending_or_extra_row_index_maps",
+    "passed": true
+  }
+]

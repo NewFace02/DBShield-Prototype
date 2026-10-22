@@ -2,7 +2,7 @@
   "format": 1,
   "stage": "prototype",
   "date": "2026-10-23",
-  "note": "Added B=128 real-data timing evidence and offline per-batch node analysis. Performance CLI default is 128; production protocol/runtime unchanged. Optimization candidates are not implemented. MANIFEST.json itself excluded.",
+  "note": "Implemented batch-local Phi grouping, opaque row RPC/SQL batching and authenticated Lake metadata reuse. 80 protocol tests, 3 real PG tests, 1 Direct runtime scenario, 333 real-data checks passed. Historical full-suite failures were not rerun. MANIFEST.json itself excluded.",
   "full_suite_count": 35,
   "known_failed_suites": 13,
   "known_failed_checks": 129,
@@ -23,8 +23,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 3116,
-      "sha256": "479898838952caa12e872c41f92e179e98bd04f6d5e89ad04d0577c7ceba9f3b",
+      "bytes": 3111,
+      "sha256": "c7fb86fb6b5d8211c64dca59222024622700de26c18f28d10a6a1484165a4e72",
       "source": null,
       "kind": "github_publication_documentation"
     },
@@ -193,13 +193,13 @@
       "path": "docs/GRAMINE_RUNTIME.md",
       "source": null,
       "kind": "gramine_runtime_addition",
-      "bytes": 7520,
-      "sha256": "821f34b5a5783db44cb9396576bf9081003ed49882d1fa5b5d2aee013bbddb27"
+      "bytes": 7923,
+      "sha256": "96d7ecc5ee081888f3ccdc2c84f496cfd634a3daabdea246c712adc0f59f8a1f"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 6396,
-      "sha256": "b063393117fdc8c47d22d293d89d13da19b1f1904b11cc6df41232baacea7dc1",
+      "bytes": 7428,
+      "sha256": "2ffd6c7f0570e11a2dd1942af2afc9606c904936b70708ea09ea7d9091468eed",
       "source": null,
       "kind": "github_publication_documentation"
     },
@@ -650,6 +650,153 @@
       "sha256": "5226ee8f2fd9405446977ff67cb3506d9820313e060129f6f61ff159b8311264",
       "source": null,
       "kind": "gramine_direct_verification"
+    },
+    {
+      "path": "evidence/gramine-optimized/README.md",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 7737,
+      "sha256": "35bfa51ca75464977fccae129c8b36f5b29f7270dbedc06d2279c7cf306a2477"
+    },
+    {
+      "path": "evidence/gramine-optimized/batch-final.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 1206,
+      "sha256": "e51d609841445ce5b274f4268a2fc191a8158e4ce6632207ab334efa79d808e1"
+    },
+    {
+      "path": "evidence/gramine-optimized/dataset.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 1763,
+      "sha256": "d9b9e31ba3e47872e46750ceb750330f41a047bf1644c08cbacdf77955398e72"
+    },
+    {
+      "path": "evidence/gramine-optimized/direct-runtime.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 176,
+      "sha256": "8c6540ecf2d865d4191072d5a4d8e2ae6601d38055f9f345c77843218bbaa158"
+    },
+    {
+      "path": "evidence/gramine-optimized/measurements.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 1330,
+      "sha256": "a0be790143605b0dd05afd878fc3b4013afb4bef5b5a2dca915f793c961ccdc9"
+    },
+    {
+      "path": "evidence/gramine-optimized/perf-10000-b128.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 24123,
+      "sha256": "de2f1642fc96b2ffd0bae60a88c2b5368e5b8ba4a27ce406078b71e05ba65eec"
+    },
+    {
+      "path": "evidence/gramine-optimized/pg-batch.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 875,
+      "sha256": "4dc637d1f7748c45d707f297d46230ed950f602d1c215c31d2a6c63545e28068"
+    },
+    {
+      "path": "evidence/gramine-optimized/pg-init.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 926,
+      "sha256": "7975942742250a59f784185c2088f2d82a58c74b2e33b4834f4734344dff8532"
+    },
+    {
+      "path": "evidence/gramine-optimized/phase1-checks.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 22376,
+      "sha256": "fe8c62bc6f2d4f545d4728b1f8f3d16e25f46ac43979298e1ef730e74ff97d68"
+    },
+    {
+      "path": "evidence/gramine-optimized/phase1-host-observer.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 950,
+      "sha256": "7b75a323bb50e1733d1d856ea2fb9e9f53e53e967d75aa860708dcaa4b1b79ee"
+    },
+    {
+      "path": "evidence/gramine-optimized/phase1.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 6083,
+      "sha256": "1bbb047141170127e5066ae90236ee4575f7406bf2444819678bb0833d1aa1e6"
+    },
+    {
+      "path": "evidence/gramine-optimized/phase2-checks.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 6764,
+      "sha256": "bf112dbaad43b13584c8bfac570f4283554927dcd1b21fc3f69fd97635a248f0"
+    },
+    {
+      "path": "evidence/gramine-optimized/phase2-host-observer.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 942,
+      "sha256": "11a27c922cd88dfdfc3feaba8d3067eb3e632eebfd91949c5713423dc202c8ed"
+    },
+    {
+      "path": "evidence/gramine-optimized/phase2.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 349,
+      "sha256": "56de2159b132569fbacd0905ef1531df919df810877c31e164e89bc73e9bf6b6"
+    },
+    {
+      "path": "evidence/gramine-optimized/postgres.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 1255,
+      "sha256": "4e1ee9e8b0fb83b9264fa91d5de203be679f99b3998b95b1e4b537f16a38e9df"
+    },
+    {
+      "path": "evidence/gramine-optimized/protocol-batch.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 1226,
+      "sha256": "b361ed6e36e2241dab20109999e5e40f847e46e0853ce045ddb676b6400679e6"
+    },
+    {
+      "path": "evidence/gramine-optimized/protocol-followup.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 2286,
+      "sha256": "42cf4061542786e9b45298590475fb43ace38ede1eefdc0d05a0ee7ba950f092"
+    },
+    {
+      "path": "evidence/gramine-optimized/protocol-insert.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 2308,
+      "sha256": "33934bb8e7849248f22d2f491a6b18ac5f554cd553c661ed3f33b8cb5fd98e04"
+    },
+    {
+      "path": "evidence/gramine-optimized/protocol-random-id.log",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 1520,
+      "sha256": "84aa8e024b5d5d3f4b9ca31d6c822f3fb9f54c1e8e7ecc5792e882e751dbb27f"
+    },
+    {
+      "path": "evidence/gramine-optimized/result.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 38206,
+      "sha256": "e10881a672884ff241b0782cb5c32b48e9d0360d0e22aba09a683b6b58d4f450"
+    },
+    {
+      "path": "evidence/gramine-optimized/source-audit.json",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 5836,
+      "sha256": "5ed7601648874d84d2c33e7540051afe3bb8b405492a9d202a8609d9e07a8f4c"
     },
     {
       "path": "evidence/gramine-perf/README.md",
@@ -1367,8 +1514,8 @@
     },
     {
       "path": "lake/reference_flow.py",
-      "bytes": 13851,
-      "sha256": "e05bc7bf9a7af4b191ea970d71e7a2244229fe3d3ae432f168b164dfccfe236c",
+      "bytes": 14583,
+      "sha256": "88cc57723759fa72ef57e333d6e7ed899eb4d643e14b4052f188f30900ee211c",
       "source": "lake/reference_flow.py",
       "kind": "lake_external_session_adaptation"
     },
@@ -1507,15 +1654,15 @@
     },
     {
       "path": "project/dbshield/p1p2.py",
-      "bytes": 24360,
-      "sha256": "fc47cd6ea7c0dd809639c267faa71d0467fda63e7282993b0dc433519883538c",
+      "bytes": 24375,
+      "sha256": "db61bc2e85fb95ec8f841cfa398440dd91d4ff36cce0b828cca92aa17457c8be",
       "source": "project/dbshield/p1p2.py",
       "kind": "source_copy"
     },
     {
       "path": "project/dbshield/pg_backend.py",
-      "bytes": 22829,
-      "sha256": "cf01168f71eb807f1b7915a3dd4ada84bd0abff3cca5ccd38dece971f09bf646",
+      "bytes": 23321,
+      "sha256": "1de52155f0420dc72777d48ff702cbb1cb8c61e8832c2fd82e50232a8849af1c",
       "source": "project/dbshield/pg_backend.py",
       "kind": "source_copy"
     },
@@ -1542,8 +1689,8 @@
     },
     {
       "path": "project/dbshield/roles.py",
-      "bytes": 69800,
-      "sha256": "66e370334a3d91ffdb53f05d5aab30ae1f39c9efdf9ef1fcb4f37d5b8f39bd8b",
+      "bytes": 70383,
+      "sha256": "f8db18493b5edfe2e1f967861c6d21df00c57e78d02d285cc0ec2c249b6b79bf",
       "source": "project/dbshield/roles.py",
       "kind": "source_copy"
     },
@@ -1570,15 +1717,15 @@
     },
     {
       "path": "project/dbshield/split.py",
-      "bytes": 40025,
-      "sha256": "5d9114f48701ac10ede6ae9ddc2772585f882b9956659825dd4195c1445cfcc6",
+      "bytes": 40602,
+      "sha256": "8840bfb9069a8f6d7ea896cf9e8556281b6671b2fc9c7d62052dbe5c239fbafc",
       "source": "project/dbshield/split.py",
       "kind": "source_copy"
     },
     {
       "path": "project/dbshield/updates.py",
-      "bytes": 6809,
-      "sha256": "b2298ab10b50c5b193a318fcf984d00c3f77a6708203e3b8e2f6fa786f7ff856",
+      "bytes": 6920,
+      "sha256": "5826c0e8570122a380b0a666910b9dbd1c30de1feef030fb449f180ac58850cd",
       "source": "project/dbshield/updates.py",
       "kind": "source_copy"
     },
@@ -1772,6 +1919,13 @@
       "kind": "source_copy"
     },
     {
+      "path": "project/tests/test_protocol_batch_20261023.py",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 12825,
+      "sha256": "93a94b44bdf3f31117c8328281e30c3b1b762cbe3de6b64e03dc88c7e48d3c31"
+    },
+    {
       "path": "project/tests/test_protocol_followup_20261021.py",
       "bytes": 18227,
       "sha256": "c1d4e0db1e4ad752aa45631633b9faa485d8713767a939f3137872532aa17929",
@@ -1780,8 +1934,8 @@
     },
     {
       "path": "project/tests/test_protocol_insert_20261021.py",
-      "bytes": 21442,
-      "sha256": "afa283799989d90cbc50fe15dc649c9029d3d2456a54627c033c21e23c6fe6c2",
+      "bytes": 21443,
+      "sha256": "da4e8e44ca8e9b931cf50e1632b3e3a00e02f2c88acaca22cd09b51f29428c00",
       "source": "project/tests/test_protocol_insert_20261021.py",
       "kind": "source_copy"
     },
@@ -1843,8 +1997,8 @@
     },
     {
       "path": "scripts/run_tests.py",
-      "bytes": 20984,
-      "sha256": "965a9d8c5305e3caeec767e304ab71a090d45806885d27f58738a742868d0385",
+      "bytes": 21184,
+      "sha256": "dbd2f0e7b654815f73d79b8936b0617550236fefd464dea41a6f8b50b1a87aea",
       "source": "scripts/run_tests.py",
       "kind": "source_copy"
     },
@@ -1887,22 +2041,22 @@
       "path": "tests/integration/gramine_perf.py",
       "source": null,
       "kind": "external_integration_test",
-      "bytes": 11228,
-      "sha256": "811abb5ba27361e36396d52b77c5995a4ab7e9d67cc21fd4140eeb9b0089f987"
+      "bytes": 11311,
+      "sha256": "e73c227c43457d018c4ab7f2fdc24729b8caa0617fb1dec1c53cd97733930e8e"
     },
     {
       "path": "tests/integration/gramine_scale.py",
       "source": null,
       "kind": "external_integration_test",
-      "bytes": 25902,
-      "sha256": "bbdc5fea9aa388cd656cfd3ff7a79fae6cd7796980af00e01057281f41c99a84"
+      "bytes": 26135,
+      "sha256": "8e6ca59ff26f73c152a4809d5757167b5f592163ba0c80e3ed268485697ee63c"
     },
     {
       "path": "tests/integration/host_observer.py",
       "source": null,
       "kind": "external_integration_test",
-      "bytes": 2916,
-      "sha256": "07abbbaa2abd4c62ad96761c443ee32f98523743e3c02eb4a546ca13a1d87b03"
+      "bytes": 3087,
+      "sha256": "b63c96f7b86fbe7f3580dac80460338a6d7ba3f2e3135e6a1b6c47f2421e683a"
     },
     {
       "path": "tests/integration/test_argo_real_data.py",
@@ -1910,6 +2064,13 @@
       "kind": "external_integration_test",
       "bytes": 4525,
       "sha256": "4ed7bfc3922f4debcb9809e9640614d45b3f9ecf1665a17e0ef880d8bf744ccf"
+    },
+    {
+      "path": "tests/integration/test_batch_pg.py",
+      "source": null,
+      "kind": "batch_optimization_verification",
+      "bytes": 5592,
+      "sha256": "1a25e4a621a1f791a664e720a5e5ce339eaa433c5c94a126f318311a538f7a20"
     },
     {
       "path": "tests/integration/test_direct_runtime.py",
@@ -2003,5 +2164,7 @@
       "kind": "source_copy"
     }
   ],
-  "publication_updated": "2026-10-22"
+  "publication_updated": "2026-10-22",
+  "registered_suite_count": 36,
+  "protocol_checks": 80
 }

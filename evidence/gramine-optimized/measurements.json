@@ -1,0 +1,37 @@
+{
+  "before": {
+    "ingestion_seconds": 180.8111600569999,
+    "rows_per_second": 55.3063206764867,
+    "wall_seconds": 234.908638198,
+    "batch_count": 79,
+    "full_128_batches": 76,
+    "full_batch_mean_ms": 2312.7899111447355,
+    "full_batch_median_ms": 2325.2148529999913,
+    "full_batch_amortized_ms": 18.068671180818246,
+    "final_full_query_s": 3.669663543000013,
+    "paper_batch_ms": 980.56,
+    "paper_amortized_ms": 7.66,
+    "paper_existing_rows": 65536,
+    "numeric_ratio_not_controlled_slowdown": 2.3588343578091706
+  },
+  "after": {
+    "ingestion_seconds": 116.69362660599973,
+    "rows_per_second": 85.69448298803542,
+    "wall_seconds": 175.595509848,
+    "batch_count": 79,
+    "full_128_batches": 76,
+    "full_batch_mean_ms": 1495.1266250263122,
+    "full_batch_median_ms": 1498.840815499932,
+    "full_batch_amortized_ms": 11.680676758018064,
+    "final_full_query_s": 3.9496980190000386
+  },
+  "ingestion_time_reduction_percent": 35.46104866026379,
+  "throughput_increase_percent": 54.945188795515286,
+  "independent_repetitions_per_version": 1,
+  "single_optimization_attribution_measured": false,
+  "audit_row_write_rpcs": 79,
+  "protocol_tests_passed": 80,
+  "pg_integration_tests_passed": 3,
+  "direct_runtime_tests_passed": 1,
+  "scale_checks_passed": 333
+}
