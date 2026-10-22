@@ -1,0 +1,61 @@
+{
+  "host_pid": 582,
+  "requests": 9825,
+  "responses": 9825,
+  "operations": {
+    "init": 1,
+    "counter_state": 1,
+    "stats": 84,
+    "snapshot": 38,
+    "apply_shift": 38,
+    "apply_block_updates": 38,
+    "apply_update": 9500,
+    "adopt": 38,
+    "release": 38,
+    "search": 48,
+    "dump_public": 1
+  },
+  "request_fields": {
+    "init": [
+      "op",
+      "public"
+    ],
+    "counter_state": [
+      "op"
+    ],
+    "stats": [
+      "op"
+    ],
+    "snapshot": [
+      "op"
+    ],
+    "apply_shift": [
+      "delta_slots",
+      "op"
+    ],
+    "apply_block_updates": [
+      "op",
+      "updates"
+    ],
+    "apply_update": [
+      "host_update",
+      "op"
+    ],
+    "adopt": [
+      "ct_db",
+      "op"
+    ],
+    "release": [
+      "op",
+      "token"
+    ],
+    "search": [
+      "op",
+      "token"
+    ],
+    "dump_public": [
+      "op"
+    ]
+  },
+  "forbidden_plaintext_fields": {}
+}

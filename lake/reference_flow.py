@@ -76,6 +76,8 @@ class ReferenceFlow:
         from .lake import LakeError
         ds=self._ds(dataset)
         resolved=self._resolve_client(ds,client)
+        if ds.enclave is None and commit:
+            raise LakeError('external session: use commit=False and checkpoint the runtime explicitly')
         if hasattr(resolved,'authorized_table_ids'): resolved._resolve(ds.schema)
         if not records: raise LakeError('batch_ingest requires at least one record')
         cleaned=[self._clean_record(ds,metadata) for metadata,_ in records]
@@ -84,7 +86,7 @@ class ReferenceFlow:
         for (_,files),ver in zip(records,versions):
             if len(files)!=len(ver): raise LakeError('object_versions length differs from files')
         written,planned,rows=[],[],[]
-        before=ds.enclave.counter
+        before=ds.enclave.counter if ds.enclave is not None else None
         committed=False
         try:
             for clean,(_,files),ver in zip(cleaned,records,versions):
@@ -101,7 +103,7 @@ class ReferenceFlow:
                 rep=p1p2.batch_insert(resolved,ds.host,ds.enclave,rows)
             committed=True
         except Exception as exc:
-            if not committed and not getattr(exc,'outcome_unknown',False):
+            if not committed and not getattr(exc,'outcome_unknown',False) and ds.enclave is not None:
                 numbers={n for n,_ in planned}
                 ds.enclave._st.pending_updates[:]=[u for u in ds.enclave._st.pending_updates
                     if not (u.table_id==ds.dataset_id and u.record.get(ROW_COLUMN) in numbers)]
@@ -116,7 +118,8 @@ class ReferenceFlow:
             items.append(dict(record_id=pk,logical_id=identity_mod.logical_id_of(ds.dataset_id,rk).hex(),
                               lake_row_id=number,objects=objects))
         if commit: self._commit_dataset(dataset)
-        return dict(dataset=dataset,records=len(items),c_T_before=before,c_T_after=ds.enclave.counter,
+        return dict(dataset=dataset,records=len(items),c_T_before=before,
+                    c_T_after=ds.enclave.counter if ds.enclave is not None else None,
                     p2_batches=1,p2_updates=rep.updates,blocks_written=getattr(rep,'blocks_written',None),items=items)
 
     def _result_item(self,ds,row):
@@ -189,12 +192,34 @@ class ReferenceFlow:
         self._write_registry()
         return dict(tables=len(registered),datasets=registered,clients=sorted(db.clients))
 
+    def attach_session(self,client,schemas,domains):
+        """Bind a real remote SDK without importing Enclave state into Lake.
+
+        Public schemas/domains are supplied by the application. Lake persistence
+        and the runtime's administrative checkpoint are separate operations.
+        A failed/disconnected remote insert conservatively retains encrypted
+        objects: this endpoint cannot inspect or edit the worker's pending P1s.
+        """
+        from .lake import Dataset, LakeError
+        if self._db is not None or self.datasets:
+            raise LakeError('attach_session requires an unattached Lake')
+        schemas=list(schemas)
+        for schema in schemas:
+            if ROW_COLUMN not in schema.columns or reference_domains(domains)!=domains:
+                raise LakeError('declare reference_schema/reference_domains before Setup')
+            client._resolve(schema)
+        self.datasets={s.table_name:Dataset(s.table_name,s,dict(domains),None,None,client)
+                       for s in schemas}
+        return dict(tables=len(self.datasets),external_session=True)
+
     def object_extras(self):
         return {t.hex():{'lake_flow':'row-reference-v1'} for t in self._db.tables} if self._db else {}
 
     def _commit_dataset(self,name):
         import os
         ds=self._ds(name)
+        if ds.enclave is None:
+            raise persist.PersistError('external session: checkpoint the runtime separately')
         if ds.client is None:
             from .multi_persist import save_database
             save_database(os.path.join(self.root,'database_state'),self._db,self._passphrase,

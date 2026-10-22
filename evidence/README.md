@@ -5,5 +5,7 @@
 - baseline/visibility-postgresql.json 与 integration.json：此前真实PostgreSQL、独立Host和Argo验证。
 - baseline/prior-source-manifest.json：此前验证时的部分源码摘要；交付全部文件以根目录MANIFEST.json为准。
 - package/：复制后的独立交付目录实跑证据，具体命令和环境见 verification.json。
+- gramine-direct/：早期3条记录的Direct部署烟测。
+- [gramine-scale/](gramine-scale/README.md)：最终代码的10,000条Direct + PostgreSQL + 加密Lake验证，264个检查点通过，另有67项协议回归及运行时边界测试。记录包含源码哈希、原始日志和测试边界。
 
 baseline文件保留原始内容，因此JSON中的log路径、堆栈中的绝对路径仍指向来源工作区；对应日志按原套件名收录在相邻目录。它们不是运行依赖。跳过的可选依赖测试不算验证通过。测试驱动中保存输入和预期结果用于对拍，不参与Client、Host或可信端的运行时求值。

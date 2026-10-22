@@ -2,7 +2,7 @@
   "format": 1,
   "stage": "prototype",
   "date": "2026-10-21",
-  "note": "Optional Gramine Direct deployment glue and verification were added. Existing protocol, Lake, Client and Host implementation files are unchanged. MANIFEST.json itself is excluded.",
+  "note": "Added optional Gramine Direct runtime and external 10,000-row integration tests. Existing P1/P2, query, crypto and Host sources unchanged; Lake adds external Client session attachment. MANIFEST.json itself is excluded.",
   "full_suite_count": 35,
   "known_failed_suites": 13,
   "known_failed_checks": 129,
@@ -23,8 +23,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 2496,
-      "sha256": "f64ae0684ac8133614201f7d8a3dd5377c9b6e7f418d43ff7dad385cae628bea",
+      "bytes": 2608,
+      "sha256": "29d55cc087dd78e20fe25bee6adb3697c22c0fb45957d41862a175197bb6097b",
       "source": null,
       "kind": "github_publication_documentation"
     },
@@ -162,6 +162,20 @@
       "kind": "gramine_direct_adapter"
     },
     {
+      "path": "deploy/gramine/runtime.manifest.template",
+      "source": null,
+      "kind": "optional_runtime_deployment",
+      "bytes": 1266,
+      "sha256": "1891d0de16b4b550882b1190d99dd5d569e0668f48d8f1a21868a244ea9a6953"
+    },
+    {
+      "path": "deploy/gramine/runtime.py",
+      "source": null,
+      "kind": "optional_runtime_deployment",
+      "bytes": 23315,
+      "sha256": "f0fdaf45f6160cd221680fddc014158cd22d1f0f3073fc5c57132287662e0ea8"
+    },
+    {
       "path": "docs/CLEANUP.md",
       "bytes": 1451,
       "sha256": "ba2f04a59915369ede68eee945ece048f9e280ac80cc63195630cebdd4e74d6c",
@@ -170,22 +184,29 @@
     },
     {
       "path": "docs/GRAMINE_DIRECT.md",
-      "bytes": 3599,
-      "sha256": "08d209b3e0d79e52070d1e307d0701c84be3cf43c988ba806ceadb67c5777e1b",
+      "bytes": 3787,
+      "sha256": "310753784cc38f75620adcb38a5aa513634086ae5b03eab5dfd44985f2361f60",
       "source": null,
       "kind": "github_publication_documentation"
     },
     {
+      "path": "docs/GRAMINE_RUNTIME.md",
+      "source": null,
+      "kind": "gramine_runtime_addition",
+      "bytes": 5288,
+      "sha256": "0bf91a2898e29704057ce7ff67298ac72576ca491f2214acb1007eed908d91ea"
+    },
+    {
       "path": "docs/STATUS.md",
-      "bytes": 4685,
-      "sha256": "c777660ad66a17e1f3e257fdc56d3ed10a686946cd6562db730b948504d06bf1",
+      "bytes": 5208,
+      "sha256": "58ec0db84c44d6746d2b118ae23c6c9cdeec764d765e249dc0e81160b32755bb",
       "source": null,
       "kind": "github_publication_documentation"
     },
     {
       "path": "evidence/README.md",
-      "bytes": 1011,
-      "sha256": "0d9850f9c3f9c2704984e466452b85b9ab1233abe12fc987240428023c477684",
+      "bytes": 1317,
+      "sha256": "b8b3accf36c0bb55670b7d30597f5b3f83b96e97dc24deb3c320c39b3179f43f",
       "source": null,
       "kind": "generated_document_or_verification"
     },
@@ -596,6 +617,160 @@
       "kind": "gramine_direct_verification"
     },
     {
+      "path": "evidence/gramine-scale/README.md",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 7484,
+      "sha256": "4b2f8daca6033449b0ee57dc126d5ebdea025b7afaf27727538359d2ea2ecb1a"
+    },
+    {
+      "path": "evidence/gramine-scale/dataset.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 3810,
+      "sha256": "8993d7fdcd95e894ed92e897d6f3d145412c6d65a1fe6d080b1ef5e831ca2ae2"
+    },
+    {
+      "path": "evidence/gramine-scale/measurements.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 1876,
+      "sha256": "becadb02da56e50daa2bb371eaae2a770c1fd8ee41257a8f9fdf87af037d8000"
+    },
+    {
+      "path": "evidence/gramine-scale/native-20.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 13613,
+      "sha256": "5e103e2d7165e52e488a7e2b34553345e7fe784e36cae34ed89a5358f373cb82"
+    },
+    {
+      "path": "evidence/gramine-scale/pg-init.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 926,
+      "sha256": "18cd33abde72b6f01928d14e0c95472b4bf840c37ec768d1fc8b3feb191a6c41"
+    },
+    {
+      "path": "evidence/gramine-scale/phase1-checks.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 14525,
+      "sha256": "5238ba0e6a82882115f4a39ef13393c8f7bad401289b184de4486d77dd1cb5a3"
+    },
+    {
+      "path": "evidence/gramine-scale/phase1-host-observer.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 907,
+      "sha256": "5efd7f503e9730c206957b12c55b07dfa7567911b08d05d922b870c91b157410"
+    },
+    {
+      "path": "evidence/gramine-scale/phase1.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 3084,
+      "sha256": "3aab9532f388d093f7e7fc005e29241a831a3a0eb7509e66c4130299728f42de"
+    },
+    {
+      "path": "evidence/gramine-scale/phase2-checks.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 7907,
+      "sha256": "7b8c63e7bc90301efac780390dfbd13848d701a2237b89852d13fc3f0ebacb02"
+    },
+    {
+      "path": "evidence/gramine-scale/phase2-host-observer.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 899,
+      "sha256": "da873a7158acac00bfd10ecf74f30a78141c9ac4fd120d17c47eb2ac094db944"
+    },
+    {
+      "path": "evidence/gramine-scale/phase2.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 175,
+      "sha256": "445216dc307798e96376da5c7958f1931d9684cad9c94945a32a8109e7eb4d12"
+    },
+    {
+      "path": "evidence/gramine-scale/postgres.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 1255,
+      "sha256": "7c16b120b10e851eb86a0d165bc254e57e47ee1baaba2d17222aa6082a07f4f3"
+    },
+    {
+      "path": "evidence/gramine-scale/preflight-20.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 13497,
+      "sha256": "279acedac29898cc58506ebb676c3c67e7ebe0af218ab9458889b682a9036cfe"
+    },
+    {
+      "path": "evidence/gramine-scale/regression.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 1379,
+      "sha256": "8d5617a898ce31e8dfd85019b8b701d5d0c279526c13945f35cb4a1ab1fef02b"
+    },
+    {
+      "path": "evidence/gramine-scale/regression/protocol-followup.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 2286,
+      "sha256": "bc6f346d27004769751bdeeff6bcb39f5086359178d69e23f04d0208de7737e6"
+    },
+    {
+      "path": "evidence/gramine-scale/regression/protocol-insert.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 2308,
+      "sha256": "765945f2bad6636701d225c694bfa2d295b2b5caea3937803562370b482bc9e1"
+    },
+    {
+      "path": "evidence/gramine-scale/regression/protocol-random-id.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 1520,
+      "sha256": "174322f806d68ef0a876c8f839df103e0958f9b9ae63a28acb9efbd500e3afc2"
+    },
+    {
+      "path": "evidence/gramine-scale/result.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 27249,
+      "sha256": "52af661b9428e151ff66e02e39993861caca1a6534ce3f22dda7389ed9aa1d3c"
+    },
+    {
+      "path": "evidence/gramine-scale/runtime-boundaries-attempt1.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 1214,
+      "sha256": "98dc5a17e3a0836f761c53a18c740434fc0e847e836b0c01ed05d76ef236f701"
+    },
+    {
+      "path": "evidence/gramine-scale/runtime-boundaries-attempt2.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 736,
+      "sha256": "e196e077f52330bdf9d894117172eb4cd84f979b5b5e11af94af1d884733262c"
+    },
+    {
+      "path": "evidence/gramine-scale/runtime-boundaries.log",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 176,
+      "sha256": "550d655ecf98b6c32c2565b01a64b86ed7fea3063a8122a378e29f2dcf08bff9"
+    },
+    {
+      "path": "evidence/gramine-scale/source-audit.json",
+      "source": null,
+      "kind": "gramine_scale_verification",
+      "bytes": 9034,
+      "sha256": "0e50632cd44efdcf31462a8ed1f4f567f624f0e2d69c38ddee4b61d54efe9694"
+    },
+    {
       "path": "evidence/package/argo.json",
       "bytes": 353,
       "sha256": "0da4e12cce048980d8f2c101e135fbac12e6037b1b8768d11cc7dfa0e64dfb90",
@@ -1003,10 +1178,10 @@
     },
     {
       "path": "lake/reference_flow.py",
-      "bytes": 12355,
-      "sha256": "7bbd9d350e122b4701d420666b6970f4f7f3943433f05b2a6a6423c4f6ea4b88",
+      "bytes": 13851,
+      "sha256": "e05bc7bf9a7af4b191ea970d71e7a2244229fe3d3ae432f168b164dfccfe236c",
       "source": "lake/reference_flow.py",
-      "kind": "source_copy"
+      "kind": "lake_external_session_adaptation"
     },
     {
       "path": "lake/rows.py",
@@ -1497,6 +1672,34 @@
       "sha256": "24542a96dc5d617cceee0e1829b4b6810e8251486abc4d66280f8d09d2f8de24",
       "source": "scripts/verify_protocol_visibility.py",
       "kind": "source_copy"
+    },
+    {
+      "path": "tests/integration/README.md",
+      "source": null,
+      "kind": "external_integration_test",
+      "bytes": 654,
+      "sha256": "66f499e47e76c38cb1714947d448e8bbd28565be66440cce1519641a603fc38d"
+    },
+    {
+      "path": "tests/integration/gramine_scale.py",
+      "source": null,
+      "kind": "external_integration_test",
+      "bytes": 26618,
+      "sha256": "0ba5350897af28c78ef277989843b86ee694cdb01a21ceaf0cb076b8d7f53dc6"
+    },
+    {
+      "path": "tests/integration/host_observer.py",
+      "source": null,
+      "kind": "external_integration_test",
+      "bytes": 2916,
+      "sha256": "07abbbaa2abd4c62ad96761c443ee32f98523743e3c02eb4a546ca13a1d87b03"
+    },
+    {
+      "path": "tests/integration/test_direct_runtime.py",
+      "source": null,
+      "kind": "external_integration_test",
+      "bytes": 3248,
+      "sha256": "c96417afed82999b6dba8b67595751292014d7c63ec7b02f64625c61dc19de99"
     },
     {
       "path": "tests/phase1/integration_tests.py",

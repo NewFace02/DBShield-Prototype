@@ -1,0 +1,34 @@
+SUMMARY: 26 passed, 0 failed
+
+----- STDERR -----
+test_attached_lake_reopens_shared_state_and_object_bindings (__main__.InsertProtocolTests) ... ok
+test_checkpoint_loaded_in_fresh_process (__main__.InsertProtocolTests) ... ok
+test_client_credential_roundtrip_and_restriction (__main__.InsertProtocolTests) ... ok
+test_client_object_graph_has_no_database_or_secrets (__main__.InsertProtocolTests) ... ok
+test_corrupt_index_never_rebuilds_partial_results (__main__.InsertProtocolTests) ... ok
+test_default_search_consumes_and_rebuilds_only_queried_nodes (__main__.InsertProtocolTests) ... ok
+test_empty_database_and_sparse_node (__main__.InsertProtocolTests) ... ok
+test_identity_bound_to_endpoint (__main__.InsertProtocolTests) ... ok
+test_independent_one_based_index_entries (__main__.InsertProtocolTests) ... ok
+test_legacy_checkpoint_is_not_loaded_or_overwritten (__main__.InsertProtocolTests) ... ok
+test_missing_emm_never_falls_back_to_answers (__main__.InsertProtocolTests) ... ok
+test_mixed_batch_increments_tables_once (__main__.InsertProtocolTests) ... ok
+test_no_host_duplicate_or_keyword_index (__main__.InsertProtocolTests) ... ok
+test_no_runtime_or_serialized_trusted_history (__main__.InsertProtocolTests) ... ok
+test_p1_prepares_sc_emm_p2_does_not_regenerate (__main__.InsertProtocolTests) ... ok
+test_p2_failure_reuses_p1_token_without_full_history (__main__.InsertProtocolTests) ... ok
+test_query_requires_actual_client_f1 (__main__.InsertProtocolTests) ... ok
+test_real_client_process_only_receives_own_credential (__main__.InsertProtocolTests) ... ok
+test_remote_host_runs_default_protocol (__main__.InsertProtocolTests) ... ok
+test_repeat_fusion_then_new_update (__main__.InsertProtocolTests) ... ok
+test_row_payload_has_no_plaintext_pk_aad (__main__.InsertProtocolTests) ... ok
+test_scalar_and_recovered_point_are_same_F (__main__.InsertProtocolTests) ... ok
+test_setup_is_one_database_vector (__main__.InsertProtocolTests) ... ok
+test_shared_checkpoint_and_individual_credentials (__main__.InsertProtocolTests) ... ok
+test_wire_only_contains_constrained_capabilities (__main__.InsertProtocolTests) ... ok
+test_wrong_f_cannot_retrieve_authorized_index (__main__.InsertProtocolTests) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 5.313s
+
+OK

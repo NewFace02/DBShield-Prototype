@@ -1,0 +1,880 @@
+{
+  "all_processes_restarted": true,
+  "batch_size": 250,
+  "checks_passed": 264,
+  "data": {
+    "distinct_original_observations_used": 1473,
+    "expansion": "cyclic repetition with distinct record_id",
+    "original_valid_observations": 1473,
+    "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+    "records": 10000,
+    "repeated_observation_rows": 8527,
+    "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding",
+    "timestamp_origin_unix_s": 870206580
+  },
+  "database": "real isolated PostgreSQL",
+  "hardware_tee": false,
+  "independent_application_restart": true,
+  "mode": "gramine-direct",
+  "ok": true,
+  "phases": [
+    {
+      "batches": [
+        {
+          "counter": 1,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 59.34582365544986,
+          "seconds": 4.212596347999998,
+          "start": 0,
+          "stop": 250
+        },
+        {
+          "counter": 2,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 57.41375914261579,
+          "seconds": 4.354356930000002,
+          "start": 250,
+          "stop": 500
+        },
+        {
+          "counter": 3,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 61.27553094262251,
+          "seconds": 4.079932008,
+          "start": 500,
+          "stop": 750
+        },
+        {
+          "counter": 4,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 54.39034285242846,
+          "seconds": 4.596404193999998,
+          "start": 750,
+          "stop": 1000
+        },
+        {
+          "counter": 5,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 60.83608322305228,
+          "seconds": 4.109403280999999,
+          "start": 1000,
+          "stop": 1250
+        },
+        {
+          "counter": 6,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 54.784650521292036,
+          "seconds": 4.563321982000005,
+          "start": 1250,
+          "stop": 1500
+        },
+        {
+          "counter": 7,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 55.78005905045284,
+          "seconds": 4.481888407,
+          "start": 1500,
+          "stop": 1750
+        },
+        {
+          "counter": 8,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 59.5420844213638,
+          "seconds": 4.198710919,
+          "start": 1750,
+          "stop": 2000
+        },
+        {
+          "counter": 9,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 61.06438636739248,
+          "seconds": 4.094039338999998,
+          "start": 2000,
+          "stop": 2250
+        },
+        {
+          "counter": 10,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 55.65545728690378,
+          "seconds": 4.491922484999996,
+          "start": 2250,
+          "stop": 2500
+        },
+        {
+          "counter": 11,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 60.1545931947487,
+          "seconds": 4.155958618,
+          "start": 2500,
+          "stop": 2750
+        },
+        {
+          "counter": 12,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 57.968429564542404,
+          "seconds": 4.312692303000006,
+          "start": 2750,
+          "stop": 3000
+        },
+        {
+          "counter": 13,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 60.13554078950239,
+          "seconds": 4.157275326999994,
+          "start": 3000,
+          "stop": 3250
+        },
+        {
+          "counter": 14,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 57.7421501033216,
+          "seconds": 4.329592846000011,
+          "start": 3250,
+          "stop": 3500
+        },
+        {
+          "counter": 15,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 59.76856008391054,
+          "seconds": 4.182801119000004,
+          "start": 3500,
+          "stop": 3750
+        },
+        {
+          "counter": 16,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 57.72180062857834,
+          "seconds": 4.331119217999998,
+          "start": 3750,
+          "stop": 4000
+        },
+        {
+          "counter": 17,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 58.26230870280862,
+          "seconds": 4.290938783000001,
+          "start": 4000,
+          "stop": 4250
+        },
+        {
+          "counter": 18,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 58.65031469117246,
+          "seconds": 4.262551724000005,
+          "start": 4250,
+          "stop": 4500
+        },
+        {
+          "counter": 19,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 59.10886151611123,
+          "seconds": 4.229484269999986,
+          "start": 4500,
+          "stop": 4750
+        },
+        {
+          "counter": 20,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 60.178209177846156,
+          "seconds": 4.154327678000001,
+          "start": 4750,
+          "stop": 5000
+        },
+        {
+          "counter": 21,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 58.30010204196904,
+          "seconds": 4.288157159999997,
+          "start": 5000,
+          "stop": 5250
+        },
+        {
+          "counter": 22,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 60.7557561465764,
+          "seconds": 4.114836451000002,
+          "start": 5250,
+          "stop": 5500
+        },
+        {
+          "counter": 23,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 56.0237072698458,
+          "seconds": 4.462396585000008,
+          "start": 5500,
+          "stop": 5750
+        },
+        {
+          "counter": 24,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 55.50664921433411,
+          "seconds": 4.503964904,
+          "start": 5750,
+          "stop": 6000
+        },
+        {
+          "counter": 25,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 51.21261777164962,
+          "seconds": 4.881609471999994,
+          "start": 6000,
+          "stop": 6250
+        },
+        {
+          "counter": 26,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 57.340585187355956,
+          "seconds": 4.359913648999992,
+          "start": 6250,
+          "stop": 6500
+        },
+        {
+          "counter": 27,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 58.197597300183496,
+          "seconds": 4.295709987999999,
+          "start": 6500,
+          "stop": 6750
+        },
+        {
+          "counter": 28,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 59.01969072761375,
+          "seconds": 4.235874449999983,
+          "start": 6750,
+          "stop": 7000
+        },
+        {
+          "counter": 29,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 59.55795482251285,
+          "seconds": 4.197592089000011,
+          "start": 7000,
+          "stop": 7250
+        },
+        {
+          "counter": 30,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 57.74487978576193,
+          "seconds": 4.329388180000024,
+          "start": 7250,
+          "stop": 7500
+        },
+        {
+          "counter": 31,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 60.20147255980524,
+          "seconds": 4.152722339999997,
+          "start": 7500,
+          "stop": 7750
+        },
+        {
+          "counter": 32,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 56.840969815124765,
+          "seconds": 4.398236005000001,
+          "start": 7750,
+          "stop": 8000
+        },
+        {
+          "counter": 33,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 59.442694588894696,
+          "seconds": 4.205731279999981,
+          "start": 8000,
+          "stop": 8250
+        },
+        {
+          "counter": 34,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 57.79574499943696,
+          "seconds": 4.325577946999999,
+          "start": 8250,
+          "stop": 8500
+        },
+        {
+          "counter": 35,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 55.58461247348664,
+          "seconds": 4.497647620000009,
+          "start": 8500,
+          "stop": 8750
+        },
+        {
+          "counter": 36,
+          "label": "initial_insert",
+          "records": 250,
+          "rows_per_second": 58.15220150158568,
+          "seconds": 4.299063380999996,
+          "start": 8750,
+          "stop": 9000
+        },
+        {
+          "counter": 37,
+          "label": "append_after_queries",
+          "records": 250,
+          "rows_per_second": 55.89023460178599,
+          "seconds": 4.473053329999999,
+          "start": 9000,
+          "stop": 9250
+        },
+        {
+          "counter": 38,
+          "label": "append_after_queries",
+          "records": 250,
+          "rows_per_second": 58.84054011499826,
+          "seconds": 4.24877133199999,
+          "start": 9250,
+          "stop": 9500
+        }
+      ],
+      "checks": 177,
+      "clean_process_exit": true,
+      "data": {
+        "distinct_original_observations_used": 1473,
+        "expansion": "cyclic repetition with distinct record_id",
+        "original_valid_observations": 1473,
+        "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+        "records": 10000,
+        "repeated_observation_rows": 8527,
+        "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding",
+        "timestamp_origin_unix_s": 870206580
+      },
+      "ok": true,
+      "phase": 1,
+      "process": {
+        "enclave": {
+          "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+          "gramine_pal": true,
+          "pid": 647
+        },
+        "hardware_tee": false,
+        "host": {
+          "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+          "gramine_pal": false,
+          "pid": 582
+        },
+        "manager_pid": 560,
+        "mode": "gramine-direct",
+        "remote_attestation": false,
+        "trusted_os_transport": true
+      },
+      "queries": [
+        {
+          "name": "equal_first",
+          "result_rows": 1,
+          "seconds": 0.029693562999995038
+        },
+        {
+          "name": "equal_last",
+          "result_rows": 1,
+          "seconds": 0.010349497000021302
+        },
+        {
+          "name": "missing_key",
+          "result_rows": 0,
+          "seconds": 0.01024019100000828
+        },
+        {
+          "name": "inclusive_range",
+          "result_rows": 15,
+          "seconds": 0.03653983300000618
+        },
+        {
+          "name": "repeat_range",
+          "result_rows": 15,
+          "seconds": 0.01090832599999203
+        },
+        {
+          "name": "all_rows",
+          "result_rows": 9000,
+          "seconds": 4.2344824120000055
+        },
+        {
+          "name": "aggregate_count_sum_avg_min_max",
+          "result_rows": 1,
+          "seconds": 2.8863601150000022
+        },
+        {
+          "name": "pressure_range",
+          "result_rows": 2319,
+          "seconds": 1.1728555899999833
+        },
+        {
+          "name": "and_predicates",
+          "result_rows": 2031,
+          "seconds": 2.6546815290000154
+        },
+        {
+          "name": "projection",
+          "result_rows": 15,
+          "seconds": 0.013745402000012064
+        },
+        {
+          "name": "empty_temperature_range",
+          "result_rows": 0,
+          "seconds": 0.03115745899998501
+        },
+        {
+          "name": "group_by",
+          "result_rows": 14,
+          "seconds": 2.931471839000011
+        },
+        {
+          "name": "distinct",
+          "result_rows": 14,
+          "seconds": 2.9380364670000176
+        },
+        {
+          "name": "equal_first",
+          "result_rows": 1,
+          "seconds": 0.0045668039999782195
+        },
+        {
+          "name": "equal_last",
+          "result_rows": 1,
+          "seconds": 0.009521339999992051
+        },
+        {
+          "name": "missing_key",
+          "result_rows": 0,
+          "seconds": 0.0067702650000001086
+        },
+        {
+          "name": "inclusive_range",
+          "result_rows": 15,
+          "seconds": 0.025887326000002986
+        },
+        {
+          "name": "repeat_range",
+          "result_rows": 15,
+          "seconds": 0.012703102999978455
+        },
+        {
+          "name": "all_rows",
+          "result_rows": 9500,
+          "seconds": 4.041501049000004
+        },
+        {
+          "name": "aggregate_count_sum_avg_min_max",
+          "result_rows": 1,
+          "seconds": 3.0175339159999908
+        }
+      ],
+      "raw_file_bytes": 259272,
+      "raw_file_count": 14,
+      "seconds": 198.398590362,
+      "status": {
+        "checkpoint_fields": [
+          "f2_L",
+          "format_version",
+          "keys",
+          "magic",
+          "schema_table_id",
+          "schemas",
+          "sigma",
+          "sme",
+          "table_counters",
+          "table_order",
+          "uc",
+          "update_counter"
+        ],
+        "counter_invariant_errors": [],
+        "counters": {
+          "direct_argo": 38
+        },
+        "enclave_fields": [
+          "_domains",
+          "_sc_emm",
+          "_st",
+          "_table_enclaves",
+          "search_count"
+        ],
+        "host": {
+          "blocks": 999433,
+          "counter_mode": "sme",
+          "edb_rows": 0,
+          "emm": 9500,
+          "index_keys": 0,
+          "pg": {
+            "blocks": 999433,
+            "blocks_bytes": 201015296,
+            "edb_rows": 0,
+            "emm": 9500,
+            "index_rows": 0
+          },
+          "pg_namespace": "scale_48e4af88a719442e",
+          "storage": "postgresql"
+        },
+        "pending_updates": 0,
+        "trusted_fields": [
+          "K0",
+          "commit_round",
+          "f1",
+          "f2",
+          "keys",
+          "last_p1_seq",
+          "pending_updates",
+          "registry",
+          "schema",
+          "schemas",
+          "sigma",
+          "sme_counter",
+          "stamp",
+          "table_counters",
+          "uc",
+          "update_counter"
+        ],
+        "trusted_state_bytes": 1292
+      },
+      "timings": {
+        "append_after_queries_s": 9.330912592999994,
+        "checkpoint_s": 0.219825386999986,
+        "file_retrieval_s": 0.6898063289999925,
+        "initial_insert_s": 162.82763444800003,
+        "raw_file_encrypt_write_s": 0.14804586099999995
+      }
+    },
+    {
+      "batches": [
+        {
+          "counter": 39,
+          "label": "append_after_restart",
+          "records": 250,
+          "rows_per_second": 58.06726578264949,
+          "seconds": 4.305351674999997,
+          "start": 9500,
+          "stop": 9750
+        },
+        {
+          "counter": 40,
+          "label": "append_after_restart",
+          "records": 250,
+          "rows_per_second": 61.89774725236058,
+          "seconds": 4.038919203000006,
+          "start": 9750,
+          "stop": 10000
+        }
+      ],
+      "checks": 87,
+      "clean_process_exit": true,
+      "data": {
+        "distinct_original_observations_used": 1473,
+        "expansion": "cyclic repetition with distinct record_id",
+        "original_valid_observations": 1473,
+        "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+        "records": 10000,
+        "repeated_observation_rows": 8527,
+        "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding",
+        "timestamp_origin_unix_s": 870206580
+      },
+      "ok": true,
+      "phase": 2,
+      "process": {
+        "enclave": {
+          "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+          "gramine_pal": true,
+          "pid": 1027
+        },
+        "hardware_tee": false,
+        "host": {
+          "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+          "gramine_pal": false,
+          "pid": 961
+        },
+        "manager_pid": 941,
+        "mode": "gramine-direct",
+        "remote_attestation": false,
+        "trusted_os_transport": true
+      },
+      "queries": [
+        {
+          "name": "equal_first",
+          "result_rows": 1,
+          "seconds": 0.018927500999978975
+        },
+        {
+          "name": "equal_last",
+          "result_rows": 1,
+          "seconds": 0.005362318000010191
+        },
+        {
+          "name": "missing_key",
+          "result_rows": 0,
+          "seconds": 0.005419500000016342
+        },
+        {
+          "name": "inclusive_range",
+          "result_rows": 15,
+          "seconds": 0.010983742000007624
+        },
+        {
+          "name": "repeat_range",
+          "result_rows": 15,
+          "seconds": 0.011272232999999687
+        },
+        {
+          "name": "all_rows",
+          "result_rows": 9500,
+          "seconds": 3.025971295000005
+        },
+        {
+          "name": "aggregate_count_sum_avg_min_max",
+          "result_rows": 1,
+          "seconds": 2.89683488899999
+        },
+        {
+          "name": "equal_first",
+          "result_rows": 1,
+          "seconds": 0.003747583000006216
+        },
+        {
+          "name": "equal_last",
+          "result_rows": 1,
+          "seconds": 0.011713630000002695
+        },
+        {
+          "name": "missing_key",
+          "result_rows": 0,
+          "seconds": 0.0035210900000208767
+        },
+        {
+          "name": "inclusive_range",
+          "result_rows": 15,
+          "seconds": 0.019500077000003557
+        },
+        {
+          "name": "repeat_range",
+          "result_rows": 15,
+          "seconds": 0.016021668000007594
+        },
+        {
+          "name": "all_rows",
+          "result_rows": 10000,
+          "seconds": 4.594052462999997
+        },
+        {
+          "name": "aggregate_count_sum_avg_min_max",
+          "result_rows": 1,
+          "seconds": 3.4070296589999884
+        },
+        {
+          "name": "pressure_range",
+          "result_rows": 2565,
+          "seconds": 1.247769997000006
+        },
+        {
+          "name": "and_predicates",
+          "result_rows": 2495,
+          "seconds": 2.8887818250000237
+        },
+        {
+          "name": "projection",
+          "result_rows": 15,
+          "seconds": 0.01230331900001147
+        },
+        {
+          "name": "empty_temperature_range",
+          "result_rows": 0,
+          "seconds": 0.00808622500002798
+        },
+        {
+          "name": "group_by",
+          "result_rows": 14,
+          "seconds": 3.0240766889999975
+        },
+        {
+          "name": "distinct",
+          "result_rows": 14,
+          "seconds": 3.04829239999998
+        }
+      ],
+      "seconds": 58.928278860999995,
+      "status": {
+        "checkpoint_fields": [
+          "f2_L",
+          "format_version",
+          "keys",
+          "magic",
+          "schema_table_id",
+          "schemas",
+          "sigma",
+          "sme",
+          "table_counters",
+          "table_order",
+          "uc",
+          "update_counter"
+        ],
+        "counter_invariant_errors": [],
+        "counters": {
+          "direct_argo": 40
+        },
+        "enclave_fields": [
+          "_domains",
+          "_sc_emm",
+          "_st",
+          "_table_enclaves",
+          "search_count"
+        ],
+        "host": {
+          "blocks": 1052205,
+          "counter_mode": "sme",
+          "edb_rows": 0,
+          "emm": 10000,
+          "index_keys": 0,
+          "pg": {
+            "blocks": 1052205,
+            "blocks_bytes": 222765056,
+            "edb_rows": 0,
+            "emm": 10000,
+            "index_rows": 0
+          },
+          "pg_namespace": "scale_48e4af88a719442e",
+          "storage": "postgresql"
+        },
+        "pending_updates": 0,
+        "trusted_fields": [
+          "K0",
+          "commit_round",
+          "f1",
+          "f2",
+          "keys",
+          "last_p1_seq",
+          "pending_updates",
+          "registry",
+          "schema",
+          "schemas",
+          "sigma",
+          "sme_counter",
+          "stamp",
+          "table_counters",
+          "uc",
+          "update_counter"
+        ],
+        "trusted_state_bytes": 1293
+      },
+      "timings": {
+        "append_after_restart_s": 8.884330667,
+        "checkpoint_s": 0.19551268099996832,
+        "file_retrieval_s": 0.8630868839999835
+      },
+      "visibility": {
+        "formal_security_proof": false,
+        "lake_files_scanned": 10016,
+        "marker_hits": {
+          "client_capability_0": false,
+          "record_json": false,
+          "source_0": false,
+          "source_1": false,
+          "source_10": false,
+          "source_11": false,
+          "source_12": false,
+          "source_13": false,
+          "source_2": false,
+          "source_3": false,
+          "source_4": false,
+          "source_5": false,
+          "source_6": false,
+          "source_7": false,
+          "source_8": false,
+          "source_9": false
+        },
+        "remaining_visibility": [
+          "ciphertext size",
+          "operation/access patterns",
+          "Lake storage row/object addresses"
+        ]
+      }
+    }
+  ],
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "records": 10000,
+  "seconds": 272.088681554,
+  "source_files_separate_from_test_oracle": true,
+  "source_sha256": {
+    "deploy/gramine/runtime.manifest.template": "1891d0de16b4b550882b1190d99dd5d569e0668f48d8f1a21868a244ea9a6953",
+    "deploy/gramine/runtime.py": "f0fdaf45f6160cd221680fddc014158cd22d1f0f3073fc5c57132287662e0ea8",
+    "lake/__init__.py": "15f7cd0e1909140723e26e18e0a0725236a0dd1190e8df3e6799b8e7563b5ff1",
+    "lake/blobstore.py": "52806912a0ac49af568a93eab48a07e06e898f4bb053e6f26bc5c1035fbcbc18",
+    "lake/lake.py": "72f92940713809163de7ab046a4e34910f4ff62e3539bfc6fad497a28e6c1afe",
+    "lake/multi_persist.py": "947569156d9b3a4f813cfeb5280a152328c48e17725dd0480c3ad82d8c8a85f3",
+    "lake/persist.py": "bd0792ad05af39484e78b65c301a7fbabf348a808f2085c90290411c4bfa3e27",
+    "lake/pg_migrate.py": "c223aeb33b7bdb69f39c9ff726ef4a3c81599f230c243bff5c816351b28b7e4c",
+    "lake/reference_flow.py": "e05bc7bf9a7af4b191ea970d71e7a2244229fe3d3ae432f168b164dfccfe236c",
+    "lake/rows.py": "217584ad64f84b39f272366e0c823d330009cb5d2098f7e9e65a27b0d77984ea",
+    "lake/s3store.py": "ee2c9aa78622423b8bf7fc03f6966f5fda3f2db34f6d8fbb7ef2d6d1771ba746",
+    "lake/schema.py": "da666f7ccab347e946094b9899950777378d9508df2efc7762f2d2a0b07c54fd",
+    "project/dbshield/__init__.py": "5a4157c5609d11e5d1ee89ef6710e4370e95bb424c023c18baf832dad5a58432",
+    "project/dbshield/batch_state.py": "f1415289456e3579807f530a00812dd3710b5973280779ce831159c25940732e",
+    "project/dbshield/channel.py": "a3efb89613ed2a97f0af30c866ceb4b03522eb52fb30cd3180733d5cebf26ec4",
+    "project/dbshield/codec.py": "9f26aa6224ddb8771643aea6496e4bd8441af04435b29022f5f99f999b05e040",
+    "project/dbshield/counters.py": "c21b4732e3c1d75c9d4b24faae0af2ed35bcf75ae334fd7d05cb4fafe497a614",
+    "project/dbshield/cprf_adapter.py": "8687b31fc00f8b94d51c966843bb723f7bcfc61a160cd014d35dcfa3235004db",
+    "project/dbshield/domain.py": "a56ca14e0556f0944ea1de41b121bdf7103dee6ee3cd58f031dbfbfa032483fa",
+    "project/dbshield/edb_block.py": "178e9f49fc4c5e1364f707d01e0284dabc3d876be3e9d477aa68d56a8203d2bc",
+    "project/dbshield/identity.py": "b08972d98360980efeb385780897e483e70ef610baa23ee89c4b4c0d08111c4a",
+    "project/dbshield/index.py": "0e479141dfefd9cb2d5a165a6a8ba741e4c92b4156bcf301cb621a1a5dd945e2",
+    "project/dbshield/keys.py": "418498893c123d2adfe07a9fa35f7411f089fc3b44a8b60bb2badf819e1b81f6",
+    "project/dbshield/migrate.py": "eae2cd5ed0993742bbf3f0414997ae55b181a082648db3d8aadde50522f3aaac",
+    "project/dbshield/multiclient.py": "dd37ba2a7fb5c6421dce48ec2d29cf8ab4605cd13de4d7bb6185cede06d07d23",
+    "project/dbshield/p1p2.py": "fc47cd6ea7c0dd809639c267faa71d0467fda63e7282993b0dc433519883538c",
+    "project/dbshield/pg_backend.py": "cf01168f71eb807f1b7915a3dd4ada84bd0abff3cca5ccd38dece971f09bf646",
+    "project/dbshield/query.py": "372d89f3471743d2a4f0d119021f5100f7e78f4233b71fb0e091bed40d508d31",
+    "project/dbshield/rebuild.py": "a3237da1b14007cc0cbd5fcfab76178ae82307a2b19e79747d7c737ebe293e12",
+    "project/dbshield/record_identity.py": "80601c99461ce5717afecc4e10db5aa8cac930c3e6c1195668db91675ca223f0",
+    "project/dbshield/roles.py": "66e370334a3d91ffdb53f05d5aab30ae1f39c9efdf9ef1fcb4f37d5b8f39bd8b",
+    "project/dbshield/rotation.py": "c607a9f185d5c246f98616b50daaa90e0c008f45e26ba423d51ee25de19d0d98",
+    "project/dbshield/scalar_field.py": "ea8e7cf27b398b661e3314cb904828147167aff98fd569ca6c08ffa3a0b8a11f",
+    "project/dbshield/sme_counter.py": "77d83e47ae8aa34c1029d3296c00b9923520a5c674284963e4cd6e854cb78aa5",
+    "project/dbshield/split.py": "5d9114f48701ac10ede6ae9ddc2772585f882b9956659825dd4195c1445cfcc6",
+    "project/dbshield/updates.py": "b2298ab10b50c5b193a318fcf984d00c3f77a6708203e3b8e2f6fa786f7ff856",
+    "project/primitive/MyHash.py": "6383b75052cea725ba74cfc028fd2368ec0b19751565173ae489248c9586e2f8",
+    "project/primitive/SCEMM.py": "f6fa348c65b69728614d34e25c17145b1262eeb4db40f3009bda8db28f993930",
+    "project/primitive/__init__.py": "851cb5021de8c3e58eb994758c07f82c8684c31902992ffc69b8c2eeafae3615",
+    "project/primitive/brc.py": "b1afb0bb68057c3a5e2a50f8c7ce3d463799d71701f7520eba788f82932d65e8",
+    "project/primitive/cprf.py": "6da1a4ca6a1fe0df4ad3639a47fd37a8c02cb79970ea3864cfcee37f615741aa",
+    "project/primitive/crypto.py": "89305f95c044d03633027aa9074e876433237ab272c550dc204e20a77800447d",
+    "project/primitive/sme.py": "458ddbf0676ab0274073528027456badf30b3e4f51bc37359a2fe204bbaf0e34",
+    "scripts/ingest_argo.py": "35b70bda9cbc942b81697d488595e9c10cd4d6a2a63fcacbfe9ee7c743efe143",
+    "tests/integration/gramine_scale.py": "0ba5350897af28c78ef277989843b86ee694cdb01a21ceaf0cb076b8d7f53dc6",
+    "tests/integration/host_observer.py": "07abbbaa2abd4c62ad96761c443ee32f98523743e3c02eb4a546ca13a1d87b03"
+  },
+  "source_unchanged_during_run": true,
+  "sql_update_supported": false,
+  "state_directory": "/tmp/dbshield-scale-yfql8za4"
+}

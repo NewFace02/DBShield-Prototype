@@ -30,7 +30,7 @@
 | 跨轮DELETE（保留待办） | rtk′来源、跨轮删除集合作用范围仍需明确；不自造tombstone或历史账本 |
 | 业务UPDATE、重复ID维护 | 依赖删除/版本语义，未承诺实现 |
 | 真实TEE、远程证明 | 当前使用可信OS下的开发通道与进程；不能替代硬件隔离 |
-| Gramine Direct | 新增可选启动烟测，可信逻辑在Direct内、业务Host在普通进程；硬件SGX和证明后会话尚未验证 |
+| Gramine Direct | 可选应用入口已接入真实PostgreSQL和加密Lake，支持正常恢复；硬件SGX和证明后会话尚未验证 |
 | 历史全量回归 | 13个失败套件、129项失败；包含旧接口假设，也不能排除尚待定位的问题 |
 | 并发、掉电、提交结果未知后的自动重试 | 没有完整恢复或exactly-once保证 |
 | 恶意Host结果完整性、防回滚 | 没有获得相应保证 |
@@ -46,4 +46,6 @@
 
 独立交付目录已在WSL/Linux实跑完整35套件：22通过、13失败，1539项通过、129项失败；失败套件与Windows来源版本一致。多出的18项通过来自可用的Argo解析依赖，三套协议专项仍为67/67通过。端到端演示、独立Host可见性检查、真实Argo的32条观测对拍和重启均通过。
 
-本次复制后验证清除了PYTHONPATH、DBSHIELD_PROJECT及两种PG连接环境变量，并确认核心模块来自交付目录。此次没有重跑真实PostgreSQL；历史PG验证记录保留，未配置PG时的明确拒绝也已检查。Python与依赖实际版本见 `evidence/package/environment.log`，命令及退出码见 `evidence/package/verification.json`。
+2026-10-21复制后验证清除了PYTHONPATH、DBSHIELD_PROJECT及两种PG连接环境变量，并确认核心模块来自交付目录。当时没有重跑真实PostgreSQL；历史PG验证记录保留，未配置PG时的明确拒绝也已检查。Python与依赖实际版本见 `evidence/package/environment.log`，命令及退出码见 `evidence/package/verification.json`。
+
+2026-10-22新增Direct应用入口及真实PostgreSQL/Lake的10,000条测试：264个检查点通过，原有协议专项67项通过；多表、多客户端、恢复续写和篡改checkpoint拒绝的附加场景通过。测试使用1,473条真实观测重复扩充，明确区分追加更新与尚未实现的SQL UPDATE。最终代码与实际worker manifest哈希已核对，记录见 [万条验证](../evidence/gramine-scale/README.md)。本轮没有重跑历史完整35套，也没有处理既有13个失败套件。

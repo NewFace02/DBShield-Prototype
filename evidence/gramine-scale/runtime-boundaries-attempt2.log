@@ -1,0 +1,14 @@
+test_multitable_sessions_and_encrypted_restart (__main__.RuntimeTests) ... FAIL
+
+======================================================================
+FAIL: test_multitable_sessions_and_encrypted_restart (__main__.RuntimeTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/publish/DBShield-Prototype/tests/integration/test_direct_runtime.py", line 55, in test_multitable_sessions_and_encrypted_restart
+    self.assertIn('InvalidTag',(folder/'tampered/worker.stderr').read_text())
+AssertionError: 'InvalidTag' not found in ''
+
+----------------------------------------------------------------------
+Ran 1 test in 15.992s
+
+FAILED (failures=1)

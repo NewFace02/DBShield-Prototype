@@ -1,0 +1,20 @@
+test_multitable_sessions_and_encrypted_restart (__main__.RuntimeTests) ... ERROR
+
+======================================================================
+ERROR: test_multitable_sessions_and_encrypted_restart (__main__.RuntimeTests)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/g/Encrypted_database/publish/DBShield-Prototype/tests/integration/test_direct_runtime.py", line 51, in test_multitable_sessions_and_encrypted_restart
+    DirectRuntime(output=folder/'tampered',passphrase=password,checkpoint=folder/'checkpoint',native=native)
+  File "/mnt/g/Encrypted_database/publish/DBShield-Prototype/deploy/gramine/runtime.py", line 361, in __init__
+    ready = self.control.recv()
+  File "/mnt/g/Encrypted_database/publish/DBShield-Prototype/deploy/gramine/runtime.py", line 62, in recv
+    return json.loads(self.recv_bytes())
+  File "/mnt/g/Encrypted_database/publish/DBShield-Prototype/deploy/gramine/runtime.py", line 55, in recv_bytes
+    raise ValueError('invalid runtime frame size')
+ValueError: invalid runtime frame size
+
+----------------------------------------------------------------------
+Ran 1 test in 13.336s
+
+FAILED (errors=1)

@@ -1,0 +1,507 @@
+{
+  "all_processes_restarted": true,
+  "batch_size": 10,
+  "checks_passed": 100,
+  "data": {
+    "distinct_original_observations_used": 20,
+    "expansion": "none",
+    "original_valid_observations": 1473,
+    "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+    "records": 20,
+    "repeated_observation_rows": 0,
+    "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding",
+    "timestamp_origin_unix_s": 870206580
+  },
+  "database": "real isolated PostgreSQL",
+  "hardware_tee": false,
+  "independent_application_restart": true,
+  "mode": "native",
+  "ok": true,
+  "phases": [
+    {
+      "batches": [
+        {
+          "counter": 1,
+          "label": "initial_insert",
+          "records": 10,
+          "rows_per_second": 54.07641713713202,
+          "seconds": 0.1849234940000013,
+          "start": 0,
+          "stop": 10
+        },
+        {
+          "counter": 2,
+          "label": "initial_insert",
+          "records": 8,
+          "rows_per_second": 54.47514582707133,
+          "seconds": 0.14685596300000014,
+          "start": 10,
+          "stop": 18
+        },
+        {
+          "counter": 3,
+          "label": "append_after_queries",
+          "records": 1,
+          "rows_per_second": 35.27560957223439,
+          "seconds": 0.028348198999999852,
+          "start": 18,
+          "stop": 19
+        }
+      ],
+      "checks": 43,
+      "clean_process_exit": true,
+      "data": {
+        "distinct_original_observations_used": 20,
+        "expansion": "none",
+        "original_valid_observations": 1473,
+        "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+        "records": 20,
+        "repeated_observation_rows": 0,
+        "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding",
+        "timestamp_origin_unix_s": 870206580
+      },
+      "ok": true,
+      "phase": 1,
+      "process": {
+        "enclave": {
+          "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+          "gramine_pal": false,
+          "pid": 667
+        },
+        "hardware_tee": false,
+        "host": {
+          "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+          "gramine_pal": false,
+          "pid": 664
+        },
+        "manager_pid": 641,
+        "mode": "native",
+        "remote_attestation": false,
+        "trusted_os_transport": true
+      },
+      "queries": [
+        {
+          "name": "equal_first",
+          "result_rows": 1,
+          "seconds": 0.02211349399999918
+        },
+        {
+          "name": "equal_last",
+          "result_rows": 1,
+          "seconds": 0.004045575999999329
+        },
+        {
+          "name": "missing_key",
+          "result_rows": 0,
+          "seconds": 0.012806615999998883
+        },
+        {
+          "name": "inclusive_range",
+          "result_rows": 15,
+          "seconds": 0.012559901999999568
+        },
+        {
+          "name": "repeat_range",
+          "result_rows": 15,
+          "seconds": 0.010417472999998623
+        },
+        {
+          "name": "all_rows",
+          "result_rows": 18,
+          "seconds": 0.02584894099999957
+        },
+        {
+          "name": "aggregate_count_sum_avg_min_max",
+          "result_rows": 1,
+          "seconds": 0.009059097000001515
+        },
+        {
+          "name": "pressure_range",
+          "result_rows": 6,
+          "seconds": 0.011763192000000089
+        },
+        {
+          "name": "and_predicates",
+          "result_rows": 3,
+          "seconds": 0.01728742999999966
+        },
+        {
+          "name": "projection",
+          "result_rows": 15,
+          "seconds": 0.00959616799999985
+        },
+        {
+          "name": "empty_temperature_range",
+          "result_rows": 0,
+          "seconds": 0.004878081000001089
+        },
+        {
+          "name": "group_by",
+          "result_rows": 1,
+          "seconds": 0.011173249000000496
+        },
+        {
+          "name": "distinct",
+          "result_rows": 1,
+          "seconds": 0.011231189000000086
+        },
+        {
+          "name": "equal_first",
+          "result_rows": 1,
+          "seconds": 0.004475999000000286
+        },
+        {
+          "name": "equal_last",
+          "result_rows": 1,
+          "seconds": 0.0046859440000002195
+        },
+        {
+          "name": "missing_key",
+          "result_rows": 0,
+          "seconds": 0.0032465830000010243
+        },
+        {
+          "name": "inclusive_range",
+          "result_rows": 15,
+          "seconds": 0.015177138000000312
+        },
+        {
+          "name": "repeat_range",
+          "result_rows": 15,
+          "seconds": 0.011692319999999867
+        },
+        {
+          "name": "all_rows",
+          "result_rows": 19,
+          "seconds": 0.013002366000000265
+        },
+        {
+          "name": "aggregate_count_sum_avg_min_max",
+          "result_rows": 1,
+          "seconds": 0.011929455000000644
+        }
+      ],
+      "raw_file_bytes": 259272,
+      "raw_file_count": 14,
+      "seconds": 1.7119764930000017,
+      "status": {
+        "checkpoint_fields": [
+          "f2_L",
+          "format_version",
+          "keys",
+          "magic",
+          "schema_table_id",
+          "schemas",
+          "sigma",
+          "sme",
+          "table_counters",
+          "table_order",
+          "uc",
+          "update_counter"
+        ],
+        "counter_invariant_errors": [],
+        "counters": {
+          "direct_argo": 3
+        },
+        "enclave_fields": [
+          "_domains",
+          "_sc_emm",
+          "_st",
+          "_table_enclaves",
+          "search_count"
+        ],
+        "host": {
+          "blocks": 2352,
+          "counter_mode": "sme",
+          "edb_rows": 0,
+          "emm": 19,
+          "index_keys": 0,
+          "pg": {
+            "blocks": 2352,
+            "blocks_bytes": 532480,
+            "edb_rows": 0,
+            "emm": 19,
+            "index_rows": 0
+          },
+          "pg_namespace": "scale_38797d3f7cc5498a",
+          "storage": "postgresql"
+        },
+        "pending_updates": 0,
+        "trusted_fields": [
+          "K0",
+          "commit_round",
+          "f1",
+          "f2",
+          "keys",
+          "last_p1_seq",
+          "pending_updates",
+          "registry",
+          "schema",
+          "schemas",
+          "sigma",
+          "sme_counter",
+          "stamp",
+          "table_counters",
+          "uc",
+          "update_counter"
+        ],
+        "trusted_state_bytes": 1289
+      },
+      "timings": {
+        "append_after_queries_s": 0.11638690200000035,
+        "checkpoint_s": 0.1394607280000013,
+        "file_retrieval_s": 0.036404260999999494,
+        "initial_insert_s": 0.490911156000001,
+        "raw_file_encrypt_write_s": 0.14830712600000062
+      }
+    },
+    {
+      "batches": [
+        {
+          "counter": 4,
+          "label": "append_after_restart",
+          "records": 1,
+          "rows_per_second": 33.30979441194868,
+          "seconds": 0.030021200000000192,
+          "start": 19,
+          "stop": 20
+        }
+      ],
+      "checks": 57,
+      "clean_process_exit": true,
+      "data": {
+        "distinct_original_observations_used": 20,
+        "expansion": "none",
+        "original_valid_observations": 1473,
+        "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+        "records": 20,
+        "repeated_observation_rows": 0,
+        "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding",
+        "timestamp_origin_unix_s": 870206580
+      },
+      "ok": true,
+      "phase": 2,
+      "process": {
+        "enclave": {
+          "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+          "gramine_pal": false,
+          "pid": 763
+        },
+        "hardware_tee": false,
+        "host": {
+          "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+          "gramine_pal": false,
+          "pid": 760
+        },
+        "manager_pid": 737,
+        "mode": "native",
+        "remote_attestation": false,
+        "trusted_os_transport": true
+      },
+      "queries": [
+        {
+          "name": "equal_first",
+          "result_rows": 1,
+          "seconds": 0.02082355399999969
+        },
+        {
+          "name": "equal_last",
+          "result_rows": 1,
+          "seconds": 0.00355581699999874
+        },
+        {
+          "name": "missing_key",
+          "result_rows": 0,
+          "seconds": 0.0029351210000001515
+        },
+        {
+          "name": "inclusive_range",
+          "result_rows": 15,
+          "seconds": 0.009869743999999514
+        },
+        {
+          "name": "repeat_range",
+          "result_rows": 15,
+          "seconds": 0.009664988000000818
+        },
+        {
+          "name": "all_rows",
+          "result_rows": 19,
+          "seconds": 0.02611719400000112
+        },
+        {
+          "name": "aggregate_count_sum_avg_min_max",
+          "result_rows": 1,
+          "seconds": 0.011395574999998104
+        },
+        {
+          "name": "equal_first",
+          "result_rows": 1,
+          "seconds": 0.00405373799999964
+        },
+        {
+          "name": "equal_last",
+          "result_rows": 1,
+          "seconds": 0.004226299999999128
+        },
+        {
+          "name": "missing_key",
+          "result_rows": 0,
+          "seconds": 0.0032776619999985712
+        },
+        {
+          "name": "inclusive_range",
+          "result_rows": 15,
+          "seconds": 0.01375674499999846
+        },
+        {
+          "name": "repeat_range",
+          "result_rows": 15,
+          "seconds": 0.01196261999999848
+        },
+        {
+          "name": "all_rows",
+          "result_rows": 20,
+          "seconds": 0.01406250799999853
+        },
+        {
+          "name": "aggregate_count_sum_avg_min_max",
+          "result_rows": 1,
+          "seconds": 0.012807901999998705
+        },
+        {
+          "name": "pressure_range",
+          "result_rows": 6,
+          "seconds": 0.014712598000002686
+        },
+        {
+          "name": "and_predicates",
+          "result_rows": 2,
+          "seconds": 0.017920965999998373
+        },
+        {
+          "name": "projection",
+          "result_rows": 15,
+          "seconds": 0.009237193000000588
+        },
+        {
+          "name": "empty_temperature_range",
+          "result_rows": 0,
+          "seconds": 0.0063541530000001956
+        },
+        {
+          "name": "group_by",
+          "result_rows": 1,
+          "seconds": 0.010770823999997958
+        },
+        {
+          "name": "distinct",
+          "result_rows": 1,
+          "seconds": 0.013116942999999992
+        }
+      ],
+      "seconds": 1.652015341000002,
+      "status": {
+        "checkpoint_fields": [
+          "f2_L",
+          "format_version",
+          "keys",
+          "magic",
+          "schema_table_id",
+          "schemas",
+          "sigma",
+          "sme",
+          "table_counters",
+          "table_order",
+          "uc",
+          "update_counter"
+        ],
+        "counter_invariant_errors": [],
+        "counters": {
+          "direct_argo": 4
+        },
+        "enclave_fields": [
+          "_domains",
+          "_sc_emm",
+          "_st",
+          "_table_enclaves",
+          "search_count"
+        ],
+        "host": {
+          "blocks": 2534,
+          "counter_mode": "sme",
+          "edb_rows": 0,
+          "emm": 20,
+          "index_keys": 0,
+          "pg": {
+            "blocks": 2534,
+            "blocks_bytes": 622592,
+            "edb_rows": 0,
+            "emm": 20,
+            "index_rows": 0
+          },
+          "pg_namespace": "scale_38797d3f7cc5498a",
+          "storage": "postgresql"
+        },
+        "pending_updates": 0,
+        "trusted_fields": [
+          "K0",
+          "commit_round",
+          "f1",
+          "f2",
+          "keys",
+          "last_p1_seq",
+          "pending_updates",
+          "registry",
+          "schema",
+          "schemas",
+          "sigma",
+          "sme_counter",
+          "stamp",
+          "table_counters",
+          "uc",
+          "update_counter"
+        ],
+        "trusted_state_bytes": 1289
+      },
+      "timings": {
+        "append_after_restart_s": 0.09900931700000015,
+        "checkpoint_s": 0.13991376899999963,
+        "file_retrieval_s": 0.055620520000001505
+      },
+      "visibility": {
+        "formal_security_proof": false,
+        "lake_files_scanned": 36,
+        "marker_hits": {
+          "client_capability_0": false,
+          "record_json": false,
+          "source_0": false,
+          "source_1": false,
+          "source_10": false,
+          "source_11": false,
+          "source_12": false,
+          "source_13": false,
+          "source_2": false,
+          "source_3": false,
+          "source_4": false,
+          "source_5": false,
+          "source_6": false,
+          "source_7": false,
+          "source_8": false,
+          "source_9": false
+        },
+        "remaining_visibility": [
+          "ciphertext size",
+          "operation/access patterns",
+          "Lake storage row/object addresses"
+        ]
+      }
+    }
+  ],
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "records": 20,
+  "seconds": 10.092690568,
+  "source_files_separate_from_test_oracle": true,
+  "sql_update_supported": false,
+  "state_directory": "/tmp/dbshield-scale-8exhr996"
+}

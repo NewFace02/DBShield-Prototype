@@ -1,5 +1,7 @@
 # Gramine Direct 最小部署验证
 
+本页记录早期3条记录的烟测。后续可复用运行入口、PostgreSQL/Lake和规模测试见 [GRAMINE_RUNTIME.md](GRAMINE_RUNTIME.md)；两者的验证范围需分别理解。
+
 ## 论文与进程模型
 
 主论文第5页（IV-A、IV-B）区分Host与TEE职责，要求TEE保护秘密状态、Host保存密文并交换数据，没有规定两个业务角色必须属于同一个操作系统进程。第11页（VII-B）明确使用Gramine部署TEE组件，并用gramine-sgx进行SGX测量。
