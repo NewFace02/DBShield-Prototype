@@ -70,3 +70,17 @@ python -B tests/integration/gramine_scale.py \
 查询覆盖等值、边界范围、空结果、多条件、投影、DISTINCT、分组与聚合，并与外部明文逐行比较；另核对文件摘要、插入无 Search、计数器不变量、Host 无额外行映射及正常恢复。SQL UPDATE/DELETE 和对应非 add 的 P1 应被明确拒绝，拒绝测试通过不代表已经实现这些功能。
 
 所有时延均为单机实测，包含真实加密、IPC、存储及测试观察开销。原始文件写入与 DBShield 行摄入分别计时，不能把后者的条/秒换算成文件上传 MB/s。Direct 结果也不能替代 SGX 性能数据。
+
+## 无检查点的性能运行
+
+```bash
+python -B tests/integration/gramine_perf.py \
+  --data-dir evidence/gramine-real-10000/source \
+  --output logs/perf-10000.json --records 10000 --batch 250
+```
+
+此入口不运行正确性断言、预期结果对拍、Host 观察器、逐批状态查询、额外 Lake 复读、存储扫描、拒绝用例或文件摘要回读；没有逐批打印/进度文件/检查日志。输入只在父进程准备一次，经匿名管道交给两阶段测试进程；采样计时保存在内存，结束后一次性写出结果 JSON。
+
+仍执行 9,000 条初始摄入、查询后追加 500 条、真实进程重启、恢复后追加 500 条，以及原先的主要查询序列。重启前必须保存一次真实加密状态；运行时启动文件、错误日志、PostgreSQL WAL 和 Lake 密文写入仍由正常项目代码完成，没有关闭持久化或安全校验。临时运行文件放在 Linux 本地目录，结果 JSON 最后才写入指定路径。
+
+结果标记 `correctness_revalidated=false`，表示本次仅计时，不能称为“检查全部通过”。`--batch` 可增大以减少批次及通信，但它会改变更新轮数和索引形态，应和原来的 250 条批次结果分别报告。
