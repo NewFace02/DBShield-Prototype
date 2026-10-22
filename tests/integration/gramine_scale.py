@@ -29,7 +29,7 @@ from lake.rows import reference_schema, reference_domains, ROW_COLUMN
 from lake.schema import ocean_schema, ocean_domains
 from lake.lake import ObjectHandle, new_object_id
 from lake.blobstore import LocalFileBlobStore
-from ingest_argo import parse_nc, fixed
+from argo_real_data import prepare_data
 
 
 def save(path, document):
@@ -40,37 +40,11 @@ def save(path, document):
 
 def source_hashes():
     paths = [ROOT/'deploy/gramine/runtime.py',ROOT/'deploy/gramine/runtime.manifest.template',
-             ROOT/'scripts/ingest_argo.py',Path(__file__),Path(__file__).with_name('host_observer.py')]
+             ROOT/'scripts/ingest_argo.py',Path(__file__),Path(__file__).with_name('host_observer.py'),
+             Path(__file__).with_name('argo_real_data.py')]
     for directory in ('project/dbshield','project/primitive','lake'):
         paths.extend((ROOT/directory).rglob('*.py'))
     return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(paths)}
-
-
-def prepare_data(directory, count):
-    sources, observations = [], []
-    for index, path in enumerate(sorted(Path(directory).glob('*.nc'))):
-        parsed = parse_nc(str(path), index)
-        sources.append(dict(path=str(path), filename=path.name, bytes=path.stat().st_size,
-                            sha256=hashlib.sha256(path.read_bytes()).hexdigest(), valid=parsed['n_ok']))
-        observations.extend(parsed['obs'])
-    if not observations:
-        raise ValueError('No valid Argo observations')
-    if count > 16384 or count < 20:
-        raise ValueError('Use 20..16384 records for the existing ocean ID domain')
-    base = min(o['unix_s'] for o in observations)
-    rows = []
-    for index in range(count):
-        obs = observations[index % len(observations)]
-        rows.append(dict(record_id=index, timestamp_s=int(obs['unix_s'] - base),
-                         depth_cm=fixed(obs['pres_dbar'], 100),
-                         temperature_milli_c=fixed(obs['temp_c'], 1000), station_id=int(obs['file_idx'])))
-    return sources, rows, dict(original_valid_observations=len(observations), records=count,
-        distinct_original_observations_used=min(count, len(observations)),
-        repeated_observation_rows=max(0, count-len(observations)),
-        expansion='cyclic repetition with distinct record_id' if count > len(observations) else 'none',
-        timestamp_origin_unix_s=base,
-        pressure_encoding='PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion',
-        temperature_encoding='TEMP degrees C * 1000; existing fixed() rounding')
 
 
 class Checks:
@@ -247,6 +221,8 @@ def phase(args):
     started = time.perf_counter()
     result = dict(phase=args.phase, data=data_info, timings={}, batches=[], queries=[], process=runtime.process_info())
     try:
+        checks.verify('data/same_distinct_source_manifest', data_info['selected_observations_sha256']
+                      == os.environ['DBSHIELD_SCALE_DATA_SHA256'])
         checks.verify('process/Enclave_backend', result['process']['enclave']['gramine_pal'] == (not args.native))
         checks.verify('process/Host_native', not result['process']['host']['gramine_pal'])
         client = runtime.client('reader')
@@ -270,11 +246,18 @@ def phase(args):
             # Recover object references through actual DB queries. No persisted
             # test row->object mapping is used to reconnect the application.
             result['queries'] += query_checks(runtime,lake,client,schema,rows[:split],checks,'restart',complete=False)
-            for station in sorted({r['station_id'] for r in rows}):
+            for station in sorted({r['station_id'] for r in rows[:split]}):
                 original = next(r for r in rows[:split] if r['station_id']==station)
                 found = lake.query(schema.table_name,'record_id','eq',original['record_id'],client=client)
                 obj = found[0]['objects'][0]
                 handles[station] = ObjectHandle(bytes.fromhex(obj['object_id']),obj['version'],b'',obj['plaintext_len'])
+            # A source first encountered after restart has no earlier DB row.
+            # Encrypt it before inserting its first reference, as in phase 1.
+            for station in sorted({r['station_id'] for r in rows} - set(handles)):
+                source = sources[station]
+                oid = new_object_id()
+                lake.blobs.put_bytes(LocalFileBlobStore.make_key(schema.table_id,oid,1),Path(source['path']).read_bytes())
+                handles[station] = ObjectHandle(oid,1,b'',source['bytes'])
 
         def ingest(start, stop, label):
             from unittest.mock import patch
@@ -368,13 +351,14 @@ def launch(args):
     if args.output.exists() and any(args.output.iterdir()):
         raise ValueError('output must be new or empty; previous evidence is never overwritten')
     args.output.mkdir(parents=True,exist_ok=True)
-    sources, rows, data_info = prepare_data(args.data_dir,args.records)
+    sources, rows, data_info = prepare_data(args.data_dir,args.records,args.output/'selected-observations.jsonl')
     save(args.output/'dataset.json',dict(**data_info,sources=sources))
     # Linux local ext4 storage: no modification of the user's running PG server.
     state = Path(tempfile.mkdtemp(prefix='dbshield-scale-',dir='/tmp'))
     binary = Path(subprocess.check_output(['pg_config','--bindir'],text=True).strip())
     cluster = state/'pgdata'
     env = dict(os.environ,DBSHIELD_SCALE_PASSPHRASE=os.urandom(32).hex(),
+               DBSHIELD_SCALE_DATA_SHA256=data_info['selected_observations_sha256'],
                DBSHIELD_SCALE_NAMESPACE='scale_'+uuid.uuid4().hex[:16],PYTHONDONTWRITEBYTECODE='1',PYTHONUNBUFFERED='1')
     port = 55432  # Unix socket is inside this new private 0700 directory.
     env['DBSHIELD_PG_DSN'] = f'host={state} port={port} dbname=postgres user={os.environ.get("USER","lenovo")}'

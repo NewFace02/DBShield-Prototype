@@ -49,7 +49,7 @@ python -X utf8 scripts/verify_protocol_insert.py --argo
 |---|---|
 | 协议专项 | 67项全部通过 |
 | Linux完整回归 | 35套件：22通过、13失败；1539项通过、129项失败 |
-| 真实Argo | 32条观测的查询、聚合、文件摘要核对及重启验证通过 |
-| PostgreSQL + Gramine Direct | 10,000条摄入、查询、追加与新进程恢复通过，264个检查点通过；不是SGX硬件验证 |
+| 真实Argo | 官方数据中10,000个不同采样点，来自95个剖面；5个来源/去重测试通过 |
+| PostgreSQL + Gramine Direct | 9,000条初始写入、两次500条追加、查询及新进程恢复通过，共214个检查点；不是SGX硬件验证 |
 
-当前为阶段性原型：DELETE/相关UPDATE、真实TEE与远程证明尚未完成。10,000条规模负载由1,473条Argo观测重复扩充，摄入约58条/秒；详见 [万条测试记录](evidence/gramine-scale/README.md) 和 [实现状态](docs/STATUS.md)。
+当前为阶段性原型：DELETE/相关UPDATE、真实TEE与远程证明尚未完成。本次真实万条观测没有重复扩充，摄入约51条/秒、全量查询约4.18秒；详见 [真实万条测试记录](evidence/gramine-real-10000/README.md) 和 [实现状态](docs/STATUS.md)。

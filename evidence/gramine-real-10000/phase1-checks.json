@@ -1,0 +1,650 @@
+[
+  {
+    "name": "data/same_distinct_source_manifest",
+    "passed": true
+  },
+  {
+    "name": "process/Enclave_backend",
+    "passed": true
+  },
+  {
+    "name": "process/Host_native",
+    "passed": true
+  },
+  {
+    "name": "client/no_Enclave_or_Host_reference",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_0_250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_0",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_0",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_250_500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_500_750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_750_1000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_1000_1250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_1000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_1000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_1250_1500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_1250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_1250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_1500_1750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_1500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_1500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_1750_2000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_1750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_1750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_2000_2250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_2000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_2000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_2250_2500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_2250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_2250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_2500_2750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_2500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_2500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_2750_3000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_2750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_2750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_3000_3250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_3000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_3000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_3250_3500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_3250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_3250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_3500_3750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_3500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_3500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_3750_4000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_3750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_3750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_4000_4250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_4000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_4000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_4250_4500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_4250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_4250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_4500_4750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_4500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_4500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_4750_5000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_4750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_4750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_5000_5250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_5000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_5000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_5250_5500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_5250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_5250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_5500_5750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_5500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_5500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_5750_6000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_5750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_5750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_6000_6250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_6000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_6000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_6250_6500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_6250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_6250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_6500_6750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_6500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_6500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_6750_7000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_6750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_6750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_7000_7250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_7000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_7000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_7250_7500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_7250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_7250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_7500_7750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_7500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_7500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_7750_8000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_7750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_7750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_8000_8250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_8000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_8000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_8250_8500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_8250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_8250",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_8500_8750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_8500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_8500",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/batch_8750_9000",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/no_insert_search_8750",
+    "passed": true
+  },
+  {
+    "name": "initial_insert/encrypted_Lake_before_DBShield_8750",
+    "passed": true
+  },
+  {
+    "name": "before_update/equal_first",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.045276
+  },
+  {
+    "name": "before_update/equal_last",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.012085
+  },
+  {
+    "name": "before_update/missing_key",
+    "passed": true,
+    "rows": 0,
+    "seconds": 0.009866
+  },
+  {
+    "name": "before_update/inclusive_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.032561
+  },
+  {
+    "name": "before_update/repeat_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.010896
+  },
+  {
+    "name": "before_update/all_Lake_locators_valid_unique",
+    "passed": true
+  },
+  {
+    "name": "before_update/all_rows",
+    "passed": true,
+    "rows": 9000,
+    "seconds": 4.320164
+  },
+  {
+    "name": "before_update/aggregate_count_sum_avg_min_max",
+    "passed": true,
+    "rows": null,
+    "seconds": 2.796897
+  },
+  {
+    "name": "before_update/pressure_range",
+    "passed": true,
+    "rows": 2324,
+    "seconds": 1.032253
+  },
+  {
+    "name": "before_update/and_predicates",
+    "passed": true,
+    "rows": 649,
+    "seconds": 2.31319
+  },
+  {
+    "name": "before_update/projection",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.010325
+  },
+  {
+    "name": "before_update/empty_temperature_range",
+    "passed": true,
+    "rows": 0,
+    "seconds": 0.021759
+  },
+  {
+    "name": "before_update/group_by",
+    "passed": true,
+    "rows": 1,
+    "seconds": 2.765787
+  },
+  {
+    "name": "before_update/distinct",
+    "passed": true,
+    "rows": 1,
+    "seconds": 2.820944
+  },
+  {
+    "name": "before_update/query_preserves_update_counter",
+    "passed": true
+  },
+  {
+    "name": "before_update/counter_invariant",
+    "passed": true
+  },
+  {
+    "name": "before_update/no_pending_plaintext",
+    "passed": true
+  },
+  {
+    "name": "before_update/no_legacy_host_maps",
+    "passed": true
+  },
+  {
+    "name": "append_after_queries/batch_9000_9250",
+    "passed": true
+  },
+  {
+    "name": "append_after_queries/no_insert_search_9000",
+    "passed": true
+  },
+  {
+    "name": "append_after_queries/encrypted_Lake_before_DBShield_9000",
+    "passed": true
+  },
+  {
+    "name": "append_after_queries/batch_9250_9500",
+    "passed": true
+  },
+  {
+    "name": "append_after_queries/no_insert_search_9250",
+    "passed": true
+  },
+  {
+    "name": "append_after_queries/encrypted_Lake_before_DBShield_9250",
+    "passed": true
+  },
+  {
+    "name": "after_update/equal_first",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.004451
+  },
+  {
+    "name": "after_update/equal_last",
+    "passed": true,
+    "rows": 1,
+    "seconds": 0.011174
+  },
+  {
+    "name": "after_update/missing_key",
+    "passed": true,
+    "rows": 0,
+    "seconds": 0.004556
+  },
+  {
+    "name": "after_update/inclusive_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.017285
+  },
+  {
+    "name": "after_update/repeat_range",
+    "passed": true,
+    "rows": 15,
+    "seconds": 0.010651
+  },
+  {
+    "name": "after_update/all_Lake_locators_valid_unique",
+    "passed": true
+  },
+  {
+    "name": "after_update/all_rows",
+    "passed": true,
+    "rows": 9500,
+    "seconds": 3.983697
+  },
+  {
+    "name": "after_update/aggregate_count_sum_avg_min_max",
+    "passed": true,
+    "rows": null,
+    "seconds": 2.965991
+  },
+  {
+    "name": "after_update/query_preserves_update_counter",
+    "passed": true
+  },
+  {
+    "name": "after_update/counter_invariant",
+    "passed": true
+  },
+  {
+    "name": "after_update/no_pending_plaintext",
+    "passed": true
+  },
+  {
+    "name": "after_update/no_legacy_host_maps",
+    "passed": true
+  },
+  {
+    "name": "file/0/metadata",
+    "passed": true
+  },
+  {
+    "name": "file/0/sha256",
+    "passed": true
+  },
+  {
+    "name": "visibility/no_private_query_or_record_fields_in_host_rpc",
+    "passed": true
+  },
+  {
+    "name": "visibility/no_pending_or_extra_row_index_maps",
+    "passed": true
+  }
+]

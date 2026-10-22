@@ -1,0 +1,10 @@
+test_distinct_file_bytes_with_same_profiles_are_not_new_observations (__main__.RealArgoDataTests) ... ok
+test_every_selected_row_maps_to_an_actual_unique_sample (__main__.RealArgoDataTests) ... ok
+test_original_small_dataset_cannot_be_padded (__main__.RealArgoDataTests) ... ok
+test_receipt_mismatch_is_rejected (__main__.RealArgoDataTests) ... ok
+test_renaming_and_copying_one_file_cannot_create_observations (__main__.RealArgoDataTests) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 46.196s
+
+OK

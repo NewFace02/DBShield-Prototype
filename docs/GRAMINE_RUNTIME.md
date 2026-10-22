@@ -50,15 +50,20 @@ Lake 接入前必须使用 `reference_schema` / `reference_domains` 声明引用
 # 小规模的多表、多客户端权限、恢复与篡改拒绝测试
 python -B tests/integration/test_direct_runtime.py
 
-# 规模测试：输入为已有 Argo NetCDF 文件目录
+# 获取官方 Argo 6902746 浮标原始文件及下载凭据（目录须为新目录；需要 curl）
+python -B tests/integration/argo_real_data.py --download-dir /path/to/argo-real
+
+# 规模测试：只接受不同的真实观测，数量不足报错
 python -B tests/integration/gramine_scale.py \
-  --data-dir /path/to/argo --output logs/gramine-10000 \
+  --data-dir /path/to/argo-real --output logs/gramine-10000 \
   --records 10000 --batch 250
 ```
 
 规模脚本需要 `requirements-integration.txt` 依赖、PostgreSQL 的 `pg_config/initdb/pg_ctl`，以普通 Linux 用户执行。脚本创建私有临时 PostgreSQL 实例（仅 Unix socket）和新的 Lake 目录，不使用现有业务数据库。结束后停止测试数据库，保留加密文件供检查；临时管理口令仅在测试进程环境中传递，不写进结果文件。
 
-测试数据不足时会按确定顺序重复已有观测并使用不同记录 ID，结果中明确记录原始有效数及重复数。这是规模工作负载，不代表有同等数量的独立实测观测。沿用现有 Argo 适配的整数编码，`depth_cm` 字段在此实际装入 `PRES(dbar)×100`，没有进行压力到物理深度的转换。
+测试数据不足时直接报错，禁止重复扩充。独立数据工具只选主采样剖面，PRES/TEMP/JULD 的 QC 必须为 1 或 2；按浮标号、周期和升降方向去重剖面，同一剖面同一原始压力只计一次，复制文件或不同文件版本不能增加观测数。每条记录对应原文件中的真实采样层，10,000 条观测并不等于 10,000 个剖面。
+
+工具选择可容纳在现有时间域的真实观测窗口，不修改协议或截断时间。`dataset.json` 保存来源及筛选统计，`selected-observations.jsonl` 逐条记录文件摘要、剖面/层索引、原始值和编码后的行，供独立核对；它们不进入 Host/Enclave。沿用现有 Argo 整数编码，`depth_cm` 实际装入 `PRES(dbar)×100`，没有进行压力到物理深度的转换。GDAC 文件可能更新，复现时应先核对下载凭据中的 SHA-256。
 
 默认流程为 9,000 条初始写入、查询、500 条追加、所有应用进程关闭并重启、再追加 500 条。预期答案只由测试脚本独立计算，不传给项目的查询实现。测试 Host 观察器直接调用原有 `HostService`，只记录操作计数和消息字段名，不改变返回值、不保存载荷。
 

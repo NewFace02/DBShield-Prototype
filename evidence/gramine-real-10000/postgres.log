@@ -1,0 +1,11 @@
+2026-10-22 23:50:37.676 CST [2551] LOG:  starting PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+2026-10-22 23:50:37.686 CST [2551] LOG:  listening on Unix socket "/tmp/dbshield-scale-mf9p9lxz/.s.PGSQL.55432"
+2026-10-22 23:50:37.705 CST [2554] LOG:  database system was shut down at 2026-10-22 23:50:36 CST
+2026-10-22 23:50:37.719 CST [2551] LOG:  database system is ready to accept connections
+2026-10-22 23:55:24.887 CST [2551] LOG:  received fast shutdown request
+2026-10-22 23:55:24.896 CST [2551] LOG:  aborting any active transactions
+2026-10-22 23:55:24.917 CST [2551] LOG:  background worker "logical replication launcher" (PID 2557) exited with exit code 1
+2026-10-22 23:55:24.919 CST [2552] LOG:  shutting down
+2026-10-22 23:55:24.929 CST [2552] LOG:  checkpoint starting: shutdown immediate
+2026-10-22 23:55:25.356 CST [2552] LOG:  checkpoint complete: wrote 11364 buffers (69.4%); 0 WAL file(s) added, 0 removed, 24 recycled; write=0.196 s, sync=0.084 s, total=0.436 s; sync files=78, longest=0.012 s, average=0.002 s; distance=394571 kB, estimate=394571 kB; lsn=0/19642260, redo lsn=0/19642260
+2026-10-22 23:55:25.374 CST [2551] LOG:  database system is shut down

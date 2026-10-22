@@ -1,8 +1,8 @@
 {
   "format": 1,
   "stage": "prototype",
-  "date": "2026-10-21",
-  "note": "Added optional Gramine Direct runtime and external 10,000-row integration tests. Existing P1/P2, query, crypto and Host sources unchanged; Lake adds external Client session attachment. MANIFEST.json itself is excluded.",
+  "date": "2026-10-22",
+  "note": "Distinct real Argo 10,000-observation run: test-only changes, official source and provenance archived. Production runtime and protocol unchanged from cb933a6. Historical repeated workload evidence retained. MANIFEST.json itself excluded.",
   "full_suite_count": 35,
   "known_failed_suites": 13,
   "known_failed_checks": 129,
@@ -23,8 +23,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 2608,
-      "sha256": "29d55cc087dd78e20fe25bee6adb3697c22c0fb45957d41862a175197bb6097b",
+      "bytes": 2666,
+      "sha256": "65069e9e603648a30dbb1defcd1eef7d5ac97bd630de9480f0344b362c752a97",
       "source": null,
       "kind": "github_publication_documentation"
     },
@@ -193,20 +193,20 @@
       "path": "docs/GRAMINE_RUNTIME.md",
       "source": null,
       "kind": "gramine_runtime_addition",
-      "bytes": 5288,
-      "sha256": "0bf91a2898e29704057ce7ff67298ac72576ca491f2214acb1007eed908d91ea"
+      "bytes": 6024,
+      "sha256": "f1a935c853d97ae25f422daacf1356861d310a43eab0e7151c8b259c1dd5b953"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 5208,
-      "sha256": "58ec0db84c44d6746d2b118ae23c6c9cdeec764d765e249dc0e81160b32755bb",
+      "bytes": 5902,
+      "sha256": "83ede352370ad6d346bf43cc97b69ee5242b1c66498f3ffb58e99dd15f5e74ed",
       "source": null,
       "kind": "github_publication_documentation"
     },
     {
       "path": "evidence/README.md",
-      "bytes": 1317,
-      "sha256": "b8b3accf36c0bb55670b7d30597f5b3f83b96e97dc24deb3c320c39b3179f43f",
+      "bytes": 1630,
+      "sha256": "115d38665b5619c1b67ad3f17d7fc3db280556302454f36eb7b42b679d5560eb",
       "source": null,
       "kind": "generated_document_or_verification"
     },
@@ -615,6 +615,132 @@
       "sha256": "5226ee8f2fd9405446977ff67cb3506d9820313e060129f6f61ff159b8311264",
       "source": null,
       "kind": "gramine_direct_verification"
+    },
+    {
+      "path": "evidence/gramine-real-10000/README.md",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 7795,
+      "sha256": "40808ccdb72a308b85c50fd052b8bb933dce6101e1994625d5b5a6c3a6c7d3fb"
+    },
+    {
+      "path": "evidence/gramine-real-10000/data-tests.log",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 545,
+      "sha256": "65ec24012ffb7095ba00c47621e5180543f263de64e08902d0df8c102fdf33c4"
+    },
+    {
+      "path": "evidence/gramine-real-10000/dataset.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 1722,
+      "sha256": "8a2a75310bd82557b662034c7128402ef78cbaff888c29ad0b9030a7587ddfc9"
+    },
+    {
+      "path": "evidence/gramine-real-10000/launch.log",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 557,
+      "sha256": "a6afc8eb30797d0178dcfb895ca5239b94a6997915a1743277b99a89308364c0"
+    },
+    {
+      "path": "evidence/gramine-real-10000/measurements.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 1887,
+      "sha256": "32b58d82f54b6e2b07a9acf40c3d9592a4062c2dad0fd61be35e4ffed3e714e1"
+    },
+    {
+      "path": "evidence/gramine-real-10000/pg-init.log",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 926,
+      "sha256": "bfb28461e80253f79473ab9a6e665b4e4bb093fdeb2e11ffbcfc78fa6bfcf32d"
+    },
+    {
+      "path": "evidence/gramine-real-10000/phase1-checks.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 13087,
+      "sha256": "8f8caca0322da0e13bf73729ca1d6e6bfd7ae1be83b17d6283c89f70a411dc14"
+    },
+    {
+      "path": "evidence/gramine-real-10000/phase1-host-observer.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 908,
+      "sha256": "3289e09b85ed189f26eeb3cfec91b15ec567e0d65e5ecc1c974a30c7092472d3"
+    },
+    {
+      "path": "evidence/gramine-real-10000/phase1.log",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 3085,
+      "sha256": "bac547bad5a7c38e493af9e04f3afbbdf06d5b740dbe72cfa586db2d35e34709"
+    },
+    {
+      "path": "evidence/gramine-real-10000/phase2-checks.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 6143,
+      "sha256": "5c1548130759c95d7167433e5d8ab5e275b22311e2061f32a57eeac70b2feb29"
+    },
+    {
+      "path": "evidence/gramine-real-10000/phase2-host-observer.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 900,
+      "sha256": "baef7c7135f5587c90eb2bf42681e7bb7e4a6e35d00f5a03ce385a3ab839cca4"
+    },
+    {
+      "path": "evidence/gramine-real-10000/phase2.log",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 175,
+      "sha256": "d9ecb7eee4b383c42c9696c7f012943ca845a6ddc54dcf7a2067e7968c29bae0"
+    },
+    {
+      "path": "evidence/gramine-real-10000/postgres.log",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 1267,
+      "sha256": "212faf519c9462b66fc1d79a71808a219d7dc0526246626babf35dfd742930ad"
+    },
+    {
+      "path": "evidence/gramine-real-10000/result.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 28622,
+      "sha256": "82c68e0477800db8d5f928117434659c8818fbe4fbc7d6fd8dd319c30543ff85"
+    },
+    {
+      "path": "evidence/gramine-real-10000/selected-observations.jsonl.gz",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 318169,
+      "sha256": "a17606d9e6305226a84423c8c2631e1827ab84362f30445f117bbe6be0bc55a8"
+    },
+    {
+      "path": "evidence/gramine-real-10000/source-audit.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 14558,
+      "sha256": "c1b4b7413e08c30856d5b33d41be91597b457becf90f12e862a2a560b838bea9"
+    },
+    {
+      "path": "evidence/gramine-real-10000/source/6902746_prof.nc",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 1069316,
+      "sha256": "92a71e58b80e0f92371be9a04b9bb99cec17e469b6f9c830c554e9d68d1a730c"
+    },
+    {
+      "path": "evidence/gramine-real-10000/source/download.json",
+      "source": null,
+      "kind": "real_argo_evidence",
+      "bytes": 453,
+      "sha256": "8e16441df6c3b93fe23e6cfd0d16a5b2c3e7468cfc171a72f68607a5c1f15466"
     },
     {
       "path": "evidence/gramine-scale/README.md",
@@ -1677,15 +1803,22 @@
       "path": "tests/integration/README.md",
       "source": null,
       "kind": "external_integration_test",
-      "bytes": 654,
-      "sha256": "66f499e47e76c38cb1714947d448e8bbd28565be66440cce1519641a603fc38d"
+      "bytes": 996,
+      "sha256": "70c1d3fdbb348d01478feb58ac847100c089e94a04bcc1b348b14e6bd69583e3"
+    },
+    {
+      "path": "tests/integration/argo_real_data.py",
+      "source": null,
+      "kind": "external_integration_test",
+      "bytes": 10573,
+      "sha256": "322519106c8a4c9020613c8c5ab6a36f69a6b29be9ebb7ba456888bcda697428"
     },
     {
       "path": "tests/integration/gramine_scale.py",
       "source": null,
       "kind": "external_integration_test",
-      "bytes": 26618,
-      "sha256": "0ba5350897af28c78ef277989843b86ee694cdb01a21ceaf0cb076b8d7f53dc6"
+      "bytes": 25902,
+      "sha256": "bbdc5fea9aa388cd656cfd3ff7a79fae6cd7796980af00e01057281f41c99a84"
     },
     {
       "path": "tests/integration/host_observer.py",
@@ -1693,6 +1826,13 @@
       "kind": "external_integration_test",
       "bytes": 2916,
       "sha256": "07abbbaa2abd4c62ad96761c443ee32f98523743e3c02eb4a546ca13a1d87b03"
+    },
+    {
+      "path": "tests/integration/test_argo_real_data.py",
+      "source": null,
+      "kind": "external_integration_test",
+      "bytes": 4525,
+      "sha256": "4ed7bfc3922f4debcb9809e9640614d45b3f9ecf1665a17e0ef880d8bf744ccf"
     },
     {
       "path": "tests/integration/test_direct_runtime.py",
