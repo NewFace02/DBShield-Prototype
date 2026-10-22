@@ -196,7 +196,7 @@ if __name__=='__main__':
     parser.add_argument('--data-dir',type=Path)
     parser.add_argument('--output',type=Path)
     parser.add_argument('--records',type=int,default=10000)
-    parser.add_argument('--batch',type=int,default=250)
+    parser.add_argument('--batch',type=int,default=128)
     parser.add_argument('--phase',type=int,choices=(1,2))
     args=parser.parse_args()
     if args.batch<1 or (not args.phase and (args.data_dir is None or args.output is None)):

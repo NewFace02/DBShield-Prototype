@@ -2,7 +2,7 @@
   "format": 1,
   "stage": "prototype",
   "date": "2026-10-23",
-  "note": "Added timing-only Direct/PG/Lake driver and two real-data performance runs without test assertions or observers. Production sources unchanged from cd9742d. Historical correctness evidence retained. MANIFEST.json itself excluded.",
+  "note": "Added B=128 real-data timing evidence and offline per-batch node analysis. Performance CLI default is 128; production protocol/runtime unchanged. Optimization candidates are not implemented. MANIFEST.json itself excluded.",
   "full_suite_count": 35,
   "known_failed_suites": 13,
   "known_failed_checks": 129,
@@ -23,8 +23,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 2938,
-      "sha256": "1cb8d309d7e94e92b4859074e7290bcfe7100c18f9bfc99fae47fd789f0a2cfd",
+      "bytes": 3116,
+      "sha256": "479898838952caa12e872c41f92e179e98bd04f6d5e89ad04d0577c7ceba9f3b",
       "source": null,
       "kind": "github_publication_documentation"
     },
@@ -193,8 +193,8 @@
       "path": "docs/GRAMINE_RUNTIME.md",
       "source": null,
       "kind": "gramine_runtime_addition",
-      "bytes": 7271,
-      "sha256": "c5655124c729cdb08ad3e9b8e2cd04586dd896a69547d2ac08cdc7126e631306"
+      "bytes": 7520,
+      "sha256": "821f34b5a5783db44cb9396576bf9081003ed49882d1fa5b5d2aee013bbddb27"
     },
     {
       "path": "docs/STATUS.md",
@@ -205,8 +205,8 @@
     },
     {
       "path": "evidence/README.md",
-      "bytes": 1901,
-      "sha256": "7ed1af879fda1c0b6ed059544cd04780a5a4f3d62c6f57a6b444b791087e0ab0",
+      "bytes": 2114,
+      "sha256": "298a5a250caba489c88aa0f39b5b35548450f9ea640941675a63ea5b31327bc2",
       "source": null,
       "kind": "generated_document_or_verification"
     },
@@ -538,6 +538,41 @@
       "sha256": "58650484a38793d4779893a0839956c5abb29223b8f475a3f95477d0811c406e",
       "source": "logs/implementation-20261021c/visibility-postgresql.json",
       "kind": "source_copy"
+    },
+    {
+      "path": "evidence/gramine-b128/README.md",
+      "source": null,
+      "kind": "batch128_analysis_evidence",
+      "bytes": 7118,
+      "sha256": "0b78699b01b4009a276a677a4ba0c756b275a3491284312f366b42bad69b4584"
+    },
+    {
+      "path": "evidence/gramine-b128/b128-node-counts.json",
+      "source": null,
+      "kind": "batch128_analysis_evidence",
+      "bytes": 993,
+      "sha256": "01b04966fde4c91ccdab7ed347524b1ad102da8eb143824e640c633375bf8ee0"
+    },
+    {
+      "path": "evidence/gramine-b128/measurements.json",
+      "source": null,
+      "kind": "batch128_analysis_evidence",
+      "bytes": 514,
+      "sha256": "c7b4b7ed9d2ff444e718f07a30829720e3fa192355d88b5e98fceeb9194ec00a"
+    },
+    {
+      "path": "evidence/gramine-b128/metadata.json",
+      "source": null,
+      "kind": "batch128_analysis_evidence",
+      "bytes": 601,
+      "sha256": "cc2ca60c23f41c5360a1e986e21d8878e3fff3a6614665507a805a7e71ae0717"
+    },
+    {
+      "path": "evidence/gramine-b128/real-10000-b128.json",
+      "source": null,
+      "kind": "batch128_analysis_evidence",
+      "bytes": 24091,
+      "sha256": "9bd7144b7779b8d8abb80394a381d15ecee6e6d70313933373f1e276bd3382e9"
     },
     {
       "path": "evidence/gramine-direct/README.md",
@@ -1831,8 +1866,15 @@
       "path": "tests/integration/README.md",
       "source": null,
       "kind": "external_integration_test",
-      "bytes": 1246,
-      "sha256": "00846c2fc9efbd93742dcc0c75c0caf21d44cc3257d7c514b78a8b933b31d32c"
+      "bytes": 1435,
+      "sha256": "1358fa4f8f48a9db951b67b64154f5d631c4f938ddc7699319423383c99fafd6"
+    },
+    {
+      "path": "tests/integration/analyze_batch_nodes.py",
+      "source": null,
+      "kind": "external_integration_test",
+      "bytes": 2342,
+      "sha256": "08c4fda42e240b8bceb046eaf002b11dde3b40b8960856148f82acbceea2433a"
     },
     {
       "path": "tests/integration/argo_real_data.py",
@@ -1846,7 +1888,7 @@
       "source": null,
       "kind": "external_integration_test",
       "bytes": 11228,
-      "sha256": "c6714926c1b0cca80e4ae9582649bc571fec24eab95f3f049fd03d00bff7acc2"
+      "sha256": "811abb5ba27361e36396d52b77c5995a4ab7e9d67cc21fd4140eeb9b0089f987"
     },
     {
       "path": "tests/integration/gramine_scale.py",

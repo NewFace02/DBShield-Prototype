@@ -76,7 +76,7 @@ python -B tests/integration/gramine_scale.py \
 ```bash
 python -B tests/integration/gramine_perf.py \
   --data-dir evidence/gramine-real-10000/source \
-  --output logs/perf-10000.json --records 10000 --batch 250
+  --output logs/perf-10000.json --records 10000 --batch 128
 ```
 
 此入口不运行正确性断言、预期结果对拍、Host 观察器、逐批状态查询、额外 Lake 复读、存储扫描、拒绝用例或文件摘要回读；没有逐批打印/进度文件/检查日志。输入只在父进程准备一次，经匿名管道交给两阶段测试进程；采样计时保存在内存，结束后一次性写出结果 JSON。
@@ -84,3 +84,5 @@ python -B tests/integration/gramine_perf.py \
 仍执行 9,000 条初始摄入、查询后追加 500 条、真实进程重启、恢复后追加 500 条，以及原先的主要查询序列。重启前必须保存一次真实加密状态；运行时启动文件、错误日志、PostgreSQL WAL 和 Lake 密文写入仍由正常项目代码完成，没有关闭持久化或安全校验。临时运行文件放在 Linux 本地目录，结果 JSON 最后才写入指定路径。
 
 结果标记 `correctness_revalidated=false`，表示本次仅计时，不能称为“检查全部通过”。`--batch` 可增大以减少批次及通信，但它会改变更新轮数和索引形态，应和原来的 250 条批次结果分别报告。
+
+纯计时入口默认批大小为128。这个参数与论文的一个实验点一致，但数据库已有规模、数据模式、Lake计时边界及运行环境仍不同；详见 [128条批次与论文对照](../evidence/gramine-b128/README.md)。
