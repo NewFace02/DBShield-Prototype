@@ -91,3 +91,23 @@ python -B tests/integration/gramine_perf.py \
 纯计时入口默认批大小为128。这个参数与论文的一个实验点一致，但数据库已有规模、数据模式、Lake计时边界及运行环境仍不同；详见 [128条批次与论文对照](../evidence/gramine-b128/README.md)。
 
 三项优化后的同数据复测及协议对照见 [优化实施记录](../evidence/gramine-optimized/README.md)。批内Φ与Lake认证元数据仅在当前操作内使用；行密文批量传输/落库仍保留同一P2事务。
+
+## 四用户并发与独立阶段诊断
+
+```bash
+python -B tests/integration/multiuser_perf.py \
+  --data-dir evidence/gramine-real-10000/source --output logs/four-user-audit \
+  --records 10000 --batch 128 --repeats 1 --mode audit
+python -B tests/integration/multiuser_perf.py \
+  --data-dir evidence/gramine-real-10000/source --output logs/four-user-timing \
+  --records 10000 --batch 128 --repeats 3 --mode timing
+python -B tests/integration/profile_single.py \
+  --data-dir evidence/gramine-real-10000/source --output logs/single-profile.json \
+  --records 10000 --batch 128
+```
+
+四客户端各持自己表的凭据并在屏障后并发上传。每人使用只包含自己观测的加密JSONL文件，不能与之前关联整个NetCDF文件的单用户负载直接比吞吐。`audit`逐行对拍并绕过SDK探测服务端权限，修复后69项通过；`timing`不安装探针或运行对拍，三轮各用户全表均返回2500条。另用同一多用户命令的 `--mode diagnostic --repeats 1` 运行独立分层诊断。
+
+会话表视图由Manager从既有能力导出，重启时从认证加密凭据重新导出。原始 `insert_batch` 消息必须附带Client读到的公开 `counter_state`；服务端在同一协议锁内比较并执行P1/P2。SDK只对“尚未接受任何P1”的过期快照拒绝自动重构，其他异常不自动重试。底层P1/P2函数是内部接口，直接调用时由调用者负责授权和状态一致性。
+
+`profile_single`复用原单用户性能工作流，但仅为独立诊断：测试包装器测量Client/Lake、Enclave、Host/PG，并通过专用Manager响应取回方法调用次数与耗时。生产代码不安装这些探针；测试不输出密钥、f值、记录或查询答案。当前结果见 [修复后报告](../evidence/multiuser-fixed/README.md)，失败历史见 [修复前报告](../evidence/multiuser-10000/README.md)。

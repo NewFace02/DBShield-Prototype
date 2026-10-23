@@ -1,0 +1,32 @@
+{
+  "fresh": {
+    "stale_snapshot": false,
+    "global_cr_changed_by_other_table": true,
+    "own_table_counter_unchanged_before_p1": true,
+    "recovered_f_matches_client": true,
+    "counters": [
+      1,
+      1
+    ],
+    "stored_rows": 2,
+    "counter_invariant_errors": [],
+    "a_query_correct": true,
+    "b_query_correct": true,
+    "b_returned_rows": 1
+  },
+  "stale": {
+    "stale_snapshot": true,
+    "global_cr_changed_by_other_table": true,
+    "own_table_counter_unchanged_before_p1": true,
+    "recovered_f_matches_client": false,
+    "counters": [
+      1,
+      1
+    ],
+    "stored_rows": 2,
+    "counter_invariant_errors": [],
+    "a_query_correct": true,
+    "b_query_correct": false,
+    "b_returned_rows": 0
+  }
+}

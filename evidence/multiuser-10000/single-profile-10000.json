@@ -1,0 +1,1380 @@
+{
+  "completed": true,
+  "mode": "gramine-direct",
+  "hardware_tee": false,
+  "records": 10000,
+  "batch_size": 128,
+  "data": {
+    "original_valid_observations": 14345,
+    "records": 10000,
+    "eligible_distinct_observations": 14345,
+    "distinct_original_observations_used": 10000,
+    "repeated_observation_rows": 0,
+    "expansion": "none; insufficient distinct input is rejected",
+    "unique_profiles_used": 95,
+    "platforms_used": [
+      "6902746"
+    ],
+    "excluded": {},
+    "qc_policy": "Primary profiles; PRES_QC, TEMP_QC and JULD_QC in {1,2}; raw PRES/TEMP; no QC=8",
+    "uniqueness_key": "WMO + cycle + direction + raw PRES; repeated primary profiles skipped across files",
+    "selected_observations_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+    "timestamp_origin_unix_s": 1499352540,
+    "timestamp_last_unix_s": 1558681680,
+    "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+    "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding"
+  },
+  "sources": [
+    {
+      "path": "evidence/gramine-real-10000/source/6902746_prof.nc",
+      "filename": "6902746_prof.nc",
+      "bytes": 1069316,
+      "sha256": "92a71e58b80e0f92371be9a04b9bb99cec17e469b6f9c830c554e9d68d1a730c",
+      "download": {
+        "bytes": 1069316,
+        "downloaded_utc": "2026-10-22T15:45:47.259293+00:00",
+        "filename": "6902746_prof.nc",
+        "last_modified": "Tue, 15 Mar 2022 16:54:07 GMT",
+        "maximum_levels": 110,
+        "profiles": 138,
+        "response_url": "https://data-argo.ifremer.fr/dac/coriolis/6902746/6902746_prof.nc",
+        "sha256": "92a71e58b80e0f92371be9a04b9bb99cec17e469b6f9c830c554e9d68d1a730c",
+        "url": "https://data-argo.ifremer.fr/dac/coriolis/6902746/6902746_prof.nc"
+      },
+      "valid": 14345
+    }
+  ],
+  "input_preparation_s": 1.2593569340000013,
+  "phases": [
+    {
+      "phase": 1,
+      "startup_s": 6.283358482000001,
+      "queries": [
+        {
+          "stage": "before_update",
+          "name": "equal_first",
+          "seconds": 0.02252911200000085,
+          "result_rows": 1
+        },
+        {
+          "stage": "before_update",
+          "name": "equal_last",
+          "seconds": 0.013945898000002899,
+          "result_rows": 1
+        },
+        {
+          "stage": "before_update",
+          "name": "missing_key",
+          "seconds": 0.018626410000010196,
+          "result_rows": 0
+        },
+        {
+          "stage": "before_update",
+          "name": "inclusive_range",
+          "seconds": 0.05954672699999719,
+          "result_rows": 15
+        },
+        {
+          "stage": "before_update",
+          "name": "repeat_range",
+          "seconds": 0.011222176999993394,
+          "result_rows": 15
+        },
+        {
+          "stage": "before_update",
+          "name": "all_rows",
+          "seconds": 3.7145312279999843,
+          "result_rows": 9000
+        },
+        {
+          "stage": "before_update",
+          "name": "aggregate_count_sum_avg_min_max",
+          "seconds": 2.6675294179999867,
+          "result_rows": 1,
+          "returned_aggregate": {
+            "n": 9000,
+            "total": 117556532,
+            "mean": 13061.836888888889,
+            "minimum": 3495,
+            "maximum": 29110
+          }
+        },
+        {
+          "stage": "before_update",
+          "name": "pressure_range",
+          "seconds": 1.1533129550000183,
+          "result_rows": 2324
+        },
+        {
+          "stage": "before_update",
+          "name": "and_predicates",
+          "seconds": 2.0141194179999786,
+          "result_rows": 649
+        },
+        {
+          "stage": "before_update",
+          "name": "projection",
+          "seconds": 0.009648602999988043,
+          "result_rows": 15
+        },
+        {
+          "stage": "before_update",
+          "name": "empty_temperature_range",
+          "seconds": 0.04290431000001149,
+          "result_rows": 0
+        },
+        {
+          "stage": "before_update",
+          "name": "group_by",
+          "seconds": 2.5068861279999908,
+          "result_rows": 1
+        },
+        {
+          "stage": "before_update",
+          "name": "distinct",
+          "seconds": 2.688029909000022,
+          "result_rows": 1
+        },
+        {
+          "stage": "after_update",
+          "name": "equal_first",
+          "seconds": 0.00599423599999227,
+          "result_rows": 1
+        },
+        {
+          "stage": "after_update",
+          "name": "equal_last",
+          "seconds": 0.0214720510000177,
+          "result_rows": 1
+        },
+        {
+          "stage": "after_update",
+          "name": "missing_key",
+          "seconds": 0.004302806999987752,
+          "result_rows": 0
+        },
+        {
+          "stage": "after_update",
+          "name": "inclusive_range",
+          "seconds": 0.016412354999999934,
+          "result_rows": 15
+        },
+        {
+          "stage": "after_update",
+          "name": "repeat_range",
+          "seconds": 0.012094937999989952,
+          "result_rows": 15
+        },
+        {
+          "stage": "after_update",
+          "name": "all_rows",
+          "seconds": 4.182794819999998,
+          "result_rows": 9500
+        },
+        {
+          "stage": "after_update",
+          "name": "aggregate_count_sum_avg_min_max",
+          "seconds": 2.7804115309999986,
+          "result_rows": 1,
+          "returned_aggregate": {
+            "n": 9500,
+            "total": 124562467,
+            "mean": 13111.838631578947,
+            "minimum": 3495,
+            "maximum": 29110
+          }
+        }
+      ],
+      "batches": [
+        {
+          "stage": "initial_insert",
+          "start": 0,
+          "stop": 128,
+          "seconds": 1.447019258000001
+        },
+        {
+          "stage": "initial_insert",
+          "start": 128,
+          "stop": 256,
+          "seconds": 1.4477225419999975
+        },
+        {
+          "stage": "initial_insert",
+          "start": 256,
+          "stop": 384,
+          "seconds": 1.567068054
+        },
+        {
+          "stage": "initial_insert",
+          "start": 384,
+          "stop": 512,
+          "seconds": 1.5466375059999997
+        },
+        {
+          "stage": "initial_insert",
+          "start": 512,
+          "stop": 640,
+          "seconds": 1.4732737599999979
+        },
+        {
+          "stage": "initial_insert",
+          "start": 640,
+          "stop": 768,
+          "seconds": 1.5371304210000005
+        },
+        {
+          "stage": "initial_insert",
+          "start": 768,
+          "stop": 896,
+          "seconds": 1.4794959849999998
+        },
+        {
+          "stage": "initial_insert",
+          "start": 896,
+          "stop": 1024,
+          "seconds": 1.4144443809999991
+        },
+        {
+          "stage": "initial_insert",
+          "start": 1024,
+          "stop": 1152,
+          "seconds": 1.5303661049999988
+        },
+        {
+          "stage": "initial_insert",
+          "start": 1152,
+          "stop": 1280,
+          "seconds": 1.5521797279999987
+        },
+        {
+          "stage": "initial_insert",
+          "start": 1280,
+          "stop": 1408,
+          "seconds": 1.5879693999999986
+        },
+        {
+          "stage": "initial_insert",
+          "start": 1408,
+          "stop": 1536,
+          "seconds": 1.4304847040000013
+        },
+        {
+          "stage": "initial_insert",
+          "start": 1536,
+          "stop": 1664,
+          "seconds": 1.4832729130000004
+        },
+        {
+          "stage": "initial_insert",
+          "start": 1664,
+          "stop": 1792,
+          "seconds": 1.4953167070000006
+        },
+        {
+          "stage": "initial_insert",
+          "start": 1792,
+          "stop": 1920,
+          "seconds": 1.3924180359999951
+        },
+        {
+          "stage": "initial_insert",
+          "start": 1920,
+          "stop": 2048,
+          "seconds": 1.548166208000005
+        },
+        {
+          "stage": "initial_insert",
+          "start": 2048,
+          "stop": 2176,
+          "seconds": 1.6046798579999972
+        },
+        {
+          "stage": "initial_insert",
+          "start": 2176,
+          "stop": 2304,
+          "seconds": 1.4552665140000016
+        },
+        {
+          "stage": "initial_insert",
+          "start": 2304,
+          "stop": 2432,
+          "seconds": 1.4694384229999997
+        },
+        {
+          "stage": "initial_insert",
+          "start": 2432,
+          "stop": 2560,
+          "seconds": 1.5261086719999994
+        },
+        {
+          "stage": "initial_insert",
+          "start": 2560,
+          "stop": 2688,
+          "seconds": 1.5226123630000004
+        },
+        {
+          "stage": "initial_insert",
+          "start": 2688,
+          "stop": 2816,
+          "seconds": 1.5003991490000033
+        },
+        {
+          "stage": "initial_insert",
+          "start": 2816,
+          "stop": 2944,
+          "seconds": 1.4109902900000009
+        },
+        {
+          "stage": "initial_insert",
+          "start": 2944,
+          "stop": 3072,
+          "seconds": 1.4638765770000006
+        },
+        {
+          "stage": "initial_insert",
+          "start": 3072,
+          "stop": 3200,
+          "seconds": 1.4721275749999947
+        },
+        {
+          "stage": "initial_insert",
+          "start": 3200,
+          "stop": 3328,
+          "seconds": 1.4816730869999972
+        },
+        {
+          "stage": "initial_insert",
+          "start": 3328,
+          "stop": 3456,
+          "seconds": 1.4467423010000005
+        },
+        {
+          "stage": "initial_insert",
+          "start": 3456,
+          "stop": 3584,
+          "seconds": 1.500723316999995
+        },
+        {
+          "stage": "initial_insert",
+          "start": 3584,
+          "stop": 3712,
+          "seconds": 1.5440885559999984
+        },
+        {
+          "stage": "initial_insert",
+          "start": 3712,
+          "stop": 3840,
+          "seconds": 1.6722336840000054
+        },
+        {
+          "stage": "initial_insert",
+          "start": 3840,
+          "stop": 3968,
+          "seconds": 2.0545057590000013
+        },
+        {
+          "stage": "initial_insert",
+          "start": 3968,
+          "stop": 4096,
+          "seconds": 1.6320004469999958
+        },
+        {
+          "stage": "initial_insert",
+          "start": 4096,
+          "stop": 4224,
+          "seconds": 1.4468796700000013
+        },
+        {
+          "stage": "initial_insert",
+          "start": 4224,
+          "stop": 4352,
+          "seconds": 1.5281961790000054
+        },
+        {
+          "stage": "initial_insert",
+          "start": 4352,
+          "stop": 4480,
+          "seconds": 1.4806141839999896
+        },
+        {
+          "stage": "initial_insert",
+          "start": 4480,
+          "stop": 4608,
+          "seconds": 1.5506468859999956
+        },
+        {
+          "stage": "initial_insert",
+          "start": 4608,
+          "stop": 4736,
+          "seconds": 1.4643629640000029
+        },
+        {
+          "stage": "initial_insert",
+          "start": 4736,
+          "stop": 4864,
+          "seconds": 1.4723675370000109
+        },
+        {
+          "stage": "initial_insert",
+          "start": 4864,
+          "stop": 4992,
+          "seconds": 1.5162588079999892
+        },
+        {
+          "stage": "initial_insert",
+          "start": 4992,
+          "stop": 5120,
+          "seconds": 1.460210520000004
+        },
+        {
+          "stage": "initial_insert",
+          "start": 5120,
+          "stop": 5248,
+          "seconds": 1.4531798630000026
+        },
+        {
+          "stage": "initial_insert",
+          "start": 5248,
+          "stop": 5376,
+          "seconds": 1.527462049999997
+        },
+        {
+          "stage": "initial_insert",
+          "start": 5376,
+          "stop": 5504,
+          "seconds": 1.590252140000004
+        },
+        {
+          "stage": "initial_insert",
+          "start": 5504,
+          "stop": 5632,
+          "seconds": 1.4364651630000083
+        },
+        {
+          "stage": "initial_insert",
+          "start": 5632,
+          "stop": 5760,
+          "seconds": 1.4490758569999969
+        },
+        {
+          "stage": "initial_insert",
+          "start": 5760,
+          "stop": 5888,
+          "seconds": 1.486907518999999
+        },
+        {
+          "stage": "initial_insert",
+          "start": 5888,
+          "stop": 6016,
+          "seconds": 1.4820576810000006
+        },
+        {
+          "stage": "initial_insert",
+          "start": 6016,
+          "stop": 6144,
+          "seconds": 1.4985759839999986
+        },
+        {
+          "stage": "initial_insert",
+          "start": 6144,
+          "stop": 6272,
+          "seconds": 1.5748403869999947
+        },
+        {
+          "stage": "initial_insert",
+          "start": 6272,
+          "stop": 6400,
+          "seconds": 1.7340463840000098
+        },
+        {
+          "stage": "initial_insert",
+          "start": 6400,
+          "stop": 6528,
+          "seconds": 1.484852616000012
+        },
+        {
+          "stage": "initial_insert",
+          "start": 6528,
+          "stop": 6656,
+          "seconds": 1.561961420000003
+        },
+        {
+          "stage": "initial_insert",
+          "start": 6656,
+          "stop": 6784,
+          "seconds": 1.5841015019999958
+        },
+        {
+          "stage": "initial_insert",
+          "start": 6784,
+          "stop": 6912,
+          "seconds": 1.478092176000004
+        },
+        {
+          "stage": "initial_insert",
+          "start": 6912,
+          "stop": 7040,
+          "seconds": 1.5206871290000095
+        },
+        {
+          "stage": "initial_insert",
+          "start": 7040,
+          "stop": 7168,
+          "seconds": 1.4930816100000044
+        },
+        {
+          "stage": "initial_insert",
+          "start": 7168,
+          "stop": 7296,
+          "seconds": 1.411000162999997
+        },
+        {
+          "stage": "initial_insert",
+          "start": 7296,
+          "stop": 7424,
+          "seconds": 1.466133195999987
+        },
+        {
+          "stage": "initial_insert",
+          "start": 7424,
+          "stop": 7552,
+          "seconds": 1.4193874609999995
+        },
+        {
+          "stage": "initial_insert",
+          "start": 7552,
+          "stop": 7680,
+          "seconds": 1.4237530850000013
+        },
+        {
+          "stage": "initial_insert",
+          "start": 7680,
+          "stop": 7808,
+          "seconds": 1.5252579360000027
+        },
+        {
+          "stage": "initial_insert",
+          "start": 7808,
+          "stop": 7936,
+          "seconds": 1.4558133820000023
+        },
+        {
+          "stage": "initial_insert",
+          "start": 7936,
+          "stop": 8064,
+          "seconds": 1.4470016129999976
+        },
+        {
+          "stage": "initial_insert",
+          "start": 8064,
+          "stop": 8192,
+          "seconds": 1.588640441999999
+        },
+        {
+          "stage": "initial_insert",
+          "start": 8192,
+          "stop": 8320,
+          "seconds": 1.4944068490000006
+        },
+        {
+          "stage": "initial_insert",
+          "start": 8320,
+          "stop": 8448,
+          "seconds": 1.4040613210000004
+        },
+        {
+          "stage": "initial_insert",
+          "start": 8448,
+          "stop": 8576,
+          "seconds": 1.510251746999998
+        },
+        {
+          "stage": "initial_insert",
+          "start": 8576,
+          "stop": 8704,
+          "seconds": 1.4742402939999977
+        },
+        {
+          "stage": "initial_insert",
+          "start": 8704,
+          "stop": 8832,
+          "seconds": 1.5401143329999911
+        },
+        {
+          "stage": "initial_insert",
+          "start": 8832,
+          "stop": 8960,
+          "seconds": 1.568938400999997
+        },
+        {
+          "stage": "initial_insert",
+          "start": 8960,
+          "stop": 9000,
+          "seconds": 0.48293746899999235
+        },
+        {
+          "stage": "append_after_queries",
+          "start": 9000,
+          "stop": 9128,
+          "seconds": 1.408844767000005
+        },
+        {
+          "stage": "append_after_queries",
+          "start": 9128,
+          "stop": 9256,
+          "seconds": 1.4371910760000048
+        },
+        {
+          "stage": "append_after_queries",
+          "start": 9256,
+          "stop": 9384,
+          "seconds": 1.3679515869999932
+        },
+        {
+          "stage": "append_after_queries",
+          "start": 9384,
+          "stop": 9500,
+          "seconds": 1.3626030089999972
+        }
+      ],
+      "timings": {
+        "raw_file_encrypt_write_s": 0.024247725999998693,
+        "initial_insert_s": 106.17777963700001,
+        "append_after_queries_s": 5.576619043999983,
+        "restart_state_save_s": 0.23774264200000061
+      },
+      "manager_pid": 562,
+      "host_pid": 565,
+      "enclave_pid": 630,
+      "workload_s": 134.037819849,
+      "host_exit_code": 0,
+      "worker_exit_code": 0,
+      "phase_total_s": 140.493207348,
+      "diagnostic": {
+        "client": {
+          "Lake.authenticate_file": {
+            "calls": 150,
+            "inclusive_s": 0.30551253399993783,
+            "exclusive_s": 0.30551253399993783
+          },
+          "Lake.file_references": {
+            "calls": 9500,
+            "inclusive_s": 0.421322318000076,
+            "exclusive_s": 0.2801327920001242
+          },
+          "Lake.encrypt_write_reference": {
+            "calls": 9500,
+            "inclusive_s": 49.674819335000734,
+            "exclusive_s": 49.674819335000734
+          },
+          "ClientRPC.counter_state": {
+            "calls": 75,
+            "inclusive_s": 0.09448556599996039,
+            "exclusive_s": 0.09448556599996039
+          },
+          "Client.P1": {
+            "calls": 9500,
+            "inclusive_s": 1.499701672999631,
+            "exclusive_s": 1.499701672999631
+          },
+          "ClientRPC.insert_batch": {
+            "calls": 75,
+            "inclusive_s": 58.674474175000014,
+            "exclusive_s": 58.674474175000014
+          },
+          "Client.insert_batch": {
+            "calls": 75,
+            "inclusive_s": 60.42086741199996,
+            "exclusive_s": 0.15220599800034762
+          },
+          "Lake.ingest": {
+            "calls": 75,
+            "inclusive_s": 111.74501862599998,
+            "exclusive_s": 1.063686552999208
+          },
+          "ClientRPC.query": {
+            "calls": 12,
+            "inclusive_s": 1.3814320019999258,
+            "exclusive_s": 1.3814320019999258
+          },
+          "ClientRPC.query_plan": {
+            "calls": 8,
+            "inclusive_s": 20.542596780000054,
+            "exclusive_s": 20.542596780000054
+          }
+        },
+        "worker": {
+          "HostRPC.init": {
+            "calls": 1,
+            "inclusive_s": 0.14705896377563477,
+            "exclusive_s": 0.14705896377563477
+          },
+          "HostRPC.counter_state": {
+            "calls": 1,
+            "inclusive_s": 0.00074005126953125,
+            "exclusive_s": 0.00074005126953125
+          },
+          "HostRPC.stats": {
+            "calls": 3,
+            "inclusive_s": 0.11744379997253418,
+            "exclusive_s": 0.11744379997253418
+          },
+          "HostRPC.dump_public": {
+            "calls": 1,
+            "inclusive_s": 0.05450582504272461,
+            "exclusive_s": 0.05450582504272461
+          },
+          "Enclave.lock_wait": {
+            "calls": 170,
+            "inclusive_s": 0.001383066177368164,
+            "exclusive_s": 0.001383066177368164
+          },
+          "Enclave.lock_held": {
+            "calls": 170,
+            "inclusive_s": 80.2389714717865,
+            "exclusive_s": 0.28749847412109375
+          },
+          "Enclave.P1": {
+            "calls": 9500,
+            "inclusive_s": 2.2151832580566406,
+            "exclusive_s": 2.2151832580566406
+          },
+          "Enclave.node_state": {
+            "calls": 213364,
+            "inclusive_s": 13.96631908416748,
+            "exclusive_s": 13.96631908416748
+          },
+          "Enclave.index_entries": {
+            "calls": 213364,
+            "inclusive_s": 9.177186012268066,
+            "exclusive_s": 9.177186012268066
+          },
+          "HostRPC.snapshot": {
+            "calls": 75,
+            "inclusive_s": 0.11807489395141602,
+            "exclusive_s": 0.11807489395141602
+          },
+          "HostRPC.apply_shift": {
+            "calls": 75,
+            "inclusive_s": 0.07545256614685059,
+            "exclusive_s": 0.07545256614685059
+          },
+          "HostRPC.apply_block_updates": {
+            "calls": 75,
+            "inclusive_s": 25.073800325393677,
+            "exclusive_s": 25.073800325393677
+          },
+          "HostRPC.apply_updates": {
+            "calls": 75,
+            "inclusive_s": 0.3324916362762451,
+            "exclusive_s": 0.3324916362762451
+          },
+          "HostRPC.adopt": {
+            "calls": 75,
+            "inclusive_s": 0.07691097259521484,
+            "exclusive_s": 0.07691097259521484
+          },
+          "HostRPC.release": {
+            "calls": 75,
+            "inclusive_s": 1.080561876296997,
+            "exclusive_s": 1.080561876296997
+          },
+          "Enclave.P2": {
+            "calls": 75,
+            "inclusive_s": 55.939483642578125,
+            "exclusive_s": 6.038686275482178
+          },
+          "HostRPC.search": {
+            "calls": 20,
+            "inclusive_s": 19.72209906578064,
+            "exclusive_s": 19.72209906578064
+          },
+          "Enclave.filter_rows": {
+            "calls": 12,
+            "inclusive_s": 0.0667266845703125,
+            "exclusive_s": 0.0667266845703125
+          },
+          "Enclave.query_plan": {
+            "calls": 8,
+            "inclusive_s": 20.457329988479614,
+            "exclusive_s": 2.0079803466796875
+          }
+        },
+        "host": {
+          "Host.adopt": {
+            "calls": 75,
+            "exclusive_s": 0.006567928999995587,
+            "inclusive_s": 0.006567928999995587
+          },
+          "Host.after_delivery": {
+            "calls": 477,
+            "exclusive_s": 0.016918308999951392,
+            "inclusive_s": 1.4546716040000582
+          },
+          "Host.apply_block_updates": {
+            "calls": 75,
+            "exclusive_s": 0.42990128499995706,
+            "inclusive_s": 21.574106570999962
+          },
+          "Host.apply_shift": {
+            "calls": 75,
+            "exclusive_s": 0.010207299999891006,
+            "inclusive_s": 0.010207299999891006
+          },
+          "Host.apply_updates": {
+            "calls": 75,
+            "exclusive_s": 0.008298002999939769,
+            "inclusive_s": 0.14678670699997554
+          },
+          "Host.counter_state": {
+            "calls": 1,
+            "exclusive_s": 9.291299999958369e-05,
+            "inclusive_s": 9.291299999958369e-05
+          },
+          "Host.dump_public": {
+            "calls": 1,
+            "exclusive_s": 0.05341564500000118,
+            "inclusive_s": 0.05341564500000118
+          },
+          "Host.init": {
+            "calls": 1,
+            "exclusive_s": 0.1456637839999999,
+            "inclusive_s": 0.1456637839999999
+          },
+          "Host.release": {
+            "calls": 75,
+            "exclusive_s": 0.0028322910000220247,
+            "inclusive_s": 1.0066578970000393
+          },
+          "Host.search": {
+            "calls": 20,
+            "exclusive_s": 19.18678072200008,
+            "inclusive_s": 19.18678072200008
+          },
+          "Host.snapshot": {
+            "calls": 75,
+            "exclusive_s": 0.027901187999862742,
+            "inclusive_s": 0.027901187999862742
+          },
+          "Host.stats": {
+            "calls": 4,
+            "exclusive_s": 0.1726742009999782,
+            "inclusive_s": 0.1726742009999782
+          },
+          "PostgreSQL.blocks_bulk": {
+            "calls": 95,
+            "exclusive_s": 22.47631046500003,
+            "inclusive_s": 22.47631046500003
+          },
+          "PostgreSQL.release_commit": {
+            "calls": 95,
+            "exclusive_s": 1.1094737220001,
+            "inclusive_s": 1.1094737220001
+          },
+          "PostgreSQL.rows_bulk": {
+            "calls": 75,
+            "exclusive_s": 0.13848870400003577,
+            "inclusive_s": 0.13848870400003577
+          }
+        }
+      }
+    },
+    {
+      "phase": 2,
+      "startup_s": 6.049737593999993,
+      "queries": [
+        {
+          "stage": "restart",
+          "name": "equal_first",
+          "seconds": 0.006553106000012576,
+          "result_rows": 1
+        },
+        {
+          "stage": "restart",
+          "name": "equal_last",
+          "seconds": 0.0035063710000144965,
+          "result_rows": 1
+        },
+        {
+          "stage": "restart",
+          "name": "missing_key",
+          "seconds": 0.007589427999988629,
+          "result_rows": 0
+        },
+        {
+          "stage": "restart",
+          "name": "inclusive_range",
+          "seconds": 0.010141246000017645,
+          "result_rows": 15
+        },
+        {
+          "stage": "restart",
+          "name": "repeat_range",
+          "seconds": 0.0102310569999986,
+          "result_rows": 15
+        },
+        {
+          "stage": "restart",
+          "name": "all_rows",
+          "seconds": 2.9892315299999836,
+          "result_rows": 9500
+        },
+        {
+          "stage": "restart",
+          "name": "aggregate_count_sum_avg_min_max",
+          "seconds": 2.9199449259999994,
+          "result_rows": 1,
+          "returned_aggregate": {
+            "n": 9500,
+            "total": 124562467,
+            "mean": 13111.838631578947,
+            "minimum": 3495,
+            "maximum": 29110
+          }
+        },
+        {
+          "stage": "final",
+          "name": "equal_first",
+          "seconds": 0.004691353000026766,
+          "result_rows": 1
+        },
+        {
+          "stage": "final",
+          "name": "equal_last",
+          "seconds": 0.01933272799999486,
+          "result_rows": 1
+        },
+        {
+          "stage": "final",
+          "name": "missing_key",
+          "seconds": 0.004521049000004496,
+          "result_rows": 0
+        },
+        {
+          "stage": "final",
+          "name": "inclusive_range",
+          "seconds": 0.01355356899998128,
+          "result_rows": 15
+        },
+        {
+          "stage": "final",
+          "name": "repeat_range",
+          "seconds": 0.00908780400001774,
+          "result_rows": 15
+        },
+        {
+          "stage": "final",
+          "name": "all_rows",
+          "seconds": 3.9237960990000147,
+          "result_rows": 10000
+        },
+        {
+          "stage": "final",
+          "name": "aggregate_count_sum_avg_min_max",
+          "seconds": 2.8818884970000056,
+          "result_rows": 1,
+          "returned_aggregate": {
+            "n": 10000,
+            "total": 130572101,
+            "mean": 13057.2101,
+            "minimum": 3495,
+            "maximum": 29110
+          }
+        },
+        {
+          "stage": "final",
+          "name": "pressure_range",
+          "seconds": 1.2788245750000158,
+          "result_rows": 2503
+        },
+        {
+          "stage": "final",
+          "name": "and_predicates",
+          "seconds": 2.233733347999987,
+          "result_rows": 1159
+        },
+        {
+          "stage": "final",
+          "name": "projection",
+          "seconds": 0.01129582299998333,
+          "result_rows": 15
+        },
+        {
+          "stage": "final",
+          "name": "empty_temperature_range",
+          "seconds": 0.010240541999991137,
+          "result_rows": 0
+        },
+        {
+          "stage": "final",
+          "name": "group_by",
+          "seconds": 2.960300203999992,
+          "result_rows": 1
+        },
+        {
+          "stage": "final",
+          "name": "distinct",
+          "seconds": 2.976156670000023,
+          "result_rows": 1
+        }
+      ],
+      "batches": [
+        {
+          "stage": "append_after_restart",
+          "start": 9500,
+          "stop": 9628,
+          "seconds": 1.482428174000006
+        },
+        {
+          "stage": "append_after_restart",
+          "start": 9628,
+          "stop": 9756,
+          "seconds": 1.4631035489999817
+        },
+        {
+          "stage": "append_after_restart",
+          "start": 9756,
+          "stop": 9884,
+          "seconds": 1.6280677809999986
+        },
+        {
+          "stage": "append_after_restart",
+          "start": 9884,
+          "stop": 10000,
+          "seconds": 1.3623483990000125
+        }
+      ],
+      "timings": {
+        "recover_file_references_s": 0.00642601999999215,
+        "raw_file_encrypt_write_s": 0.00047340700001541336,
+        "append_after_restart_s": 5.935960082000008
+      },
+      "manager_pid": 662,
+      "host_pid": 664,
+      "enclave_pid": 729,
+      "workload_s": 28.288747153000003,
+      "host_exit_code": 0,
+      "worker_exit_code": 0,
+      "phase_total_s": 34.532590169,
+      "diagnostic": {
+        "client": {
+          "ClientRPC.query": {
+            "calls": 13,
+            "inclusive_s": 1.3827641499999856,
+            "exclusive_s": 1.3827641499999856
+          },
+          "ClientRPC.query_plan": {
+            "calls": 8,
+            "inclusive_s": 20.87786558700003,
+            "exclusive_s": 20.87786558700003
+          },
+          "Lake.authenticate_file": {
+            "calls": 8,
+            "inclusive_s": 0.018451098999975102,
+            "exclusive_s": 0.018451098999975102
+          },
+          "Lake.file_references": {
+            "calls": 500,
+            "inclusive_s": 0.024451088000319032,
+            "exclusive_s": 0.01709328100031371
+          },
+          "Lake.encrypt_write_reference": {
+            "calls": 500,
+            "inclusive_s": 2.760239200999848,
+            "exclusive_s": 2.760239200999848
+          },
+          "ClientRPC.counter_state": {
+            "calls": 4,
+            "inclusive_s": 0.006512704999948937,
+            "exclusive_s": 0.006512704999948937
+          },
+          "Client.P1": {
+            "calls": 500,
+            "inclusive_s": 0.09037011500058156,
+            "exclusive_s": 0.09037011500058156
+          },
+          "ClientRPC.insert_batch": {
+            "calls": 4,
+            "inclusive_s": 2.9705626059999872,
+            "exclusive_s": 2.9705626059999872
+          },
+          "Client.insert_batch": {
+            "calls": 4,
+            "inclusive_s": 3.076766466000038,
+            "exclusive_s": 0.009321039999520053
+          },
+          "Lake.ingest": {
+            "calls": 4,
+            "inclusive_s": 5.9355232700000045,
+            "exclusive_s": 0.06297322299982966
+          }
+        },
+        "worker": {
+          "HostRPC.init": {
+            "calls": 1,
+            "inclusive_s": 0.08482193946838379,
+            "exclusive_s": 0.08482193946838379
+          },
+          "HostRPC.counter_state": {
+            "calls": 1,
+            "inclusive_s": 0.0006158351898193359,
+            "exclusive_s": 0.0006158351898193359
+          },
+          "HostRPC.stats": {
+            "calls": 2,
+            "inclusive_s": 0.1334841251373291,
+            "exclusive_s": 0.1334841251373291
+          },
+          "Enclave.lock_wait": {
+            "calls": 29,
+            "inclusive_s": 0.000194549560546875,
+            "exclusive_s": 0.000194549560546875
+          },
+          "HostRPC.search": {
+            "calls": 21,
+            "inclusive_s": 19.8913893699646,
+            "exclusive_s": 19.8913893699646
+          },
+          "Enclave.filter_rows": {
+            "calls": 13,
+            "inclusive_s": 0.07155203819274902,
+            "exclusive_s": 0.07155203819274902
+          },
+          "Enclave.lock_held": {
+            "calls": 29,
+            "inclusive_s": 25.100374698638916,
+            "exclusive_s": 0.03964543342590332
+          },
+          "Enclave.query_plan": {
+            "calls": 8,
+            "inclusive_s": 20.78022527694702,
+            "exclusive_s": 2.154982566833496
+          },
+          "Enclave.P1": {
+            "calls": 500,
+            "inclusive_s": 0.11290812492370605,
+            "exclusive_s": 0.11290812492370605
+          },
+          "Enclave.node_state": {
+            "calls": 11268,
+            "inclusive_s": 0.717613697052002,
+            "exclusive_s": 0.717613697052002
+          },
+          "Enclave.index_entries": {
+            "calls": 11268,
+            "inclusive_s": 0.4608030319213867,
+            "exclusive_s": 0.4608030319213867
+          },
+          "HostRPC.snapshot": {
+            "calls": 4,
+            "inclusive_s": 0.006087303161621094,
+            "exclusive_s": 0.006087303161621094
+          },
+          "HostRPC.apply_shift": {
+            "calls": 4,
+            "inclusive_s": 0.0038688182830810547,
+            "exclusive_s": 0.0038688182830810547
+          },
+          "HostRPC.apply_block_updates": {
+            "calls": 4,
+            "inclusive_s": 1.2625761032104492,
+            "exclusive_s": 1.2625761032104492
+          },
+          "HostRPC.apply_updates": {
+            "calls": 4,
+            "inclusive_s": 0.017321348190307617,
+            "exclusive_s": 0.017321348190307617
+          },
+          "HostRPC.adopt": {
+            "calls": 4,
+            "inclusive_s": 0.003946065902709961,
+            "exclusive_s": 0.003946065902709961
+          },
+          "HostRPC.release": {
+            "calls": 4,
+            "inclusive_s": 0.055159568786621094,
+            "exclusive_s": 0.055159568786621094
+          },
+          "Enclave.P2": {
+            "calls": 4,
+            "inclusive_s": 2.829897165298462,
+            "exclusive_s": 0.3025212287902832
+          }
+        },
+        "host": {
+          "Host.adopt": {
+            "calls": 4,
+            "exclusive_s": 0.00034106799995470283,
+            "inclusive_s": 0.00034106799995470283
+          },
+          "Host.after_delivery": {
+            "calls": 50,
+            "exclusive_s": 0.01504154600002039,
+            "inclusive_s": 1.600688192000007
+          },
+          "Host.apply_block_updates": {
+            "calls": 4,
+            "exclusive_s": 0.02187045600004467,
+            "inclusive_s": 1.0852942430000212
+          },
+          "Host.apply_shift": {
+            "calls": 4,
+            "exclusive_s": 0.0004994570000178555,
+            "inclusive_s": 0.0004994570000178555
+          },
+          "Host.apply_updates": {
+            "calls": 4,
+            "exclusive_s": 0.00047867999995787613,
+            "inclusive_s": 0.008425679999987779
+          },
+          "Host.counter_state": {
+            "calls": 1,
+            "exclusive_s": 4.8608000014382924e-05,
+            "inclusive_s": 4.8608000014382924e-05
+          },
+          "Host.init": {
+            "calls": 1,
+            "exclusive_s": 0.08326872700001786,
+            "inclusive_s": 0.08326872700001786
+          },
+          "Host.release": {
+            "calls": 4,
+            "exclusive_s": 0.00021524900003555558,
+            "inclusive_s": 0.050881188000005295
+          },
+          "Host.search": {
+            "calls": 21,
+            "exclusive_s": 19.312244003000075,
+            "inclusive_s": 19.312244003000075
+          },
+          "Host.snapshot": {
+            "calls": 4,
+            "exclusive_s": 0.001531692999947154,
+            "inclusive_s": 0.001531692999947154
+          },
+          "Host.stats": {
+            "calls": 3,
+            "exclusive_s": 0.19838400499997988,
+            "inclusive_s": 0.19838400499997988
+          },
+          "PostgreSQL.blocks_bulk": {
+            "calls": 25,
+            "exclusive_s": 2.5319503550000206,
+            "inclusive_s": 2.5319503550000206
+          },
+          "PostgreSQL.release_commit": {
+            "calls": 25,
+            "exclusive_s": 0.16778601699991214,
+            "inclusive_s": 0.16778601699991214
+          },
+          "PostgreSQL.rows_bulk": {
+            "calls": 4,
+            "exclusive_s": 0.007947000000029902,
+            "inclusive_s": 0.007947000000029902
+          }
+        }
+      }
+    }
+  ],
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "state_directory": "/tmp/dbshield-perf-v9hc51cj",
+  "assertions_executed": 0,
+  "correctness_revalidated": false,
+  "observer_enabled": false,
+  "production_durability_unchanged": true,
+  "periodic_test_file_writes": 0,
+  "runtime_restart_state_saves": 1,
+  "ingestion_s": 117.69008454299998,
+  "rows_per_second": 84.96892528228526,
+  "final_queries": [
+    {
+      "stage": "final",
+      "name": "equal_first",
+      "seconds": 0.004691353000026766,
+      "result_rows": 1
+    },
+    {
+      "stage": "final",
+      "name": "equal_last",
+      "seconds": 0.01933272799999486,
+      "result_rows": 1
+    },
+    {
+      "stage": "final",
+      "name": "missing_key",
+      "seconds": 0.004521049000004496,
+      "result_rows": 0
+    },
+    {
+      "stage": "final",
+      "name": "inclusive_range",
+      "seconds": 0.01355356899998128,
+      "result_rows": 15
+    },
+    {
+      "stage": "final",
+      "name": "repeat_range",
+      "seconds": 0.00908780400001774,
+      "result_rows": 15
+    },
+    {
+      "stage": "final",
+      "name": "all_rows",
+      "seconds": 3.9237960990000147,
+      "result_rows": 10000
+    },
+    {
+      "stage": "final",
+      "name": "aggregate_count_sum_avg_min_max",
+      "seconds": 2.8818884970000056,
+      "result_rows": 1,
+      "returned_aggregate": {
+        "n": 10000,
+        "total": 130572101,
+        "mean": 13057.2101,
+        "minimum": 3495,
+        "maximum": 29110
+      }
+    },
+    {
+      "stage": "final",
+      "name": "pressure_range",
+      "seconds": 1.2788245750000158,
+      "result_rows": 2503
+    },
+    {
+      "stage": "final",
+      "name": "and_predicates",
+      "seconds": 2.233733347999987,
+      "result_rows": 1159
+    },
+    {
+      "stage": "final",
+      "name": "projection",
+      "seconds": 0.01129582299998333,
+      "result_rows": 15
+    },
+    {
+      "stage": "final",
+      "name": "empty_temperature_range",
+      "seconds": 0.010240541999991137,
+      "result_rows": 0
+    },
+    {
+      "stage": "final",
+      "name": "group_by",
+      "seconds": 2.960300203999992,
+      "result_rows": 1
+    },
+    {
+      "stage": "final",
+      "name": "distinct",
+      "seconds": 2.976156670000023,
+      "result_rows": 1
+    }
+  ],
+  "wall_seconds": 177.66491023700002,
+  "diagnostic_run": true,
+  "benchmark_score": false,
+  "profile_scope": "original single-user 9000 + 500 + restart + 500 workload"
+}

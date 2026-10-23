@@ -1,0 +1,228 @@
+{
+  "client": {
+    "Lake.authenticate_file": {
+      "calls": 158,
+      "inclusive_s": 0.3370297200000323,
+      "exclusive_s": 0.3370297200000323
+    },
+    "Lake.file_references": {
+      "calls": 10000,
+      "inclusive_s": 0.47533793899992816,
+      "exclusive_s": 0.3248267839995833
+    },
+    "Lake.encrypt_write_reference": {
+      "calls": 10000,
+      "inclusive_s": 52.582318695997174,
+      "exclusive_s": 52.582318695997174
+    },
+    "ClientRPC.counter_state": {
+      "calls": 79,
+      "inclusive_s": 0.11314769100113153,
+      "exclusive_s": 0.11314769100113153
+    },
+    "Client.P1": {
+      "calls": 10000,
+      "inclusive_s": 1.6835554099985757,
+      "exclusive_s": 1.6835554099985757
+    },
+    "ClientRPC.insert_batch": {
+      "calls": 79,
+      "inclusive_s": 63.268276339000295,
+      "exclusive_s": 63.268276339000295
+    },
+    "Client.insert_batch": {
+      "calls": 79,
+      "inclusive_s": 65.24419088700063,
+      "exclusive_s": 0.1792114470006254
+    },
+    "Lake.ingest": {
+      "calls": 79,
+      "inclusive_s": 119.67015839999988,
+      "exclusive_s": 1.181792313002461
+    },
+    "ClientRPC.query": {
+      "calls": 25,
+      "inclusive_s": 2.6459864699996842,
+      "exclusive_s": 2.6459864699996842
+    },
+    "ClientRPC.query_plan": {
+      "calls": 16,
+      "inclusive_s": 42.209337856000275,
+      "exclusive_s": 42.209337856000275
+    }
+  },
+  "worker": {
+    "HostRPC.init": {
+      "calls": 2,
+      "inclusive_s": 0.296583890914917,
+      "exclusive_s": 0.296583890914917
+    },
+    "HostRPC.counter_state": {
+      "calls": 2,
+      "inclusive_s": 0.002566814422607422,
+      "exclusive_s": 0.002566814422607422
+    },
+    "HostRPC.stats": {
+      "calls": 5,
+      "inclusive_s": 0.25950169563293457,
+      "exclusive_s": 0.25950169563293457
+    },
+    "HostRPC.dump_public": {
+      "calls": 1,
+      "inclusive_s": 0.05066394805908203,
+      "exclusive_s": 0.05066394805908203
+    },
+    "Enclave.lock_wait": {
+      "calls": 199,
+      "inclusive_s": 0.0017344951629638672,
+      "exclusive_s": 0.0017344951629638672
+    },
+    "Enclave.lock_held": {
+      "calls": 199,
+      "inclusive_s": 107.64391565322876,
+      "exclusive_s": 0.35029125213623047
+    },
+    "Enclave.P1": {
+      "calls": 10000,
+      "inclusive_s": 2.446676254272461,
+      "exclusive_s": 2.446676254272461
+    },
+    "Enclave.node_state": {
+      "calls": 224632,
+      "inclusive_s": 14.981887817382812,
+      "exclusive_s": 14.981887817382812
+    },
+    "Enclave.index_entries": {
+      "calls": 224632,
+      "inclusive_s": 9.989085912704468,
+      "exclusive_s": 9.989085912704468
+    },
+    "HostRPC.snapshot": {
+      "calls": 79,
+      "inclusive_s": 0.11852192878723145,
+      "exclusive_s": 0.11852192878723145
+    },
+    "HostRPC.apply_shift": {
+      "calls": 79,
+      "inclusive_s": 0.07021641731262207,
+      "exclusive_s": 0.07021641731262207
+    },
+    "HostRPC.apply_block_updates": {
+      "calls": 79,
+      "inclusive_s": 26.82946538925171,
+      "exclusive_s": 26.82946538925171
+    },
+    "HostRPC.apply_updates": {
+      "calls": 79,
+      "inclusive_s": 0.34435153007507324,
+      "exclusive_s": 0.34435153007507324
+    },
+    "HostRPC.adopt": {
+      "calls": 79,
+      "inclusive_s": 0.07658076286315918,
+      "exclusive_s": 0.07658076286315918
+    },
+    "HostRPC.release": {
+      "calls": 79,
+      "inclusive_s": 1.3916993141174316,
+      "exclusive_s": 1.3916993141174316
+    },
+    "Enclave.P2": {
+      "calls": 79,
+      "inclusive_s": 60.25452494621277,
+      "exclusive_s": 6.452715873718262
+    },
+    "HostRPC.search": {
+      "calls": 41,
+      "inclusive_s": 40.23530077934265,
+      "exclusive_s": 40.23530077934265
+    },
+    "Enclave.filter_rows": {
+      "calls": 25,
+      "inclusive_s": 0.14136195182800293,
+      "exclusive_s": 0.14136195182800293
+    },
+    "Enclave.query_plan": {
+      "calls": 16,
+      "inclusive_s": 42.027257442474365,
+      "exclusive_s": 4.2157604694366455
+    }
+  },
+  "host": {
+    "Host.adopt": {
+      "calls": 79,
+      "inclusive_s": 0.006793787000106022,
+      "exclusive_s": 0.006793787000106022
+    },
+    "Host.after_delivery": {
+      "calls": 527,
+      "inclusive_s": 3.061101671001097,
+      "exclusive_s": 0.031364978001306554
+    },
+    "Host.apply_block_updates": {
+      "calls": 79,
+      "inclusive_s": 23.067577313000243,
+      "exclusive_s": 0.46959006899942324
+    },
+    "Host.apply_shift": {
+      "calls": 79,
+      "inclusive_s": 0.009813334999876133,
+      "exclusive_s": 0.009813334999876133
+    },
+    "Host.apply_updates": {
+      "calls": 79,
+      "inclusive_s": 0.15244823000000451,
+      "exclusive_s": 0.008589582000013252
+    },
+    "Host.counter_state": {
+      "calls": 2,
+      "inclusive_s": 0.00011550899989742902,
+      "exclusive_s": 0.00011550899989742902
+    },
+    "Host.dump_public": {
+      "calls": 1,
+      "inclusive_s": 0.04936704399995051,
+      "exclusive_s": 0.04936704399995051
+    },
+    "Host.init": {
+      "calls": 2,
+      "inclusive_s": 0.29358000100012305,
+      "exclusive_s": 0.29358000100012305
+    },
+    "Host.release": {
+      "calls": 79,
+      "inclusive_s": 1.3178613159991528,
+      "exclusive_s": 0.002691393999043612
+    },
+    "Host.search": {
+      "calls": 41,
+      "inclusive_s": 39.08287189500015,
+      "exclusive_s": 39.08287189500015
+    },
+    "Host.snapshot": {
+      "calls": 79,
+      "inclusive_s": 0.028607332000433416,
+      "exclusive_s": 0.028607332000433416
+    },
+    "Host.stats": {
+      "calls": 7,
+      "inclusive_s": 0.3857967629999166,
+      "exclusive_s": 0.3857967629999166
+    },
+    "PostgreSQL.blocks_bulk": {
+      "calls": 120,
+      "inclusive_s": 25.41182472000048,
+      "exclusive_s": 25.41182472000048
+    },
+    "PostgreSQL.release_commit": {
+      "calls": 120,
+      "inclusive_s": 1.5310691390002376,
+      "exclusive_s": 1.5310691390002376
+    },
+    "PostgreSQL.rows_bulk": {
+      "calls": 79,
+      "inclusive_s": 0.14385864799999126,
+      "exclusive_s": 0.14385864799999126
+    }
+  }
+}

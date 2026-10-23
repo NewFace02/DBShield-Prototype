@@ -1,0 +1,58 @@
+{
+  "host_pid": 541,
+  "requests": 502,
+  "responses": 502,
+  "test_passphrase_in_host_environment": false,
+  "operations": {
+    "init": 1,
+    "counter_state": 1,
+    "stats": 4,
+    "snapshot": 80,
+    "apply_shift": 80,
+    "apply_block_updates": 80,
+    "apply_updates": 80,
+    "adopt": 80,
+    "release": 80,
+    "search": 16
+  },
+  "request_fields": {
+    "init": [
+      "op",
+      "public"
+    ],
+    "counter_state": [
+      "op"
+    ],
+    "stats": [
+      "op"
+    ],
+    "snapshot": [
+      "op"
+    ],
+    "apply_shift": [
+      "delta_slots",
+      "op"
+    ],
+    "apply_block_updates": [
+      "op",
+      "updates"
+    ],
+    "apply_updates": [
+      "op",
+      "updates"
+    ],
+    "adopt": [
+      "ct_db",
+      "op"
+    ],
+    "release": [
+      "op",
+      "token"
+    ],
+    "search": [
+      "op",
+      "token"
+    ]
+  },
+  "forbidden_plaintext_fields": {}
+}

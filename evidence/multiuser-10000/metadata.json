@@ -1,0 +1,16 @@
+{
+  "test_code_commit": "2ffe02912b061259b507243c6342c5c2ea19d610",
+  "production_base_commit": "7ed006cf21dbb1fe1fe240435c97f4f2277b77b7",
+  "production_changes": [],
+  "test_source_sha256": {
+    "tests/integration/multiuser_perf.py": "aaebaa0ce2af45bdec95f2dfbe1a21e9845b2d234c57a11f6a7d2b1b32abdf1e",
+    "tests/integration/benchmark_support.py": "5340b29256cf0233d74014f929d0b4aec592f6bcef824c653ebe9450504ce319",
+    "tests/integration/profile_runtime.py": "2338360607a3bf1644e2a4650f3b766f442da25fe2e56bedfd69cec59ad5c64a",
+    "tests/integration/profile_single.py": "0fdc887981b85bd157bd1ed6511f66c83e223a50e9ef12b7f7abe815ecf24d8d",
+    "tests/integration/reproduce_multiuser_snapshot.py": "f3b9a635e203e551b873773941c66924ce1daf9c10b13846b4c2477614e6245a",
+    "tests/integration/gramine_perf.py": "e73c227c43457d018c4ab7f2fdc24729b8caa0617fb1dec1c53cd97733930e8e"
+  },
+  "paper_sha256": "5765a8ca3915f18ca423b7dc7d807a255ec0ccf19ed1e2654171430f33cb163c",
+  "data_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+  "model": "Gramine Direct; native Host; real isolated PostgreSQL; four application users, same Linux OS account"
+}

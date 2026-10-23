@@ -1,58 +1,46 @@
 # DBShield：加密数据库与数据湖原型
 
-基于论文协议实现的 Python 研究原型，面向加密记录查询和原始文件管理。
+基于论文协议的 Python 研究原型。已完成四用户独立表并发验证：每人上传并完整查询 2,500 条真实观测，跨表查询和写入由服务端拒绝。
 
 ## 协议流程
 
-1. **初始化**：Manager建立表、密钥、客户端权限及SME密文计数器。
-2. **插入**：Lake先加密保存文件和引用行，取得 `lake_row_id`；Client生成随机记录标识，将业务字段与Lake行号交给P1/P2，完成密文和索引更新。
-3. **查询**：Client生成请求，Host检索加密索引，可信端解密、验证、过滤并计算结果，随后完成索引重建。
-4. **文件读取**：根据查询记录中的Lake引用取回文件并认证解密。
+1. Manager 初始化表、密钥、客户端受限能力及全库 SME 密文计数器。
+2. Lake 先加密保存文件与引用行，取得 lake_row_id；Client 按 P1 构造请求，Enclave 执行 P1/P2，Host 保存密文及索引。
+3. Client 发起查询，Host 检索加密索引，Enclave 解密、验证和计算结果，随后重建索引。
+4. 根据查询返回的 Lake 行号取回并认证解密文件。
+
+并发入口检查公开计数快照；已过期且尚未进入 P1 的请求重新构造。表权限由 Manager 绑定服务端会话。密码公式不变，不保存长期 f 答案或查询缓存；这些工程约束与论文步骤的区别见 [协议对应表](docs/PROTOCOL_CODE_MAP.md)。
 
 ## 运行（Linux）
 
-已验证Python 3.9环境。在仓库根目录执行：
+已验证 Python 3.9：
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -X utf8 examples/demo_prototype.py
-```
-
-演示包含插入、范围查询、聚合、文件读取及重启恢复。运行协议专项测试：
-
-```bash
 python -X utf8 scripts/run_tests.py --filter protocol-
 ```
 
-可选：安装集成依赖并验证真实Argo数据。
-
-```bash
-python -m pip install -r requirements-integration.txt
-python -X utf8 scripts/verify_protocol_insert.py --argo
-```
-
-可选：已安装Gramine 1.9时，运行 `python -B deploy/gramine/direct_smoke.py` 验证Enclave在Direct内、Host在外部运行；详见 [部署说明](docs/GRAMINE_DIRECT.md)。
-
-可复用的Direct运行入口、Lake/PG接入及独立10,000条测试命令见 [运行与测试](docs/GRAMINE_RUNTIME.md)。
+Gramine Direct、PostgreSQL 和真实 Argo 测试需安装集成依赖，命令见 [运行与测试](docs/GRAMINE_RUNTIME.md)。Enclave 在 Direct 内，Host 在普通进程中；尚未验证 SGX 硬件隔离和远程证明。
 
 ## 支持功能
 
-- **查询**：整数等值、范围、AND，以及受限SQL中的投影、DISTINCT、等值连接、GROUP BY和Count/Sum/Avg/Min/Max。
-- **存储**：DBShield默认使用内存，可接入PostgreSQL保存密文；Lake默认使用本地文件，也有S3适配器。
-- **管理**：多客户端表级权限、批量插入、正常关闭后的保存与重启恢复。
+- 整数等值、范围、AND；受限 SQL 的投影、DISTINCT、等值连接、GROUP BY 与 Count/Sum/Avg/Min/Max。
+- 批量插入、表级授权、正常保存和重启续写。
+- DBShield 内存或 PostgreSQL 密文存储；Lake 本地加密文件及 S3 适配器。
 
-## 已记录结果
+## 验证结果
 
-| 验证 | 结果 |
+| 项目 | 结果 |
 |---|---|
-| 协议专项 | 80项全部通过；另有真实PG批量/回滚3项、Direct权限/恢复1个综合场景通过 |
-| 历史Linux完整回归 | 35套件：22通过、13失败；1539项通过、129项失败；本次未重跑完整回归 |
-| 真实Argo | 官方数据中10,000个不同采样点，来自95个剖面；5个来源/去重测试通过 |
-| PostgreSQL + Gramine Direct | batch128：9,000条初始写入、两次500条追加、查询及新进程恢复通过，共333个检查点；不是SGX硬件验证 |
-| 无检查点性能运行 | 同一万条数据、batch128，三项优化后116.69秒、85.69条/秒；优化前180.81秒、55.31条/秒，均为单次计时 |
+| 协议回归 | 88/88；真实 PG 3/3；Direct 权限与加密恢复综合场景通过 |
+| 四用户、一人一表、各 2500 条 | 万条逐行/查询/授权验收 69/69；绕过 SDK 的 12 次跨表查询、4 次跨表写入均拒绝 |
+| 并发上传，batch=128，三次独立计时 | 中位数 62.25 秒，范围 59.82～73.93 秒；总吞吐中位数 160.63 条/秒 |
+| 并发查询，12 次/类 | 等值中位数 46 ms；25 条范围 111 ms；每人全表 2500 条 2.97 s；含排队 |
+| 历史完整回归 | 35 套件中 13 个失败，129 项失败；本次未重跑或修复这些历史失败 |
 
-已实现论文Φ分组、行密文批量RPC/SQL、Lake单次摄入内认证元数据复用；未增加长期查询缓存。独立正确性验收与纯计时记录见 [三项优化报告](evidence/gramine-optimized/README.md)。全量查询本次3.95秒，未显示查询提速；性能条件尚未完全对齐论文。
+使用 10,000 条不同真实 Argo 观测，没有重复扩充。正确性验收、纯计时和分阶段诊断分别运行，详见 [修复及复测报告](evidence/multiuser-fixed/README.md)。修复前漏行与越权写入的失败证据仍保留。
 
-当前为阶段性原型：DELETE/相关UPDATE、真实TEE与远程证明尚未完成，详见 [实现状态](docs/STATUS.md)。
+主要热点为 Lake 引用行加密持久化、Host 索引块写入和 Enclave 节点派生；并发请求还存在全库协议锁等待。当前仍是原型：DELETE/相关 UPDATE、掉电恢复、恶意 Host 完整性和真实 TEE 尚未完成，详见 [实现状态](docs/STATUS.md)。

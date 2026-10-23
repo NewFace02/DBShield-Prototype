@@ -2,7 +2,7 @@
   "format": 1,
   "stage": "prototype",
   "date": "2026-10-23",
-  "note": "Implemented batch-local Phi grouping, opaque row RPC/SQL batching and authenticated Lake metadata reuse. 80 protocol tests, 3 real PG tests, 1 Direct runtime scenario, 333 real-data checks passed. Historical full-suite failures were not rerun. MANIFEST.json itself excluded.",
+  "note": "Session consistency and Manager-bound table grants fixed. Four users each retrieve 2500 distinct real observations; independent audit 69/69, protocol 88/88, real PG 3/3 and Direct restart passed. Three timing runs and separate single/multi diagnostics archived. Historical failures preserved; no full historical rerun. MANIFEST.json itself excluded.",
   "full_suite_count": 35,
   "known_failed_suites": 13,
   "known_failed_checks": 129,
@@ -23,8 +23,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 3111,
-      "sha256": "c7fb86fb6b5d8211c64dca59222024622700de26c18f28d10a6a1484165a4e72",
+      "bytes": 2922,
+      "sha256": "97ad058e9df1aa80384e63f6906799b0252b20b12969d3248174cf5d42e78183",
       "source": null,
       "kind": "github_publication_documentation"
     },
@@ -172,8 +172,8 @@
       "path": "deploy/gramine/runtime.py",
       "source": null,
       "kind": "optional_runtime_deployment",
-      "bytes": 23315,
-      "sha256": "f0fdaf45f6160cd221680fddc014158cd22d1f0f3073fc5c57132287662e0ea8"
+      "bytes": 23957,
+      "sha256": "80b0b32c5ee682e7b84c8f761138f7feafadfeb13144ae6ead9e616a9cb02a1a"
     },
     {
       "path": "docs/CLEANUP.md",
@@ -193,13 +193,20 @@
       "path": "docs/GRAMINE_RUNTIME.md",
       "source": null,
       "kind": "gramine_runtime_addition",
-      "bytes": 7923,
-      "sha256": "96d7ecc5ee081888f3ccdc2c84f496cfd634a3daabdea246c712adc0f59f8a1f"
+      "bytes": 9818,
+      "sha256": "145eef510c774b14df3a482d922c94ba6b40125277a955eadeecc6617418b508"
+    },
+    {
+      "path": "docs/PROTOCOL_CODE_MAP.md",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 4181,
+      "sha256": "f850ae6f311988df97c0d1abf745899b5598aaf966f80bc8749f7f83c6d4d816"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 7428,
-      "sha256": "2ffd6c7f0570e11a2dd1942af2afc9606c904936b70708ea09ea7d9091468eed",
+      "bytes": 9859,
+      "sha256": "5b1bc418402032d73fd4bb7a7af407392e03067dafa15f06edc4eb6991caae75",
       "source": null,
       "kind": "github_publication_documentation"
     },
@@ -1107,6 +1114,328 @@
       "sha256": "0e50632cd44efdcf31462a8ed1f4f567f624f0e2d69c38ddee4b61d54efe9694"
     },
     {
+      "path": "evidence/multiuser-10000/README.md",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 11032,
+      "sha256": "3e329ac9bcbc4c7c40b4489d7f8e6cfd89caa103c5855415280c549a49e78e2b"
+    },
+    {
+      "path": "evidence/multiuser-10000/audit-final-10000/dataset.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 1897,
+      "sha256": "faeb94954e576651e05cb5994989cc4e3afc8edfeb43596aa5bac6d1bddc7c4b"
+    },
+    {
+      "path": "evidence/multiuser-10000/audit-final-10000/run1.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 24318,
+      "sha256": "cece6acd5894fcb1e3963f1ff8e10172be46c8ed2712b62ec40b9c21fb0505b8"
+    },
+    {
+      "path": "evidence/multiuser-10000/audit-final-10000/source-hashes.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 4699,
+      "sha256": "5013e53fe9c3b6f67deef74e6294a708522094cc2f5f4b674ad4b00320445776"
+    },
+    {
+      "path": "evidence/multiuser-10000/audit-final-10000/summary.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 899,
+      "sha256": "eeba95652c111a0f6ea6f8c1904c9a2ffda2480b4223df308aca25c4fbcc74be"
+    },
+    {
+      "path": "evidence/multiuser-10000/host-observer.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 887,
+      "sha256": "653072df01785873c6297e8c594108f8e1e95f1dfe442dced31255c2da8c6d01"
+    },
+    {
+      "path": "evidence/multiuser-10000/measurements.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 3839,
+      "sha256": "f61db74fcdb7a0f729ebaace403c12f5da0147939b3a049e1cc5b5a56450922c"
+    },
+    {
+      "path": "evidence/multiuser-10000/metadata.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 1183,
+      "sha256": "70895341e1e073a85160bf378c6fdd699d3e14fcf12a41affcad6bdd99439adc"
+    },
+    {
+      "path": "evidence/multiuser-10000/single-profile-10000.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 38712,
+      "sha256": "095b4a3c55bf5ddfb93e5375861900a227fdb994534d027b2fa13e0934214815"
+    },
+    {
+      "path": "evidence/multiuser-10000/snapshot-reproduction.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 738,
+      "sha256": "2bb7bb0a14c40ef932890004a337edadaa98f69fa16b9572533d6466297ff3f5"
+    },
+    {
+      "path": "evidence/multiuser-10000/stage-timings.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 6233,
+      "sha256": "514e5a43db9a7a485f8c30458418846423de633f0cc1b2927c872b13e74a385a"
+    },
+    {
+      "path": "evidence/multiuser-10000/timing-10000/dataset.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 1897,
+      "sha256": "faeb94954e576651e05cb5994989cc4e3afc8edfeb43596aa5bac6d1bddc7c4b"
+    },
+    {
+      "path": "evidence/multiuser-10000/timing-10000/run1.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 11096,
+      "sha256": "fd6da246606ddf37b28baa927095ced022b194e62dd04e2a9a9937a377e9bade"
+    },
+    {
+      "path": "evidence/multiuser-10000/timing-10000/run2.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 11072,
+      "sha256": "c69877bbdb9a4ace5dc1d318446722a3cf0db27d0e6fd7389fdf9d412de1500c"
+    },
+    {
+      "path": "evidence/multiuser-10000/timing-10000/run3.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 11071,
+      "sha256": "03e2a0abaafd7334ca7e2b2294b64d482f0650ede3a46515c3017689faa34f34"
+    },
+    {
+      "path": "evidence/multiuser-10000/timing-10000/source-hashes.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 4699,
+      "sha256": "5013e53fe9c3b6f67deef74e6294a708522094cc2f5f4b674ad4b00320445776"
+    },
+    {
+      "path": "evidence/multiuser-10000/timing-10000/summary.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 1073,
+      "sha256": "ae1ef66150628b30eb326616b11d813af929a61eb5160c2f265b7a3e43101640"
+    },
+    {
+      "path": "evidence/multiuser-10000/unchanged-boundary-functions.json",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 839,
+      "sha256": "dbe30392f052867bcf8fac49e760b9fb1f7aaf241e5be08cbcd3b69653c34892"
+    },
+    {
+      "path": "evidence/multiuser-fixed/README.md",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 9006,
+      "sha256": "f8d900f05fca852621602b7b150aa7b19f0fe3bc2237bc933a800940215ac21f"
+    },
+    {
+      "path": "evidence/multiuser-fixed/audit-10000/dataset.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 1897,
+      "sha256": "faeb94954e576651e05cb5994989cc4e3afc8edfeb43596aa5bac6d1bddc7c4b"
+    },
+    {
+      "path": "evidence/multiuser-fixed/audit-10000/run1.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 24933,
+      "sha256": "6e01379f1dfcccda6200f9def8d20eed3f0eb276e74585ae12f3a34221b1d9c0"
+    },
+    {
+      "path": "evidence/multiuser-fixed/audit-10000/source-hashes.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 4699,
+      "sha256": "02fbe57ab29d2f10ad454e79bf95a6fd3c6688783930ee20152e9064cb44b05c"
+    },
+    {
+      "path": "evidence/multiuser-fixed/audit-10000/summary.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 918,
+      "sha256": "adc89314b1aea6bf259cc20edac153e303db3958c7aed3aefaa39b2503744782"
+    },
+    {
+      "path": "evidence/multiuser-fixed/diagnostic-10000/dataset.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 1897,
+      "sha256": "faeb94954e576651e05cb5994989cc4e3afc8edfeb43596aa5bac6d1bddc7c4b"
+    },
+    {
+      "path": "evidence/multiuser-fixed/diagnostic-10000/run1.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 19380,
+      "sha256": "8a2ade85d47a5f0a63ac5dd39a68b3e07c55e28041905927449ffb5211376846"
+    },
+    {
+      "path": "evidence/multiuser-fixed/diagnostic-10000/source-hashes.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 4699,
+      "sha256": "02fbe57ab29d2f10ad454e79bf95a6fd3c6688783930ee20152e9064cb44b05c"
+    },
+    {
+      "path": "evidence/multiuser-fixed/diagnostic-10000/summary.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 895,
+      "sha256": "6db1f0ff221438e4a6f10e47760a0528fb8013fbb1b8c34c51c7f8b70469a6e4"
+    },
+    {
+      "path": "evidence/multiuser-fixed/direct.log",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 176,
+      "sha256": "19e3f4767256bd89550df158a43869bd3c1e11e56cb5080b560f4e80c950dbc4"
+    },
+    {
+      "path": "evidence/multiuser-fixed/host-observer.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 887,
+      "sha256": "573ca418907c2d3c1e3ca21e63684b0274952aca10c9232601389431129451f5"
+    },
+    {
+      "path": "evidence/multiuser-fixed/measurements.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 2586,
+      "sha256": "876ee5da2316b85856a06ad9bac6581edda2c21be8e3fcacbaf8e8e4dbcd5bc9"
+    },
+    {
+      "path": "evidence/multiuser-fixed/metadata.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 803,
+      "sha256": "84400f376304cad65bc7ccdd2fec5ab4100665f938fa464821a50c23c059ffbe"
+    },
+    {
+      "path": "evidence/multiuser-fixed/multi-stage-timings.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 5727,
+      "sha256": "4fd2dd38782a4ac22c53c47a5a0d00254d913de80b8286de4977e4fb0f3c2e00"
+    },
+    {
+      "path": "evidence/multiuser-fixed/pg.log",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 875,
+      "sha256": "907ea1f3b1ef350ee1bccd967d5024505afad29723bed7af0a8cbacfa79af09d"
+    },
+    {
+      "path": "evidence/multiuser-fixed/protocol-protocol-batch.log",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 1226,
+      "sha256": "aa06f83233b0614d1e3095be234bb03e310860113e433ee3352b369956eff9f7"
+    },
+    {
+      "path": "evidence/multiuser-fixed/protocol-protocol-followup.log",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 2286,
+      "sha256": "8d80cfb5024c5e21100a528ee21e4610750918ddd4d65093ac26c7364f837c67"
+    },
+    {
+      "path": "evidence/multiuser-fixed/protocol-protocol-insert.log",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 2308,
+      "sha256": "323cd5c76b40c5e4130aa2213c42e5e4cd7bcb05aea7f1782b16a54251f26137"
+    },
+    {
+      "path": "evidence/multiuser-fixed/protocol-protocol-random-id.log",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 1520,
+      "sha256": "a556587603b86800e6f142df507a3a983757dd09dcf1adaa118fad029f760743"
+    },
+    {
+      "path": "evidence/multiuser-fixed/protocol-protocol-sessions.log",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 806,
+      "sha256": "a963a94ca80d51f98e200ee3886cb756ac71fcefab2a4bf866f0374ef28b5280"
+    },
+    {
+      "path": "evidence/multiuser-fixed/single-profile-10000.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 38747,
+      "sha256": "e3f0faaab21145c9699782ba1997281c6ccc2953a77933ae8bed068e22f9da82"
+    },
+    {
+      "path": "evidence/multiuser-fixed/single-stage-timings.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 6016,
+      "sha256": "2c889b217fbf15f53f8a6a1520c99a81541d61ff6fa802ce45884a7c135527ad"
+    },
+    {
+      "path": "evidence/multiuser-fixed/timing-10000/dataset.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 1897,
+      "sha256": "faeb94954e576651e05cb5994989cc4e3afc8edfeb43596aa5bac6d1bddc7c4b"
+    },
+    {
+      "path": "evidence/multiuser-fixed/timing-10000/run1.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 11083,
+      "sha256": "09066dad300e0ec0369534a72010c7078a92775baae24511d18e23fdc0c4cb81"
+    },
+    {
+      "path": "evidence/multiuser-fixed/timing-10000/run2.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 11079,
+      "sha256": "86cc5ab0b6ad483d3098f4b2cdfb49ca481a005a14b6d7524ef136778c23dc79"
+    },
+    {
+      "path": "evidence/multiuser-fixed/timing-10000/run3.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 11087,
+      "sha256": "355010cb57df2d103a3d6e7a35f481c6591cf8d6709c4d4992266c5e24eff3ff"
+    },
+    {
+      "path": "evidence/multiuser-fixed/timing-10000/source-hashes.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 4699,
+      "sha256": "02fbe57ab29d2f10ad454e79bf95a6fd3c6688783930ee20152e9064cb44b05c"
+    },
+    {
+      "path": "evidence/multiuser-fixed/timing-10000/summary.json",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 1065,
+      "sha256": "40bbce88c60e8a7b0fd5d5b3120cc9a77387070a01abbe71d49119ef7230a084"
+    },
+    {
       "path": "evidence/package/argo.json",
       "bytes": 353,
       "sha256": "0da4e12cce048980d8f2c101e135fbac12e6037b1b8768d11cc7dfa0e64dfb90",
@@ -1577,8 +1906,8 @@
     },
     {
       "path": "project/dbshield/channel.py",
-      "bytes": 6759,
-      "sha256": "a3efb89613ed2a97f0af30c866ceb4b03522eb52fb30cd3180733d5cebf26ec4",
+      "bytes": 8346,
+      "sha256": "394921aa98bf29c80613f419d6e0a01a389ef08f930d4b0ea6cbbb995f2d4f8f",
       "source": "project/dbshield/channel.py",
       "kind": "source_copy"
     },
@@ -1647,15 +1976,15 @@
     },
     {
       "path": "project/dbshield/multiclient.py",
-      "bytes": 17450,
-      "sha256": "dd37ba2a7fb5c6421dce48ec2d29cf8ab4605cd13de4d7bb6185cede06d07d23",
+      "bytes": 18033,
+      "sha256": "f8aa3ea00d6a63d168863ded4680bc6a9bcdd34f2c6ca9b7971507871b0d1405",
       "source": "project/dbshield/multiclient.py",
       "kind": "source_copy"
     },
     {
       "path": "project/dbshield/p1p2.py",
-      "bytes": 24375,
-      "sha256": "db61bc2e85fb95ec8f841cfa398440dd91d4ff36cce0b828cca92aa17457c8be",
+      "bytes": 24496,
+      "sha256": "02c241bf4362c7a75a846cc46e6c039a1fe3eed68d84d47a7d9dc230fe0ac22a",
       "source": "project/dbshield/p1p2.py",
       "kind": "source_copy"
     },
@@ -1947,9 +2276,16 @@
       "kind": "source_copy"
     },
     {
+      "path": "project/tests/test_protocol_sessions_20261023.py",
+      "source": null,
+      "kind": "session_fix_and_validation",
+      "bytes": 8256,
+      "sha256": "b5480df5966a47ec6a1d7c962195861be2d8812d5242e4deb143f1cdc91c3ce5"
+    },
+    {
       "path": "project/tests/test_random_record_id_20261021.py",
-      "bytes": 14357,
-      "sha256": "42ea9a727ae533a659886c8521ffd02f6327a66c46d78f9b771267c73bd88827",
+      "bytes": 14470,
+      "sha256": "0fdd8518321d70f58e4f05b654874638f38ee0e6b0dbbab3d5e6d29d2674d57f",
       "source": "project/tests/test_random_record_id_20261021.py",
       "kind": "source_copy"
     },
@@ -1997,8 +2333,8 @@
     },
     {
       "path": "scripts/run_tests.py",
-      "bytes": 21184,
-      "sha256": "dbd2f0e7b654815f73d79b8936b0617550236fefd464dea41a6f8b50b1a87aea",
+      "bytes": 21397,
+      "sha256": "092c8b5cf463943872d7d656493662c83d40c120665b74c01424760acbe18e20",
       "source": "scripts/run_tests.py",
       "kind": "source_copy"
     },
@@ -2038,6 +2374,13 @@
       "sha256": "322519106c8a4c9020613c8c5ab6a36f69a6b29be9ebb7ba456888bcda697428"
     },
     {
+      "path": "tests/integration/benchmark_support.py",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 3201,
+      "sha256": "5340b29256cf0233d74014f929d0b4aec592f6bcef824c653ebe9450504ce319"
+    },
+    {
       "path": "tests/integration/gramine_perf.py",
       "source": null,
       "kind": "external_integration_test",
@@ -2048,8 +2391,8 @@
       "path": "tests/integration/gramine_scale.py",
       "source": null,
       "kind": "external_integration_test",
-      "bytes": 26135,
-      "sha256": "8e6ca59ff26f73c152a4809d5757167b5f592163ba0c80e3ed268485697ee63c"
+      "bytes": 26157,
+      "sha256": "7d2b73de5bfa41ad4d824fffa8abbb38d6d07c5a562ad15b96a57b5fb6eee3e4"
     },
     {
       "path": "tests/integration/host_observer.py",
@@ -2057,6 +2400,34 @@
       "kind": "external_integration_test",
       "bytes": 3087,
       "sha256": "b63c96f7b86fbe7f3580dac80460338a6d7ba3f2e3135e6a1b6c47f2421e683a"
+    },
+    {
+      "path": "tests/integration/multiuser_perf.py",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 17935,
+      "sha256": "7c256535ec7523efcc03ab0e07fd249f70c286d761028dd4108ce1def580170e"
+    },
+    {
+      "path": "tests/integration/profile_runtime.py",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 5159,
+      "sha256": "2338360607a3bf1644e2a4650f3b766f442da25fe2e56bedfd69cec59ad5c64a"
+    },
+    {
+      "path": "tests/integration/profile_single.py",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 3025,
+      "sha256": "0fdc887981b85bd157bd1ed6511f66c83e223a50e9ef12b7f7abe815ecf24d8d"
+    },
+    {
+      "path": "tests/integration/reproduce_multiuser_snapshot.py",
+      "source": null,
+      "kind": "multiuser_validation_and_diagnostics",
+      "bytes": 3490,
+      "sha256": "deff05447ec4cbff3f5e4d72e40381e6d134a19ea78d9fa0d0e7a7f612871bff"
     },
     {
       "path": "tests/integration/test_argo_real_data.py",
@@ -2076,8 +2447,8 @@
       "path": "tests/integration/test_direct_runtime.py",
       "source": null,
       "kind": "external_integration_test",
-      "bytes": 3248,
-      "sha256": "c96417afed82999b6dba8b67595751292014d7c63ec7b02f64625c61dc19de99"
+      "bytes": 3634,
+      "sha256": "3fa0339ba0c6c30659d54c7990182333bc010a3c9fa75108f3b09cf7b981e67b"
     },
     {
       "path": "tests/phase1/integration_tests.py",
@@ -2164,7 +2535,10 @@
       "kind": "source_copy"
     }
   ],
-  "publication_updated": "2026-10-22",
-  "registered_suite_count": 36,
-  "protocol_checks": 80
+  "publication_updated": "2026-10-23",
+  "registered_suite_count": 37,
+  "protocol_checks": 88,
+  "multiuser_validation_passed": true,
+  "multiuser_checks_passed": 69,
+  "multiuser_checks_failed": 0
 }

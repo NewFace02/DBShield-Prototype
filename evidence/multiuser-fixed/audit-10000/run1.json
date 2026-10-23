@@ -1,0 +1,1169 @@
+{
+  "completed": true,
+  "mode": "audit",
+  "native": false,
+  "hardware_tee": false,
+  "client_layout": "four separate processes, four distinct table capabilities",
+  "batch": 128,
+  "state_directory": "/tmp/dbshield-multi-szxvbax4",
+  "clients": [
+    {
+      "ready": true,
+      "pid": 616,
+      "records": 2500,
+      "private_file_bytes": 275555
+    },
+    {
+      "ready": true,
+      "pid": 617,
+      "records": 2500,
+      "private_file_bytes": 275541
+    },
+    {
+      "ready": true,
+      "pid": 618,
+      "records": 2500,
+      "private_file_bytes": 275548
+    },
+    {
+      "ready": true,
+      "pid": 619,
+      "records": 2500,
+      "private_file_bytes": 275554
+    }
+  ],
+  "upload": [
+    {
+      "started": 176.090243456,
+      "finished": 222.353085218,
+      "batches": [
+        {
+          "records": 128,
+          "seconds": 1.810887598000022
+        },
+        {
+          "records": 128,
+          "seconds": 4.493779719000003
+        },
+        {
+          "records": 128,
+          "seconds": 4.442349946999997
+        },
+        {
+          "records": 128,
+          "seconds": 1.4714343070000098
+        },
+        {
+          "records": 128,
+          "seconds": 1.4780485750000025
+        },
+        {
+          "records": 128,
+          "seconds": 1.4450906649999808
+        },
+        {
+          "records": 128,
+          "seconds": 2.8535364830000276
+        },
+        {
+          "records": 128,
+          "seconds": 4.409193526999985
+        },
+        {
+          "records": 128,
+          "seconds": 1.398771302
+        },
+        {
+          "records": 128,
+          "seconds": 1.495601085000004
+        },
+        {
+          "records": 128,
+          "seconds": 1.5312909040000022
+        },
+        {
+          "records": 128,
+          "seconds": 1.5094950259999962
+        },
+        {
+          "records": 128,
+          "seconds": 1.7669366899999943
+        },
+        {
+          "records": 128,
+          "seconds": 1.6983990269999936
+        },
+        {
+          "records": 128,
+          "seconds": 3.0887229030000185
+        },
+        {
+          "records": 128,
+          "seconds": 3.0446477859999845
+        },
+        {
+          "records": 128,
+          "seconds": 1.5966121310000005
+        },
+        {
+          "records": 128,
+          "seconds": 1.4107184030000042
+        },
+        {
+          "records": 128,
+          "seconds": 4.409309218000004
+        },
+        {
+          "records": 68,
+          "seconds": 0.9018285869999829
+        }
+      ],
+      "raw_file_write_s": 0.006062748000005058,
+      "records": 2500
+    },
+    {
+      "started": 176.090385747,
+      "finished": 221.89976971,
+      "batches": [
+        {
+          "records": 128,
+          "seconds": 2.631377867999987
+        },
+        {
+          "records": 128,
+          "seconds": 1.501827765999991
+        },
+        {
+          "records": 128,
+          "seconds": 1.4460614049999947
+        },
+        {
+          "records": 128,
+          "seconds": 2.9160347620000096
+        },
+        {
+          "records": 128,
+          "seconds": 2.990278683000014
+        },
+        {
+          "records": 128,
+          "seconds": 2.9209622620000175
+        },
+        {
+          "records": 128,
+          "seconds": 2.197784225999982
+        },
+        {
+          "records": 128,
+          "seconds": 2.090960808999995
+        },
+        {
+          "records": 128,
+          "seconds": 1.4720828869999991
+        },
+        {
+          "records": 128,
+          "seconds": 1.5189427259999775
+        },
+        {
+          "records": 128,
+          "seconds": 2.8809741489999965
+        },
+        {
+          "records": 128,
+          "seconds": 6.3877874979999945
+        },
+        {
+          "records": 128,
+          "seconds": 2.3778296520000026
+        },
+        {
+          "records": 128,
+          "seconds": 3.8294611519999933
+        },
+        {
+          "records": 128,
+          "seconds": 1.5730419799999993
+        },
+        {
+          "records": 128,
+          "seconds": 1.5175295480000273
+        },
+        {
+          "records": 128,
+          "seconds": 1.4187121980000086
+        },
+        {
+          "records": 128,
+          "seconds": 1.4224453790000098
+        },
+        {
+          "records": 128,
+          "seconds": 1.5205884570000023
+        },
+        {
+          "records": 68,
+          "seconds": 1.1848311239999987
+        }
+      ],
+      "raw_file_write_s": 0.009741318999999748,
+      "records": 2500
+    },
+    {
+      "started": 176.090208703,
+      "finished": 237.489156676,
+      "batches": [
+        {
+          "records": 128,
+          "seconds": 4.869314316000015
+        },
+        {
+          "records": 128,
+          "seconds": 2.8594194500000185
+        },
+        {
+          "records": 128,
+          "seconds": 1.503345717000002
+        },
+        {
+          "records": 128,
+          "seconds": 3.71297014000001
+        },
+        {
+          "records": 128,
+          "seconds": 7.986030194999984
+        },
+        {
+          "records": 128,
+          "seconds": 5.146134388999997
+        },
+        {
+          "records": 128,
+          "seconds": 10.339167008999993
+        },
+        {
+          "records": 128,
+          "seconds": 5.979651681000007
+        },
+        {
+          "records": 128,
+          "seconds": 1.4495238939999808
+        },
+        {
+          "records": 128,
+          "seconds": 3.8495826150000028
+        },
+        {
+          "records": 128,
+          "seconds": 1.547145788000023
+        },
+        {
+          "records": 128,
+          "seconds": 1.5024365069999988
+        },
+        {
+          "records": 128,
+          "seconds": 1.4809331240000176
+        },
+        {
+          "records": 128,
+          "seconds": 1.4916067590000068
+        },
+        {
+          "records": 128,
+          "seconds": 1.4752900529999806
+        },
+        {
+          "records": 128,
+          "seconds": 1.4336569980000036
+        },
+        {
+          "records": 128,
+          "seconds": 1.3266522389999977
+        },
+        {
+          "records": 128,
+          "seconds": 1.2498819700000183
+        },
+        {
+          "records": 128,
+          "seconds": 1.3939584510000032
+        },
+        {
+          "records": 68,
+          "seconds": 0.7922324330000095
+        }
+      ],
+      "raw_file_write_s": 0.009928346999998894,
+      "records": 2500
+    },
+    {
+      "started": 176.09027962,
+      "finished": 233.192549356,
+      "batches": [
+        {
+          "records": 128,
+          "seconds": 3.4505088969999917
+        },
+        {
+          "records": 128,
+          "seconds": 3.568904852000003
+        },
+        {
+          "records": 128,
+          "seconds": 2.991431481999996
+        },
+        {
+          "records": 128,
+          "seconds": 5.842481604
+        },
+        {
+          "records": 128,
+          "seconds": 1.4690521889999957
+        },
+        {
+          "records": 128,
+          "seconds": 2.122465758000004
+        },
+        {
+          "records": 128,
+          "seconds": 3.646971102000009
+        },
+        {
+          "records": 128,
+          "seconds": 4.478729447000006
+        },
+        {
+          "records": 128,
+          "seconds": 1.6506157440000209
+        },
+        {
+          "records": 128,
+          "seconds": 3.317720621999996
+        },
+        {
+          "records": 128,
+          "seconds": 1.5546100749999994
+        },
+        {
+          "records": 128,
+          "seconds": 1.6196619190000092
+        },
+        {
+          "records": 128,
+          "seconds": 11.276519632999992
+        },
+        {
+          "records": 128,
+          "seconds": 1.4439029739999967
+        },
+        {
+          "records": 128,
+          "seconds": 1.5803134049999983
+        },
+        {
+          "records": 128,
+          "seconds": 1.4640124830000047
+        },
+        {
+          "records": 128,
+          "seconds": 1.4534745900000132
+        },
+        {
+          "records": 128,
+          "seconds": 1.4983800759999895
+        },
+        {
+          "records": 128,
+          "seconds": 1.4913818439999886
+        },
+        {
+          "records": 68,
+          "seconds": 1.175104215999994
+        }
+      ],
+      "raw_file_write_s": 0.005950769000008904,
+      "records": 2500
+    }
+  ],
+  "upload_wall_s": 61.39894797299999,
+  "upload_start_spread_s": 0.00017704399999729503,
+  "queries": [
+    {
+      "started": 237.490838558,
+      "finished": 242.698108494,
+      "samples": [
+        {
+          "name": "equal",
+          "seconds": 0.03723493700002223,
+          "result_rows": 1
+        },
+        {
+          "name": "range",
+          "seconds": 0.07568141199999445,
+          "result_rows": 25
+        },
+        {
+          "name": "all_rows",
+          "seconds": 1.9383790849999798,
+          "result_rows": 2500
+        },
+        {
+          "name": "aggregate",
+          "seconds": 3.155922922000002,
+          "result_rows": 1
+        }
+      ]
+    },
+    {
+      "started": 237.490919818,
+      "finished": 243.41121837,
+      "samples": [
+        {
+          "name": "equal",
+          "seconds": 0.04295794500001193,
+          "result_rows": 1
+        },
+        {
+          "name": "range",
+          "seconds": 0.10545879899999022,
+          "result_rows": 25
+        },
+        {
+          "name": "all_rows",
+          "seconds": 2.8171874189999926,
+          "result_rows": 2500
+        },
+        {
+          "name": "aggregate",
+          "seconds": 2.9546574629999895,
+          "result_rows": 1
+        }
+      ]
+    },
+    {
+      "started": 237.49087016,
+      "finished": 242.043249069,
+      "samples": [
+        {
+          "name": "equal",
+          "seconds": 0.031168280000002824,
+          "result_rows": 1
+        },
+        {
+          "name": "range",
+          "seconds": 0.052883528000023716,
+          "result_rows": 25
+        },
+        {
+          "name": "all_rows",
+          "seconds": 1.0035378839999964,
+          "result_rows": 2500
+        },
+        {
+          "name": "aggregate",
+          "seconds": 3.46474959599999,
+          "result_rows": 1
+        }
+      ]
+    },
+    {
+      "started": 237.4907496,
+      "finished": 244.053979755,
+      "samples": [
+        {
+          "name": "equal",
+          "seconds": 0.049294048999996676,
+          "result_rows": 1
+        },
+        {
+          "name": "range",
+          "seconds": 0.13052651499998547,
+          "result_rows": 25
+        },
+        {
+          "name": "all_rows",
+          "seconds": 3.708423044,
+          "result_rows": 2500
+        },
+        {
+          "name": "aggregate",
+          "seconds": 2.6749484759999973,
+          "result_rows": 1
+        }
+      ]
+    }
+  ],
+  "queries_wall_s": 6.563230155000014,
+  "queries_start_spread_s": 0.00017021800002225973,
+  "status_before_attacks": {
+    "counters": {
+      "private_argo_1": 20,
+      "private_argo_2": 20,
+      "private_argo_3": 20,
+      "private_argo_4": 20
+    },
+    "pending_updates": 0,
+    "host": {
+      "blocks": 1110823,
+      "counter_mode": "sme",
+      "edb_rows": 0,
+      "emm": 10000,
+      "index_keys": 0,
+      "pg": {
+        "blocks": 1110823,
+        "blocks_bytes": 218365952,
+        "edb_rows": 0,
+        "emm": 10000,
+        "index_rows": 0
+      },
+      "pg_namespace": "multi_1",
+      "storage": "postgresql"
+    },
+    "counter_invariant_errors": [],
+    "trusted_state_bytes": 4738,
+    "trusted_fields": [
+      "K0",
+      "commit_round",
+      "f1",
+      "f2",
+      "keys",
+      "last_p1_seq",
+      "pending_updates",
+      "registry",
+      "schema",
+      "schemas",
+      "sigma",
+      "sme_counter",
+      "stamp",
+      "table_counters",
+      "uc",
+      "update_counter"
+    ],
+    "enclave_fields": [
+      "_domains",
+      "_sc_emm",
+      "_st",
+      "_table_enclaves",
+      "search_count"
+    ],
+    "checkpoint_fields": [
+      "f2_L",
+      "format_version",
+      "keys",
+      "magic",
+      "schema_table_id",
+      "schemas",
+      "sigma",
+      "sme",
+      "table_counters",
+      "table_order",
+      "uc",
+      "update_counter"
+    ]
+  },
+  "access": [
+    {
+      "sdk": [
+        {
+          "table": "private_argo_2",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_2",
+          "operation": "insert",
+          "denied": true
+        },
+        {
+          "table": "private_argo_3",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_3",
+          "operation": "insert",
+          "denied": true
+        },
+        {
+          "table": "private_argo_4",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_4",
+          "operation": "insert",
+          "denied": true
+        }
+      ],
+      "wire_queries": [
+        {
+          "table": "private_argo_2",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        },
+        {
+          "table": "private_argo_3",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        },
+        {
+          "table": "private_argo_4",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        }
+      ],
+      "wire_insert": {
+        "table": "private_argo_2",
+        "rejected": true,
+        "committed": false,
+        "error": "TableNotAuthorized"
+      },
+      "identity_field_rejected": true,
+      "identity_error": "P1P2Error"
+    },
+    {
+      "sdk": [
+        {
+          "table": "private_argo_1",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_1",
+          "operation": "insert",
+          "denied": true
+        },
+        {
+          "table": "private_argo_3",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_3",
+          "operation": "insert",
+          "denied": true
+        },
+        {
+          "table": "private_argo_4",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_4",
+          "operation": "insert",
+          "denied": true
+        }
+      ],
+      "wire_queries": [
+        {
+          "table": "private_argo_1",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        },
+        {
+          "table": "private_argo_3",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        },
+        {
+          "table": "private_argo_4",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        }
+      ],
+      "wire_insert": {
+        "table": "private_argo_3",
+        "rejected": true,
+        "committed": false,
+        "error": "TableNotAuthorized"
+      },
+      "identity_field_rejected": true,
+      "identity_error": "P1P2Error"
+    },
+    {
+      "sdk": [
+        {
+          "table": "private_argo_1",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_1",
+          "operation": "insert",
+          "denied": true
+        },
+        {
+          "table": "private_argo_2",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_2",
+          "operation": "insert",
+          "denied": true
+        },
+        {
+          "table": "private_argo_4",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_4",
+          "operation": "insert",
+          "denied": true
+        }
+      ],
+      "wire_queries": [
+        {
+          "table": "private_argo_1",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        },
+        {
+          "table": "private_argo_2",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        },
+        {
+          "table": "private_argo_4",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        }
+      ],
+      "wire_insert": {
+        "table": "private_argo_4",
+        "rejected": true,
+        "committed": false,
+        "error": "TableNotAuthorized"
+      },
+      "identity_field_rejected": true,
+      "identity_error": "P1P2Error"
+    },
+    {
+      "sdk": [
+        {
+          "table": "private_argo_1",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_1",
+          "operation": "insert",
+          "denied": true
+        },
+        {
+          "table": "private_argo_2",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_2",
+          "operation": "insert",
+          "denied": true
+        },
+        {
+          "table": "private_argo_3",
+          "operation": "query",
+          "denied": true
+        },
+        {
+          "table": "private_argo_3",
+          "operation": "insert",
+          "denied": true
+        }
+      ],
+      "wire_queries": [
+        {
+          "table": "private_argo_1",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        },
+        {
+          "table": "private_argo_2",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        },
+        {
+          "table": "private_argo_3",
+          "rejected": true,
+          "error": "TableNotAuthorized",
+          "returned_rows": 0
+        }
+      ],
+      "wire_insert": {
+        "table": "private_argo_1",
+        "rejected": true,
+        "committed": false,
+        "error": "TableNotAuthorized"
+      },
+      "identity_field_rejected": true,
+      "identity_error": "P1P2Error"
+    }
+  ],
+  "status_after_attacks": {
+    "counters": {
+      "private_argo_1": 20,
+      "private_argo_2": 20,
+      "private_argo_3": 20,
+      "private_argo_4": 20
+    },
+    "pending_updates": 0,
+    "host": {
+      "blocks": 1110823,
+      "counter_mode": "sme",
+      "edb_rows": 0,
+      "emm": 10000,
+      "index_keys": 0,
+      "pg": {
+        "blocks": 1110823,
+        "blocks_bytes": 218365952,
+        "edb_rows": 0,
+        "emm": 10000,
+        "index_rows": 0
+      },
+      "pg_namespace": "multi_1",
+      "storage": "postgresql"
+    },
+    "counter_invariant_errors": [],
+    "trusted_state_bytes": 4738,
+    "trusted_fields": [
+      "K0",
+      "commit_round",
+      "f1",
+      "f2",
+      "keys",
+      "last_p1_seq",
+      "pending_updates",
+      "registry",
+      "schema",
+      "schemas",
+      "sigma",
+      "sme_counter",
+      "stamp",
+      "table_counters",
+      "uc",
+      "update_counter"
+    ],
+    "enclave_fields": [
+      "_domains",
+      "_sc_emm",
+      "_st",
+      "_table_enclaves",
+      "search_count"
+    ],
+    "checkpoint_fields": [
+      "f2_L",
+      "format_version",
+      "keys",
+      "magic",
+      "schema_table_id",
+      "schemas",
+      "sigma",
+      "sme",
+      "table_counters",
+      "table_order",
+      "uc",
+      "update_counter"
+    ]
+  },
+  "checks": [
+    {
+      "name": "user1/all_own_rows",
+      "passed": true
+    },
+    {
+      "name": "user1/equal",
+      "passed": true
+    },
+    {
+      "name": "user1/range",
+      "passed": true
+    },
+    {
+      "name": "user1/aggregate",
+      "passed": true
+    },
+    {
+      "name": "user1/counter",
+      "passed": true
+    },
+    {
+      "name": "user2/all_own_rows",
+      "passed": true
+    },
+    {
+      "name": "user2/equal",
+      "passed": true
+    },
+    {
+      "name": "user2/range",
+      "passed": true
+    },
+    {
+      "name": "user2/aggregate",
+      "passed": true
+    },
+    {
+      "name": "user2/counter",
+      "passed": true
+    },
+    {
+      "name": "user3/all_own_rows",
+      "passed": true
+    },
+    {
+      "name": "user3/equal",
+      "passed": true
+    },
+    {
+      "name": "user3/range",
+      "passed": true
+    },
+    {
+      "name": "user3/aggregate",
+      "passed": true
+    },
+    {
+      "name": "user3/counter",
+      "passed": true
+    },
+    {
+      "name": "user4/all_own_rows",
+      "passed": true
+    },
+    {
+      "name": "user4/equal",
+      "passed": true
+    },
+    {
+      "name": "user4/range",
+      "passed": true
+    },
+    {
+      "name": "user4/aggregate",
+      "passed": true
+    },
+    {
+      "name": "user4/counter",
+      "passed": true
+    },
+    {
+      "name": "host/exact_row_count",
+      "passed": true
+    },
+    {
+      "name": "protocol/no_pending",
+      "passed": true
+    },
+    {
+      "name": "protocol/counters_consistent",
+      "passed": true
+    },
+    {
+      "name": "user1/sdk_query/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user1/sdk_insert/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user1/sdk_query/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user1/sdk_insert/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user1/sdk_query/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user1/sdk_insert/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user1/wire_no_foreign_rows/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user1/wire_no_foreign_rows/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user1/wire_no_foreign_rows/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user1/no_identity_spoof",
+      "passed": true
+    },
+    {
+      "name": "user1/wire_write_denied",
+      "passed": true
+    },
+    {
+      "name": "user2/sdk_query/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user2/sdk_insert/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user2/sdk_query/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user2/sdk_insert/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user2/sdk_query/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user2/sdk_insert/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user2/wire_no_foreign_rows/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user2/wire_no_foreign_rows/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user2/wire_no_foreign_rows/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user2/no_identity_spoof",
+      "passed": true
+    },
+    {
+      "name": "user2/wire_write_denied",
+      "passed": true
+    },
+    {
+      "name": "user3/sdk_query/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user3/sdk_insert/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user3/sdk_query/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user3/sdk_insert/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user3/sdk_query/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user3/sdk_insert/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user3/wire_no_foreign_rows/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user3/wire_no_foreign_rows/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user3/wire_no_foreign_rows/private_argo_4",
+      "passed": true
+    },
+    {
+      "name": "user3/no_identity_spoof",
+      "passed": true
+    },
+    {
+      "name": "user3/wire_write_denied",
+      "passed": true
+    },
+    {
+      "name": "user4/sdk_query/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user4/sdk_insert/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user4/sdk_query/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user4/sdk_insert/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user4/sdk_query/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user4/sdk_insert/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user4/wire_no_foreign_rows/private_argo_1",
+      "passed": true
+    },
+    {
+      "name": "user4/wire_no_foreign_rows/private_argo_2",
+      "passed": true
+    },
+    {
+      "name": "user4/wire_no_foreign_rows/private_argo_3",
+      "passed": true
+    },
+    {
+      "name": "user4/no_identity_spoof",
+      "passed": true
+    },
+    {
+      "name": "user4/wire_write_denied",
+      "passed": true
+    },
+    {
+      "name": "access/no_foreign_write_side_effect",
+      "passed": true
+    },
+    {
+      "name": "access/no_counter_or_pending_side_effect",
+      "passed": true
+    }
+  ],
+  "validation_passed": true,
+  "client_profiles": [
+    null,
+    null,
+    null,
+    null
+  ],
+  "rows_per_second": 162.86924011136918,
+  "host_exit_code": 0,
+  "worker_exit_code": 0
+}

@@ -1,0 +1,127 @@
+{
+  "timing": {
+    "mode": "timing",
+    "records": 10000,
+    "users": 4,
+    "per_user": 2500,
+    "batch": 128,
+    "repeats": 3,
+    "production_source_unchanged": true,
+    "source_observations_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+    "hardware_tee": false,
+    "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+    "upload_wall_s": {
+      "values": [
+        59.81586857999997,
+        73.93305984200003,
+        62.25343546399995
+      ],
+      "median": 62.25343546399995,
+      "minimum": 59.81586857999997,
+      "maximum": 73.93305984200003
+    },
+    "rows_per_second": {
+      "values": [
+        167.17971731239894,
+        135.25748861700947,
+        160.633705199817
+      ],
+      "median": 160.633705199817,
+      "minimum": 135.25748861700947,
+      "maximum": 167.17971731239894
+    },
+    "queries_wall_s": {
+      "values": [
+        6.648581250999996,
+        9.74589309800001,
+        6.985114666999948
+      ],
+      "median": 6.985114666999948,
+      "minimum": 6.648581250999996,
+      "maximum": 9.74589309800001
+    },
+    "validation_passed": null
+  },
+  "queries": {
+    "equal": {
+      "median_s": 0.04584492149999164,
+      "minimum_s": 0.022804651000001286,
+      "maximum_s": 0.10293874600000663,
+      "returned_rows": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "range": {
+      "median_s": 0.11099006749998352,
+      "minimum_s": 0.05535854799995832,
+      "maximum_s": 0.18717050899999776,
+      "returned_rows": [
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25,
+        25
+      ]
+    },
+    "all_rows": {
+      "median_s": 2.967771331499989,
+      "minimum_s": 1.0908630259999654,
+      "maximum_s": 6.024752121999995,
+      "returned_rows": [
+        2500,
+        2500,
+        2500,
+        2500,
+        2500,
+        2500,
+        2500,
+        2500,
+        2500,
+        2500,
+        2500,
+        2500
+      ]
+    },
+    "aggregate": {
+      "median_s": 3.433948022999971,
+      "minimum_s": 2.697266743,
+      "maximum_s": 5.017713372999992,
+      "returned_rows": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "audit_passed": 69,
+  "audit_failed": 0,
+  "multi_diagnostic_upload_s": 72.841576584,
+  "single_diagnostic_ingestion_s": 119.71061186499992
+}
