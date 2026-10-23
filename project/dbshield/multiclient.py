@@ -203,21 +203,30 @@ class MultiClient:
         from primitive.sme import SMERecipients
         from . import p1p2
         from .split import _slots_from_wire, _slots_to_wire
-        # Reading public ct_DB/pk_DB is Algorithm 2 l.1, not a secret oracle.
-        public = self._channel.call("counter_state")
-        ch = SimpleNamespace(ct_db=_slots_from_wire(public['ct_db']),
-            recipients=SMERecipients({bytes.fromhex(t):bytes.fromhex(k) for t,k in public['public_keys'].items()}, key_epoch=public['key_epoch']))
-        host_view = SimpleNamespace(_pt=SimpleNamespace(sme_counter_host=ch))
-        messages = []
-        for table, records in batches:
-            client = self._resolve(table)
-            for record in records:
-                request = p1p2.client_submit_p1(client, host_view, record)
-                messages.append(dict(seq_u=request.seq_u, table_id=request.table_id.hex(),
-                    record=request.record, record_id=request.record_id.hex(),
-                    op=request.op, rho=request.rho.hex(),
-                    ct_shifted=_slots_to_wire(request.ct_shifted)))
-        result = self._channel.call("insert_batch", requests=messages)
+        # Keep only this operation's inputs, including generator inputs, so a
+        # rejected stale snapshot can be rebuilt without repeating Lake writes.
+        prepared = [(self._resolve(table), [dict(r) for r in records]) for table, records in batches]
+        while True:
+            # Algorithm 2 l.1: public ct_DB/pk_DB, never a secret counter oracle.
+            public = self._channel.call("counter_state")
+            ch = SimpleNamespace(ct_db=_slots_from_wire(public['ct_db']),
+                recipients=SMERecipients({bytes.fromhex(t):bytes.fromhex(k) for t,k in public['public_keys'].items()}, key_epoch=public['key_epoch']))
+            host_view = SimpleNamespace(_pt=SimpleNamespace(sme_counter_host=ch))
+            messages = []
+            for client, records in prepared:
+                for record in records:
+                    request = p1p2.client_submit_p1(client, host_view, record)
+                    messages.append(dict(seq_u=request.seq_u, table_id=request.table_id.hex(),
+                        record=request.record, record_id=request.record_id.hex(),
+                        op=request.op, rho=request.rho.hex(),
+                        ct_shifted=_slots_to_wire(request.ct_shifted)))
+            try:
+                result = self._channel.call("insert_batch", requests=messages, counter_state=public)
+                break
+            except p1p2.StaleCounterState:
+                # This rejection guarantees no P1 was accepted. Never retry a
+                # P2/transport failure whose commit outcome may be unknown.
+                continue
         return UpdateReceipt(updates=result['updates'],tables=tuple(bytes.fromhex(t) for t in result['tables']),
                              committed=result['committed'])
 

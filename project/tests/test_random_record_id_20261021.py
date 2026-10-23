@@ -207,6 +207,7 @@ class RandomRecordIdentityTests(unittest.TestCase):
         world = database.table(SCHEMA)
         request = self.request(database)
         message = self.wire(request)
+        public = database.client('A')._channel.call('counter_state')
         missing = dict(message)
         del missing['record_id']
         malformed_messages = [missing]
@@ -216,10 +217,10 @@ class RandomRecordIdentityTests(unittest.TestCase):
         for bad in malformed_messages:
             with self.subTest(record_id=bad.get('record_id', 'missing')):
                 with self.assertRaises(p1p2.P1P2Error):
-                    database.client('A')._channel.call('insert_batch', requests=[bad])
+                    database.client('A')._channel.call('insert_batch', requests=[bad], counter_state=public)
                 self.assertEqual(database.uc, before)
                 self.assertEqual(world.secret.pending_updates, [])
-        result = database.client('A')._channel.call('insert_batch', requests=[message])
+        result = database.client('A')._channel.call('insert_batch', requests=[message], counter_state=public)
         self.assertTrue(result['committed'])
         self.assertEqual(database.client('A').query_equal(SCHEMA, 'id', 13), [ROW])
 

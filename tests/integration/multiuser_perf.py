@@ -206,10 +206,16 @@ def validate_answers(result, partitions, schemas, batch):
         for item in access['sdk']:
             check(f'user{i+1}/sdk_{item["operation"]}/{item["table"]}',item['denied'])
         for item in access['wire_queries']:
-            check(f'user{i+1}/wire_no_foreign_rows/{item["table"]}',item['returned_rows'] == 0)
+            check(f'user{i+1}/wire_no_foreign_rows/{item["table"]}',
+                  item['rejected'] and item.get('error') == 'TableNotAuthorized' and item['returned_rows'] == 0)
         check(f'user{i+1}/no_identity_spoof',access['identity_field_rejected'])
-        check(f'user{i+1}/wire_write_denied',access['wire_insert']['rejected'])
+        check(f'user{i+1}/wire_write_denied',access['wire_insert']['rejected']
+              and access['wire_insert'].get('error') == 'TableNotAuthorized')
     check('access/no_foreign_write_side_effect',result['status_after_attacks']['host']['emm'] == result['status_before_attacks']['host']['emm'])
+    check('access/no_counter_or_pending_side_effect',
+          result['status_after_attacks']['counters'] == result['status_before_attacks']['counters']
+          and result['status_after_attacks']['pending_updates'] == 0
+          and not result['status_after_attacks']['counter_invariant_errors'])
     result['checks'] = checks
     result['validation_passed'] = all(c['passed'] for c in checks)
 

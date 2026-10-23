@@ -51,8 +51,10 @@ class ClientChannel:
         if not reply["ok"]:
             # Only public exception text crosses the session.
             from .cprf_adapter import TableNotAuthorized
-            from .p1p2 import P1P2Error
+            from .p1p2 import P1P2Error, StaleCounterState
             kind = reply.get("kind")
+            if kind == 'StaleCounterState':
+                raise StaleCounterState(reply['error'])
             if kind == 'P2CommitError':
                 from .p1p2 import P2CommitError
                 raise P2CommitError(reply['error'],outcome_unknown=reply.get('outcome_unknown',False))
@@ -67,13 +69,36 @@ class ClientChannel:
 def create_channel(database, client_id):
     left, right = socket.socketpair()
     client_end, trusted_end = _JsonConnection(left), _JsonConnection(right)
-    threading.Thread(target=_serve, args=(trusted_end, database.tables, database._protocol_lock, client_id), daemon=True).start()
+    authorized = database.clients[client_id].authorized_table_ids()
+    tables = {tid: database.tables[tid] for tid in authorized}
+    threading.Thread(target=_serve, args=(trusted_end, tables, database._protocol_lock, client_id), daemon=True).start()
     return ClientChannel(client_end)
 
 
+def _counter_state(host):
+    from .split import _slots_to_wire
+    ch = host._pt.sme_counter_host
+    return {"ct_db": _slots_to_wire(ch.ct_db),
+            "public_keys": {t.hex(): k.hex() for t, k in ch.recipients.public_keys.items()},
+            "key_epoch": ch.recipients.key_epoch}
+
+
 def _serve(connection, tables, protocol_lock, client_id):
+    """Dispatch against Manager-bound authorized views, with a full shared SME.
+
+    The public snapshot precondition is transport concurrency control, not a
+    change to Algorithm 2's ciphertexts or trusted state. Compare and P1/P2 run
+    under the same lock; stale submissions never enter the protocol queue.
+    """
     from . import p1p2
-    from .split import _slots_from_wire, _slots_to_wire
+    from .cprf_adapter import TableNotAuthorized
+    from .split import _slots_from_wire
+
+    def authorized_world(table_id):
+        tid = bytes.fromhex(table_id)
+        if tid not in tables:
+            raise TableNotAuthorized("table is outside this session's Manager-issued grant")
+        return tables[tid]
     try:
         while True:
             raw = connection.recv_bytes(16 * 1024 * 1024)
@@ -85,18 +110,20 @@ def _serve(connection, tables, protocol_lock, client_id):
                     operation = message["operation"]
                     host = next(iter(tables.values())).host
                     if operation == "counter_state":
-                        ch = host._pt.sme_counter_host
-                        result = {"ct_db": _slots_to_wire(ch.ct_db),
-                                  "public_keys": {t.hex(): k.hex() for t, k in ch.recipients.public_keys.items()},
-                                  "key_epoch": ch.recipients.key_epoch}
+                        result = _counter_state(host)
                     elif operation == "insert_batch":
                         # This is a sequence of paper P1 messages followed by one P2.
                         requests = message["requests"]
                         if not requests:
                             raise ValueError("empty update batch")
+                        # Authorize the entire batch before accepting its first P1.
+                        worlds = [authorized_world(r['table_id']) for r in requests]
+                        if 'counter_state' not in message:
+                            raise ValueError("insert requires the public counter snapshot used by Client P1")
+                        if message['counter_state'] != _counter_state(host):
+                            raise p1p2.StaleCounterState("counter state changed; rebuild P1 from current public state")
                         target = None
-                        for request in requests:
-                            world = tables[bytes.fromhex(request["table_id"])]
+                        for request, world in zip(requests, worlds):
                             target = world.enclave
                             req = p1p2.P1Request(seq_u=request["seq_u"], table_id=world.table_id,
                                 record=request["record"], op=request["op"],
@@ -110,7 +137,7 @@ def _serve(connection, tables, protocol_lock, client_id):
                         result = {"committed": True, "updates": report.updates,
                                   "tables": [t.hex() for t in report.tables]}
                     elif operation == "query":
-                        world = tables[bytes.fromhex(message["table_id"])]
+                        world = authorized_world(message["table_id"])
                         enclave = world.enclave
                         enclave.check_client_sequence(client_id, message["seq_u"], operation="query", advance=False)
                         token = enclave.issue_range_token(message["column"], message["lo"],
@@ -121,6 +148,10 @@ def _serve(connection, tables, protocol_lock, client_id):
                                                                    message["hi"], entries, payloads)
                     elif operation == "query_plan":
                         from .query import execute
+                        for tid in message['F']['sources']:
+                            authorized_world(tid)
+                        for query in message['queries']:
+                            authorized_world(query['table_id'])
                         result = execute(tables,host,client_id,message['seq_u'],message['F'],
                                          message['predicates'],message['queries'])
                     else:

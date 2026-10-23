@@ -2,6 +2,12 @@
 
 Only booleans and public counts are reported; no f values or keys are exported.
 Exit 2 means an acknowledged upload could not be queried correctly.
+
+This deliberately calls the internal P1/P2 functions without the session's
+snapshot precondition. It documents why that precondition is necessary, even
+after the public API is fixed. Public API regressions live in
+project/tests/test_protocol_sessions_20261023.py; this is a negative experiment,
+not the acceptance test for the fixed session boundary.
 """
 from pathlib import Path
 import argparse

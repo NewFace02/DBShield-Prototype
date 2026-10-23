@@ -44,6 +44,11 @@ class RuntimeTests(unittest.TestCase):
                                  [dict(id=1,value=42),dict(id=2,value=99)])
                 self.assertEqual(runtime.status()['counters'],dict(runtime_left=2,runtime_right=1))
                 self.assertEqual(runtime.status()['counter_invariant_errors'],[])
+                # Bypass SDK resolution after restore: the worker must retain
+                # the Manager's grant, including the legitimate shared grant.
+                with self.assertRaises(TableNotAuthorized):
+                    left._channel.call('query',table_id=schemas[1].table_id.hex(),
+                                       seq_u=left.seq_u+1,column='id',lo=0,hi=255,f=0)
             # Authenticity is checked inside the worker before restoring state.
             damaged=bytearray(original);damaged[-1]^=1
             (folder/'checkpoint/enclave.bin').write_bytes(damaged)

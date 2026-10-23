@@ -165,6 +165,11 @@ def worker():
     identities = bootstrap['clients']
     if set(identities) != set(base.uc):
         raise ValueError('Client roster differs from authenticated state')
+    # Manager supplies only grant identifiers, derived from its capabilities.
+    # No Client F1 secrets or expected-f map enter the worker.
+    grants = {cid: frozenset(bytes.fromhex(t) for t in tids) for cid, tids in identities.items()}
+    if any(not tids or not tids.issubset(worlds) for tids in grants.values()):
+        raise ValueError('invalid Manager session table grant')
     del bootstrap, document, secret, base, public, view
     lock = threading.RLock()
     threads, listeners = [], []
@@ -173,7 +178,7 @@ def worker():
     def serve(listener, identity):
         try:
             connection, _ = listener.accept()
-            _serve(_JsonConnection(connection), worlds, lock, identity)
+            _serve(_JsonConnection(connection), {t: worlds[t] for t in grants[identity]}, lock, identity)
         finally:
             listener.close()
 
@@ -327,7 +332,12 @@ class DirectRuntime:
                          for t, w in manager.tables.items()}, trusted=_serialize_trusted(first.secret)))
             manager.close()
             del manager, first
-        bootstrap.update(passphrase=passphrase.hex(), clients=list(bundles),
+        grants = {}
+        for cid, bundle in bundles.items():
+            credential = client_from_bundle(bundle, None)
+            grants[cid] = [tid.hex() for tid in credential._cap.authorized_table_ids()]
+        del credential
+        bootstrap.update(passphrase=passphrase.hex(), clients=grants,
                          storage=self.storage, namespace=pg_namespace)
         try:
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1')

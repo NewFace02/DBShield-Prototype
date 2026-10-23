@@ -165,6 +165,9 @@ SUITES: List[Suite] = [
     Suite("protocol-batch",
           "project/tests/test_protocol_batch_20261023.py", "优化", 13,
           note="Phi分组等价/单次行RPC/部分写回滚/Lake批内认证与篡改检测"),
+    Suite("protocol-sessions",
+          "project/tests/test_protocol_sessions_20261023.py", "整改", 8,
+          note="并发快照过期拒绝与重构/会话表授权/共享表/提交未知不盲重试"),
     # ---- Phase 1 断言型套件 ----
     Suite("sme-behavior", "tests/phase1/sme_tests.py", "Phase 1", 65,
           note="SME 行为测试（真后端）"),

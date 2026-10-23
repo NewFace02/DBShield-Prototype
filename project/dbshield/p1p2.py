@@ -53,6 +53,10 @@ class StaleSeqError(P1P2Error):
     """`seq_u` 不新鲜（重放/乱序）—— 必须拒绝，不得当作新请求。"""
 
 
+class StaleCounterState(P1P2Error):
+    """Transport precondition failed before any P1 acceptance; safe to rebuild."""
+
+
 class F1AuthorizationError(P1P2Error):
     """F1 受限能力不含目标表，或求值返回 ⊥。"""
 

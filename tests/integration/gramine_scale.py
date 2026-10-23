@@ -152,7 +152,7 @@ def unsupported_checks(runtime, client, schema, checks):
         message = dict(seq_u=request.seq_u, table_id=request.table_id.hex(), record=request.record,
             record_id=request.record_id.hex(), op=operation, rho=request.rho.hex(), ct_shifted=_slots_to_wire(request.ct_shifted))
         try:
-            client._channel.call('insert_batch', requests=[message])
+            client._channel.call('insert_batch', requests=[message], counter_state=public)
         except p1p2.P1P2Error as exc:
             checks.verify('unsupported/' + operation + '_Enclave_rejected', 'deferred' in str(exc), reason=str(exc))
         else:
