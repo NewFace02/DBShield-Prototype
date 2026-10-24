@@ -179,13 +179,13 @@ SUITES: List[Suite] = [
 
 #: 显式**排除**的脚本及原因（不是"忘了"，而是已知不可独立运行）
 EXCLUDED: List[tuple] = [
-    ('archive/retired-20261024/project/tests/test_phase3_edb_block.py.txt', "2026-10-24: historical test archived after dependency removal; NOT a passing test"),
-    ('archive/retired-20261024/project/tests/test_phase3_rebuild.py.txt', "2026-10-24: historical test archived after dependency removal; NOT a passing test"),
-    ('archive/retired-20261024/project/tests/test_phase3_e2e.py.txt', "2026-10-24: historical test archived after dependency removal; NOT a passing test"),
-    ('archive/retired-20261024/project/tests/test_phase413_identity.py.txt', "2026-10-24: historical test archived after dependency removal; NOT a passing test"),
-    ('archive/retired-20261024/project/tests/test_phase62_integration.py.txt', "2026-10-24: historical test archived after dependency removal; NOT a passing test"),
-    ('archive/retired-20261024/project/tests/test_phase623_rid.py.txt', "2026-10-24: historical test archived after dependency removal; NOT a passing test"),
-    ('archive/retired-20261024/project/tests/test_phase82_edb_protocol.py.txt', "2026-10-24: historical test archived after dependency removal; NOT a passing test"),
+    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase3_edb_block.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
+    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase3_rebuild.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
+    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase3_e2e.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
+    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase413_identity.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
+    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase62_integration.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
+    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase623_rid.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
+    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase82_edb_protocol.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
     ("tests/phase1_audit/_boot.py", "共享 import 引导模块，非可运行脚本"),
     ("tests/phase1_audit/check_shim.py",
      "依赖已删除的 SME 测试替身（sme_shim/），仅用于验证替身本身"),

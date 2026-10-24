@@ -1,0 +1,63 @@
+套件                     阶段              下限  类型         路径
+phase2-e2e             Phase 2          0  assert     project/tests/test_phase2_e2e.py
+malicious-host         Phase 3.0        0  assert     project/tests/test_malicious_host.py
+brc                    Phase 3.1        0  assert     project/tests/test_phase3_brc.py
+cprf                   Phase 3.2        0  assert     project/tests/test_phase3_cprf.py
+phase42-scalar         Phase 4.2        0  assert     project/tests/test_phase42_scalar.py
+phase43-sme-counter    Phase 4.3        0  assert     project/tests/test_phase43_sme_counter.py
+phase44-p1p2           Phase 4.4        0  assert     project/tests/test_phase44_p1p2.py
+phase5-lake            Phase 5         85  assert     project/tests/test_phase5_lake.py
+phase61-split          Phase 6.1       40  assert     project/tests/test_phase61_split.py
+phase7-argo            Phase 7          9  assert     project/tests/test_phase7_argo.py
+phase8-multiclient     Phase 8         48  assert     project/tests/test_phase8_multiclient.py
+phase81-persist        Phase 8.1       46  assert     project/tests/test_phase81_multiclient_persist.py
+phase81-a3-lake        Phase 8.1/A3    42  assert     project/tests/test_phase81_a3_lake_multiclient.py
+remediation-s4s5       整改              15  assert     project/tests/test_protocol_remediation_20261020.py
+protocol-insert        整改              26  assert     project/tests/test_protocol_insert_20261021.py
+protocol-followup      整改              28  assert     project/tests/test_protocol_followup_20261021.py
+protocol-random-id     整改              13  assert     project/tests/test_random_record_id_20261021.py
+protocol-batch         优化              13  assert     project/tests/test_protocol_batch_20261023.py
+protocol-sessions      整改               8  assert     project/tests/test_protocol_sessions_20261023.py
+sme-behavior           Phase 1         65  assert     tests/phase1/sme_tests.py
+cross-module           Phase 1         63  assert     tests/phase1/integration_tests.py
+diag-s1-crypto         Phase 1 诊断       0  diagnostic tests/phase1_audit/s1_crypto.py
+diag-s1b-crypto        Phase 1 诊断       0  diagnostic tests/phase1_audit/s1b_crypto_followup.py
+diag-s2-sym            Phase 1 诊断       0  diagnostic tests/phase1_audit/s2_sym.py
+diag-s3-brc            Phase 1 诊断       0  diagnostic tests/phase1_audit/s3_brc.py
+diag-s4b-hang          Phase 1 诊断       0  diagnostic tests/phase1_audit/s4b_hang.py
+diag-s6-extra          Phase 1 诊断       0  diagnostic tests/phase1_audit/s6_extra.py
+diag-s7-prf            Phase 1 诊断       0  diagnostic tests/phase1_audit/s7_prf_collisions.py
+diag-s8-f1f2           Phase 1 诊断       0  diagnostic tests/phase1_audit/s8_f1f2_design.py
+diag-stress-pool       Phase 1 诊断       0  diagnostic tests/phase1_audit/stress_pool.py
+
+显式排除（不是遗漏）:
+  - git:6e646b3:archive/retired-20261024/project/tests/test_phase3_edb_block.py.txt
+      2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test
+  - git:6e646b3:archive/retired-20261024/project/tests/test_phase3_rebuild.py.txt
+      2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test
+  - git:6e646b3:archive/retired-20261024/project/tests/test_phase3_e2e.py.txt
+      2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test
+  - git:6e646b3:archive/retired-20261024/project/tests/test_phase413_identity.py.txt
+      2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test
+  - git:6e646b3:archive/retired-20261024/project/tests/test_phase62_integration.py.txt
+      2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test
+  - git:6e646b3:archive/retired-20261024/project/tests/test_phase623_rid.py.txt
+      2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test
+  - git:6e646b3:archive/retired-20261024/project/tests/test_phase82_edb_protocol.py.txt
+      2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test
+  - tests/phase1_audit/_boot.py
+      共享 import 引导模块，非可运行脚本
+  - tests/phase1_audit/check_shim.py
+      依赖已删除的 SME 测试替身（sme_shim/），仅用于验证替身本身
+  - tests/phase1_audit/crosscheck_lead_shim.py
+      依赖环境变量 LEAD_SHIM 指向的测试替身目录，该目录已随审计结束移除
+  - tests/phase1/hash_convention_check.py
+      一次性哈希约定检查脚本，已被 tests/phase1_audit/ 与 CPRF 套件覆盖
+  - tests/phase1_audit/superseded/s4_cprf.py
+      **历史探测脚本**：刻意触发已在 Phase 2 修复的 `L>=2` 守卫（当时无守卫）。其发现已记入 review/08 与 CPRF 套件（145 项）。当前代码上按设计报错，故不纳入门禁。
+  - tests/phase1_audit/superseded/s5_cross.py
+      **历史探测脚本**：刻意传入 `float` 探测当时缺失的类型守卫（现已修复）。其发现已记入 review/01/04 与 BRC/CPRF 套件。
+  - tests/phase1_audit/superseded/repro.py
+      **历史探测脚本**：复现 Phase 1 的 F1–F10 发现；其中多项已在 Phase 2 修复，脚本在当前代码上按设计抛错。发现清单见 review/01。
+  - tests/phase1_audit/superseded/battery.py
+      **历史探测脚本**：为已删除的 **shim** 编写（使用 shim 私有的 `_cell_point` API），在真实 coincurve 上无法运行。其 149 项 SME 执行级检查的结论见 review/02，现由 `sme-behavior`（65 项）+ `cross-module`（63 项）套件在**真后端**上守卫。
