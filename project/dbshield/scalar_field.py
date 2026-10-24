@@ -79,11 +79,11 @@ SME 侧的算术链（论文 Alg 2）：
     f = int(leaf256) mod F_SAFE,  leaf256 ← F1 的 256 位输出（GGM 叶子）
 
     * **不是对完整 [0, n) 的均匀分布**：`f` 被限制在 `[0, F_SAFE)`，
-      `F_SAFE = n − L` 比 `n` 小 `L = 2^16`；
-    * 相对损失：`L / n ≈ 2^16 / 2^256 = 2^-240` —— **可忽略**；
+      `F_SAFE = n − L` 比 `n` 小 `L = 2^32`；
+    * 相对损失：`L / n ≈ 2^32 / 2^256 = 2^-224` —— **可忽略**；
     * 取模偏置：`int(leaf) < 2^256`，`2^256 = n + δ`，`δ/n ≈ 2^-128`，
       故 `mod F_SAFE` 的偏置同样**可忽略**；
-    * 有效输出空间约 **256 − 2^-240 位**，即**实际仍是 256 位强度**；
+    * 输出空间仍接近 256 位；这不等同于底层群的安全强度。
     * **不得**声称"完全均匀"：严格说是"在 `[0, F_SAFE)` 上近似均匀"。
 
     另：`F1` 本身是 **GGM 受限 PRF**，其安全性来自 GGM 树（长度 `L_F1 = 2^12`），
@@ -107,9 +107,8 @@ N = ORDER
 ZP_PRIME = N
 
 #: `f` 的安全上界：保证 `c_T + 1 + f < n` 恒成立（推导见模块文档）。
-#: 依赖 `L`（F2 计数器域）；为避免循环导入，此处用局部常量 `_L`，
-#: 并在 `assert_safe_bound()` 里与 `cprf_adapter.COUNTER_SPACE` 交叉校验。
-_L = 1 << 16                      # COUNTER_SPACE
+#: `L` 从无依赖的共享参数模块导入，避免各层常量漂移。
+from .protocol_parameters import COUNTER_SPACE as _L
 F_SAFE = N - _L
 
 #: 标量域的合法区间（半开）：`[0, N)`；`f` 的合法区间：`[0, F_SAFE)`
@@ -240,10 +239,17 @@ def vector_index_for_f(f: int) -> int:
 #: 标量域协议版本。
 #:   v1 —— Phase 1–4.1.3：`ZP_PRIME` 为自造 4000 位素数（与论文不一致）
 #:   v2 —— Phase 4.2：`p := n := ORDER`，`f` 限制在 `[0, F_SAFE)`（与论文一致）
-SCALAR_DOMAIN_VERSION = 2
+SCALAR_DOMAIN_VERSION = 3
 
 #: 各版本的域参数（供迁移与拒绝逻辑使用）
 VERSION_SPECS: Dict[int, Dict[str, object]] = {
+    3: {
+        "name": "secp256k1-order-counter32",
+        "p_bits": N.bit_length(),
+        "consistent_with_paper": True,
+        "f_from_leaf_mod_n": True,
+        "note": "32-bit F2 counter domain; F_SAFE = n - 2^32. Rebuild old indexes explicitly.",
+    },
     1: {
         "name": "legacy-4000bit",
         "p_bits": 4000,
@@ -308,9 +314,9 @@ class VersionStamp:
             "name": self.spec["name"],
             "p_bits": self.spec["p_bits"],
             "consistent_with_paper": self.spec["consistent_with_paper"],
-            "n": hex(N) if self.version == 2 else None,
-            "F_SAFE": hex(F_SAFE) if self.version == 2 else None,
-            "L": _L,
+            "n": hex(N) if self.version in (2, 3) else None,
+            "F_SAFE": hex(N - (1 << 16)) if self.version == 2 else (hex(F_SAFE) if self.version == 3 else None),
+            "L": (1 << 16) if self.version == 2 else _L,
         }
 
     def assert_compatible(self, other: "VersionStamp", *, where: str = "index") -> None:
@@ -428,7 +434,7 @@ def self_check() -> Dict[str, bool]:
     ver_ok = (check_version(1) == 1 and check_version(2) == 2)
     ver_bad = _raises(ProtocolVersionMismatch, check_version, 99)
     req_old = _raises(ProtocolVersionMismatch, require_current, 1)
-    req_cur = require_current(2) == 2
+    req_cur = require_current(CURRENT_VERSION) == CURRENT_VERSION
 
     return {
         "ZP_PRIME_equals_group_order": N_OK,

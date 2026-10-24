@@ -1,0 +1,11 @@
+{
+  "bytes": 1075316,
+  "downloaded_utc": "2026-10-23T13:31:55.872310+00:00",
+  "filename": "6902747_prof.nc",
+  "last_modified": "Mon, 13 Jun 2022 11:18:39 GMT",
+  "maximum_levels": 101,
+  "profiles": 146,
+  "response_url": "https://data-argo.ifremer.fr/dac/coriolis/6902747/6902747_prof.nc",
+  "sha256": "a15fe0226984b43eaf8c9c6190500995814651fbc3d34ae1df43b12248f54f63",
+  "url": "https://data-argo.ifremer.fr/dac/coriolis/6902747/6902747_prof.nc"
+}

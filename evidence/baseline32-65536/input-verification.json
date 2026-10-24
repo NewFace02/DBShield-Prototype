@@ -1,0 +1,7 @@
+{
+  "records": 65536,
+  "distinct": 65536,
+  "repeated": 0,
+  "record_id_hi": 4294967295,
+  "selected_observations_sha256": "d55cb8c40b7c34da249afd0c62a3f293a8e8a14d8b04988c008bdac913c2e8f6"
+}

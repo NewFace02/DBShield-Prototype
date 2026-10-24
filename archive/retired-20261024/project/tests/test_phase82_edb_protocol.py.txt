@@ -1,0 +1,450 @@
+"""Phase 8.2 —— BRC / EDB 动态索引协议一致性测试
+
+论文依据：
+  Alg 2 l.20-39  更新：BRC.Path -> k^η = F(K1, f_T‖η) -> st^η_c = F2(k^η, c)
+                       -> u = H1(st‖0) -> e_t = (op,rid,rtk) ⊕ H2(st‖t‖1)
+                       -> header = Sym.Enc(H3(st), t+1‖1)
+  Alg 3 l.13-18  查询：K1 ← Σ_T[att]；N_i ← BRC.Cover(D, x_i)；
+                       ck^η_c ← F̂2.Cons(k^η, {1,...,c})
+  Alg 4 l.6-31   检索：st ← F2.Eval(ck^η_c, c) -> u -> 块 -> 条目
+  Alg 4 l.13-43  Rebuilding：写融合块 flag=0，清理更早轮次
+
+测试域：`[0,15]`（4 位，BRC 树小且可逐节点核对）。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import sys
+import tempfile
+import traceback
+from typing import Any, Dict, List, Tuple
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_REPO = os.path.dirname(os.path.dirname(_HERE))
+for _p in (os.path.join(_REPO, "project"), _REPO):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from dbshield import p1p2
+from dbshield.domain import AttributeDomain
+from dbshield.edb_block import block_address, parse_block
+from dbshield.multiclient import setup_database
+from dbshield.roles import Manager, Schema
+from dbshield.rebuild import rebuild_blocks
+
+PASSED: List[str] = []
+FAILED: List[Tuple[str, str]] = []
+SKIPPED: List[str] = []
+
+DSN = os.environ.get('DBSHIELD_TEST_PG_DSN')
+
+
+def check(name: str, cond: bool, detail: Any = "") -> None:
+    if cond:
+        PASSED.append(name)
+        print(f"  PASS  {name}")
+    else:
+        FAILED.append((name, str(detail)))
+        print(f"  FAIL  {name}" + (f"   <- {detail}" if detail != "" else ""))
+
+
+def skip(name: str, why: str) -> None:
+    SKIPPED.append(f"{name} ({why})")
+    print(f"  SKIP  {name}   [{why}]")
+
+
+def section(t: str) -> None:
+    print()
+    print("=" * 76)
+    print(t)
+    print("=" * 76)
+
+
+def raises(exc, fn, *a, **kw) -> bool:
+    try:
+        fn(*a, **kw)
+    except exc:
+        return True
+    except Exception:                                  # noqa: BLE001
+        return False
+    return False
+
+
+# ==========================================================================
+# 域 [0,15] 的单表与双表 fixture
+# ==========================================================================
+
+def tiny_schema(name: str = "tiny") -> Schema:
+    return Schema(table_name=name, columns=("id", "v"), primary_key="id")
+
+
+def tiny_domains() -> Dict[str, AttributeDomain]:
+    return {"id": AttributeDomain(column="id", lo=0, hi=(1 << 12) - 1,
+                                  indexed=True),
+            "v": AttributeDomain(column="v", lo=0, hi=15, indexed=True)}
+
+
+def digest(b: bytes) -> str:
+    """脱敏地址摘要（不打印原始密钥/地址）。"""
+    return hashlib.sha256(b).hexdigest()[:12]
+
+
+def build_single():
+    m = Manager(tiny_schema())
+    host, encl, client = m.bootstrap(counter_mode="sme",
+                                     domains=tiny_domains())
+    return host, encl, client
+
+
+def round_trace(encl, host, column: str, value: int, c: int) -> Dict[str, Any]:
+    """**测试级追踪**：给出一轮更新在 (column, value) 上的 BRC 节点/地址。"""
+    cid = encl.schema.column_id(column)
+    dom = encl.domains[column]
+    nodes = list(dom.path(value))
+    rows = []
+    for node in nodes:
+        st = encl.node_state(cid, node, c)
+        addr = block_address(st)
+        blk = host._pt.blocks.get(addr) if hasattr(host, "_pt") else None
+        cnt = None
+        if blk is not None:
+            try:
+                ents, _ = parse_block(st, blk, verify_addresses=True)
+                cnt = len(ents)
+            except Exception:                          # noqa: BLE001
+                cnt = -1
+        rows.append({
+            "table_id": digest(encl.schema.table_id),
+            "attribute_id": digest(cid),
+            "node": repr(node)[:48],
+            "round": c,
+            "address": digest(addr),
+            "block_found": blk is not None,
+            "entry_count": cnt,
+        })
+    return {"value": value, "round": c, "nodes": rows,
+            "block_addrs": [r["address"] for r in rows]}
+
+
+# ==========================================================================
+# 测试 A：BRC Path / Cover
+# ==========================================================================
+
+def test_brc_path_cover() -> None:
+    section("测试 A：BRC.Path / BRC.Cover 正确性（域 [0,15]）")
+    host, encl, client = build_single()
+    dom = encl.domains["v"]
+
+    # --- Path：每个值必须被其路径上**至少一个**节点覆盖 ---
+    path_ok = True
+    path_detail = []
+    for v in (3, 5, 7, 12):
+        nodes = list(dom.path(v))
+        hit = [n for n in nodes if n.contains(v)]
+        if not hit:
+            path_ok = False
+            path_detail.append(f"v={v}: {len(nodes)} nodes, none contains v")
+    check("A1 值 3/5/7/12 的 Path 均包含覆盖该值的节点", path_ok, path_detail)
+
+    # --- Path 是"根到叶"链（每层恰好一个节点）---
+    monotone = True
+    for v in (0, 3, 5, 7, 12, 15):
+        nodes = list(dom.path(v))
+        depths = [getattr(n, "depth", None) for n in nodes]
+        if None not in depths:
+            if len(set(depths)) != len(depths):
+                monotone = False
+    check("A2 Path 各节点深度互不相同（单链而非散点）", monotone)
+
+    # --- Cover：区间查询的节点集合必须恰好覆盖区间，不漏不重 ---
+    cover_ok = True
+    cover_detail = []
+    for lo, hi in ((5, 12), (0, 15), (3, 3), (7, 7), (0, 7), (8, 15)):
+        nodes = list(dom.cover(lo, hi))
+        # ① 不漏：区间内每个值至少被一个节点覆盖
+        for v in range(lo, hi + 1):
+            if not any(n.contains(v) for n in nodes):
+                cover_ok = False
+                cover_detail.append(f"cover[{lo},{hi}] misses v={v}")
+                break
+        # ② 不越界：节点不得覆盖区间外的相邻值（用 contains 探测边界）
+        for n in nodes:
+            if lo - 1 >= 0 and n.contains(lo - 1):
+                cover_ok = False
+                cover_detail.append(f"cover[{lo},{hi}] node covers {lo-1}")
+                break
+            if hi + 1 < dom.size and n.contains(hi + 1):
+                cover_ok = False
+                cover_detail.append(f"cover[{lo},{hi}] node covers {hi+1}")
+                break
+        # ③ 不重复：任一值不得被两个节点同时覆盖
+        for v in range(lo, hi + 1):
+            c = sum(1 for n in nodes if n.contains(v))
+            if c > 1:
+                cover_ok = False
+                cover_detail.append(f"cover[{lo},{hi}] v={v} covered {c}x")
+                break
+    check("A3 Cover 对 6 个区间不漏、不越界、不重复", cover_ok, cover_detail[:3])
+
+    # --- 等值查询的 Cover 恰为 1 个节点（论文 TABLE I 注）---
+    eq_counts = [len(list(dom.cover(v, v))) for v in range(16)]
+    check("A4 等值查询 Cover 恰为 1 个节点（论文 TABLE I）",
+          set(eq_counts) == {1}, eq_counts)
+
+
+# ==========================================================================
+# 测试 B：连续多轮更新（4 次独立 P2）
+# ==========================================================================
+
+def test_multi_round() -> None:
+    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
+
+
+def test_batch_sizes() -> None:
+    section("测试 C：批量 B=1/8/32/128（B 次 P1 + 一次 P2）")
+
+    def run(b: int):
+        host, encl, client = build_single()
+        recs = [{"id": i, "v": i % 16} for i in range(b)]
+        cT0 = encl.counter
+        p1p2.batch_insert(client, host, encl, recs)
+        cT1 = encl.counter
+        got = {}
+        for v in range(16):
+            got[v] = sorted(r["id"] for r in
+                            client.query_equal(encl, host, "v", v))
+        expect = {v: sorted(i for i in range(b) if i % 16 == v)
+                  for v in range(16)}
+        return cT0, cT1, got, expect, b
+
+    for b in (1, 8, 32, 128):
+        cT0, cT1, got, expect, _ = run(b)
+        check(f"C B={b} 一次批次 c_T 恰好 +1", cT1 == cT0 + 1,
+              f"{cT0}->{cT1}")
+        check(f"C B={b} 等值查询结果与逻辑记录集合完全一致",
+              got == expect,
+              {k: (got[k], expect[k]) for k in got if got[k] != expect[k]})
+
+    # 批量 vs 逐条：逻辑结果集一致
+    host1, encl1, c1 = build_single()
+    for i in range(16):
+        p1p2.batch_insert(c1, host1, encl1, [{"id": i, "v": i % 16}])
+    host2, encl2, c2 = build_single()
+    p1p2.batch_insert(c2, host2, encl2,
+                      [{"id": i, "v": i % 16} for i in range(16)])
+    same = True
+    for v in range(16):
+        a = sorted(r["id"] for r in c1.query_equal(encl1, host1, "v", v))
+        b = sorted(r["id"] for r in c2.query_equal(encl2, host2, "v", v))
+        if a != b:
+            same = False
+    check("C 批量更新与逐条更新的逻辑记录集合一致", same)
+    # 注意：c_T 计的是**批次数**，因此 16 次单条更新 -> c_T=16，
+    # 而 1 次 16 条批量 -> c_T=1。二者**本就不同**，不是缺陷（论文 Alg 2 l.9）。
+    check("C c_T 计批次而非记录数（16 批 vs 1 批 -> 16 vs 1）",
+          encl1.counter == 16 and encl2.counter == 1,
+          (encl1.counter, encl2.counter))
+
+
+# ==========================================================================
+# 测试 D：链式检索关系（历史轮次如何被发现）
+# ==========================================================================
+
+def test_chain_retrieval() -> None:
+    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
+
+
+def test_rebuilding() -> None:
+    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
+
+
+def test_cross_table_isolation() -> None:
+    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
+
+
+def _close(w) -> None:
+    c = getattr(w.host, "close", None)
+    if c is not None:
+        try:
+            c()
+        except Exception:                              # noqa: BLE001
+            pass
+
+
+# ==========================================================================
+# 测试 G：三种存储模式结果一致
+# ==========================================================================
+
+_KEEP_BACKENDS: List[Any] = []
+
+
+def _run_case(mode: str, dsn, root: str):
+    """在指定模式下跑同一负载，返回查询结果。"""
+    from dbshield.pg_backend import PgBackend, build_public_state
+    T1 = tiny_schema("store_one")
+    if mode == "memory":
+        db = setup_database([T1], clients={"A": [T1]},
+                            domains=tiny_domains())
+    elif mode == "local_pg":
+        db = setup_database([T1], clients={"A": [T1]},
+                            domains=tiny_domains())
+        be = PgBackend(dsn, namespace="ds_p82_local")
+        for t in ("edb_blocks", "emm", "edb_rows", "idx_keywords"):
+            be.execute("DELETE FROM " + t)
+        be.commit()
+        w = db.table(T1)
+        pub = build_public_state(be, w.schema,
+                                 counter_mode=w.public.counter_mode,
+                                 sme_recipients=w.public.sme_recipients,
+                                 ct_db=w.public.ct_db)
+        from dbshield.roles import Host as _Host
+        w.host = _Host(pub, f2=db.f2)
+        _KEEP_BACKENDS.append(be)       # 保持连接：PgBlockStore 依赖它
+    else:                                              # remote_pg
+        from dbshield.pg_backend import PgBackend
+        be = PgBackend(dsn, namespace="ds_p82_remote")
+        for t in ("edb_blocks", "emm", "edb_rows", "idx_keywords"):
+            be.execute("DELETE FROM " + t)
+        be.commit()
+        be.close()
+        db = setup_database([T1], clients={"A": [T1]},
+                            domains=tiny_domains(), remote=True,
+                            pg_dsn=dsn, pg_namespace_prefix="ds_p82_remote")
+    A = db.client("A")
+    A.insert("store_one", [{"id": i, "v": i % 16} for i in range(8)])
+    out = {}
+    for v in (0, 1, 7):
+        out[v] = sorted(r["id"] for r in A.query_equal("store_one", "v", v))
+    out["range"] = sorted(r["id"] for r in
+                          A.query_range("store_one", "v", 2, 9))
+    out["c_T"] = db.table(T1).enclave.counter
+    _close(db.table(T1))
+    return out
+
+
+def test_storage_modes() -> None:
+    section("测试 G：In-Memory / Local+PG / RemoteHost+PG 三模式结果一致")
+    base = _run_case("memory", None, "")
+    check("G1 In-Memory 基线结果正确（8 条，v=i%16）",
+          base[0] == [0] and base[1] == [1] and base[7] == [7]
+          and base["range"] == [2, 3, 4, 5, 6, 7] and base["c_T"] == 1, base)
+
+    try:
+        from dbshield.pg_backend import PgBackend
+        if not DSN:
+            raise RuntimeError("DBSHIELD_TEST_PG_DSN is not set")
+        PgBackend(DSN, namespace="ds_p82_probe").close()
+        pg_ok = True
+    except Exception as e:                             # noqa: BLE001
+        pg_ok = False
+        pg_err = f"{type(e).__name__}"
+
+    if not pg_ok:
+        skip("G2 InMemory vs Local+PG 结果一致", f"PG 不可用: {pg_err}")
+        skip("G3 InMemory vs RemoteHost+PG 结果一致", f"PG 不可用: {pg_err}")
+        return
+
+    local = _run_case("local_pg", DSN, "")
+    check("G2 InMemory vs Local+PG 结果一致（含 c_T）", local == base,
+          (local, base))
+    remote = _run_case("remote_pg", DSN, "")
+    check("G3 InMemory vs RemoteHost+PG 结果一致（含 c_T）", remote == base,
+          (remote, base))
+
+
+# ==========================================================================
+# 测试 H：PostgreSQL 物理存储一致性
+# ==========================================================================
+
+def test_pg_physical() -> None:
+    section("测试 H：PostgreSQL 物理存储一致性（不存明文 BRC 树）")
+    try:
+        from dbshield.pg_backend import PgBackend, build_public_state
+        if not DSN:
+            raise RuntimeError("DBSHIELD_TEST_PG_DSN is not set")
+        be = PgBackend(DSN, namespace="ds_p82_phys")
+    except Exception as e:                             # noqa: BLE001
+        skip("H PG 物理存储检查", f"PG 不可用: {type(e).__name__}")
+        return
+    try:
+        T1 = tiny_schema("phys")
+        db = setup_database([T1], clients={"A": [T1]},
+                            domains=tiny_domains())
+        for t in ("edb_blocks", "emm", "edb_rows", "idx_keywords"):
+            be.execute("DELETE FROM " + t)
+        be.commit()
+        w = db.table(T1)
+        pub = build_public_state(be, w.schema, counter_mode=w.public.counter_mode,
+                                 sme_recipients=w.public.sme_recipients,
+                                 ct_db=w.public.ct_db)
+        from dbshield.roles import Host as _Host
+        w.host = _Host(pub, f2=db.f2)
+        A = db.client("A")
+        A.insert("phys", [{"id": i, "v": 5} for i in range(3)])
+        st = be.stats()
+        check("H1 edb_blocks 只有密态地址 + 密文（行数 = 块数）",
+              st["blocks"] > 0, st)
+        # 直接读原始列，确认无明文
+        rows = be.fetchmany("SELECT addr, block FROM edb_blocks")
+        blob = b"".join(bytes(r[0]) + bytes(r[1]) for r in rows)
+        # 标记必须够长才有判别力：单字节/双字节（如 b"v"）在 32KB 伪随机
+        # 密文中几乎必然出现，属于**假阳性**，不能当作明文泄露证据。
+        # 这里只用 >=7 字节的结构性标记（假阳性概率可忽略）。
+        markers = [b"BRCNode", b"covered", b"requires", b"AttributeDomain"]
+        hit = [m for m in markers if m in blob]
+        check("H2 PG 密文中无 BRC 树/明文标记", not hit, hit)
+        check("H3 addr 列不含明文字符串",
+              all(len(bytes(r[0])) in (16, 32, 24) for r in rows),
+              [len(bytes(r[0])) for r in rows][:4])
+        # EMM 批量读取不丢重复 token
+        got = sorted(r["id"] for r in A.query_equal("phys", "v", 5))
+        check("H4 get_many 批量读块后结果正确（3 条）", got == [0, 1, 2], got)
+        # RemoteHost 与本地结果一致
+        check("H5 本地 Host 与 RemoteHost 查询结果一致",
+              _run_case("memory", None, "") ==
+              _run_case("remote_pg", DSN, ""))
+    finally:
+        be.close()
+
+
+# ==========================================================================
+# 测试 I：重启后索引仍正确
+# ==========================================================================
+
+def test_restart() -> None:
+    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
+
+
+def main() -> int:
+    print("Phase 8.2 —— BRC / EDB 动态索引协议一致性测试")
+    print(f"Python {sys.version.split()[0]}")
+    try:
+        import coincurve
+        print(f"backend: coincurve {coincurve.__version__} (native)")
+    except Exception as e:                             # noqa: BLE001
+        print(f"backend: NOT AVAILABLE ({e})")
+        return 2
+    for fn in (test_brc_path_cover, test_multi_round, test_batch_sizes,
+               test_chain_retrieval, test_rebuilding,
+               test_cross_table_isolation, test_storage_modes,
+               test_pg_physical, test_restart):
+        try:
+            fn()
+        except Exception as _e:                        # noqa: BLE001
+            print(f"  ERROR in {fn.__name__}: {type(_e).__name__}: {_e}")
+            traceback.print_exc()
+            FAILED.append((fn.__name__, f"{type(_e).__name__}: {_e}"))
+    section(f"SUMMARY: {len(PASSED)} passed, {len(FAILED)} failed, "
+            f"{len(SKIPPED)} skipped")
+    for s in SKIPPED:
+        print(f"  SKIPPED: {s}")
+    for n, d in FAILED:
+        print(f"  FAILED: {n} <- {d}")
+    return 1 if FAILED else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

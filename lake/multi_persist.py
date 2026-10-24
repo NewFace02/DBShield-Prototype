@@ -18,7 +18,7 @@ from . import persist
 from .persist import StateCorrupted
 
 DATABASE_MAGIC = "DBSHIELD-MULTI"
-DATABASE_VERSION = 4
+DATABASE_VERSION = 5
 
 
 def _seal(path, document, passphrase, aad):
@@ -66,8 +66,10 @@ def save_database(root, db, passphrase, *, extra=None, table_extra=None):
             public = first.host.dump_public_state()
         else:
             public = first.public
+        declared = {t.hex():{c:persist._ser_domain(d) for c,d in db.tables[t].enclave.domains.items()} for t in order}
         persist.save_lake(str(root / "state"), public, first.secret, passphrase,
-                          extra={"extra": dict(extra or {}), "table_extra": dict(table_extra or {})})
+                          extra={"extra": dict(extra or {}), "table_extra": dict(table_extra or {}),
+                                 "domains": declared})
         credentials = {}
         for client_id, capability in db.clients.items():
             filename = client_id.encode().hex() + ".bin"
@@ -77,7 +79,7 @@ def save_database(root, db, passphrase, *, extra=None, table_extra=None):
         doc = dict(magic=DATABASE_MAGIC, format_version=DATABASE_VERSION,
                    table_order=[t.hex() for t in order],
                    schemas=[persist._ser_schema(db.tables[t].schema) for t in order],
-                   domains={t.hex():{c:persist._ser_domain(d) for c,d in db.tables[t].enclave.domains.items()} for t in order},
+                   domains=declared,
                    counter_mode=db.counter_mode, credentials=credentials)
         doc['storage_backend'] = 'postgresql' if getattr(first.host,'pg_mode',False) else 'memory'
         doc['pg_namespace'] = first.host.info.get('namespace') if doc['storage_backend']=='postgresql' else None
@@ -111,6 +113,8 @@ def load_database(root, passphrase, *, domains=None, remote=False, pg_dsn=None,
     loaded = persist.load_lake(str(root/'state'),passphrase,domains=declared[order[0]])
     if loaded is None:
         raise StateCorrupted("database manifest has no shared state")
+    if loaded.extra.get('domains') != doc['domains']:
+        raise StateCorrupted("domain configuration differs from authenticated checkpoint")
     base, public = loaded.secret, loaded.public
     if schemas != base.schemas:
         raise StateCorrupted('database manifest schemas differ from authenticated Manager schemas')

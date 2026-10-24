@@ -105,6 +105,7 @@ def deserialize_public_state(d: Mapping[str, Any]) -> PublicState:
 
     if d.get("protocol_format") != PROTOCOL_FORMAT:
         raise ValueError("legacy protocol format requires explicit migration")
+    scalar_field.require_current(d.get('version_stamp'), where='Host public state')
     sch_d = d["schema"]
     public = PublicState(schema=Schema(table_name=sch_d["table_name"],
                                        columns=tuple(sch_d["columns"]),

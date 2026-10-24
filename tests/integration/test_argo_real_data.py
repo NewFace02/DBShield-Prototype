@@ -16,12 +16,12 @@ class RealArgoDataTests(unittest.TestCase):
     def test_every_selected_row_maps_to_an_actual_unique_sample(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest = Path(directory)/'observations.jsonl'
-            sources, rows, info = prepare_data(DATA,10000,manifest)
+            sources, rows, info = prepare_data(DATA,RECORDS,manifest)
             proofs = [json.loads(line) for line in manifest.read_text().splitlines()]
             self.assertEqual(info['selected_observations_sha256'],hashlib.sha256(manifest.read_bytes()).hexdigest())
             self.assertEqual(info['repeated_observation_rows'],0)
-            self.assertEqual(len(rows),10000)
-            self.assertEqual(len({tuple(p['observation_key']) for p in proofs}),10000)
+            self.assertEqual(len(rows),RECORDS)
+            self.assertEqual(len({tuple(p['observation_key']) for p in proofs}),RECORDS)
             files = {s['filename']: netCDF4.Dataset(s['path']) for s in sources}
             epoch = datetime.datetime(1950,1,1,tzinfo=datetime.timezone.utc)
             try:
@@ -82,6 +82,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir',type=Path,required=True)
     parser.add_argument('--small-data-dir',type=Path,required=True)
-    args=parser.parse_args()
+    parser.add_argument('--records',type=int,default=10000)
+    args, tests=parser.parse_known_args()
     DATA,SMALL=args.data_dir,args.small_data_dir
-    unittest.main(argv=[__file__],verbosity=2)
+    RECORDS=args.records
+    unittest.main(argv=[__file__]+tests,verbosity=2)

@@ -22,11 +22,11 @@ from lake.schema import ocean_domains, validate_metadata
 SOURCE_URL = 'https://data-argo.ifremer.fr/dac/coriolis/6902746/6902746_prof.nc'
 
 
-def download(directory):
+def download(directory, source_url=SOURCE_URL):
     """Download the GDAC multi-cycle profile file, without rewriting its data."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / SOURCE_URL.rsplit('/', 1)[-1]
+    path = directory / source_url.rsplit('/', 1)[-1]
     receipt = directory / 'download.json'
     if path.exists() or receipt.exists():
         raise FileExistsError('Use a new directory; existing data is never replaced')
@@ -36,11 +36,11 @@ def download(directory):
         response_url = subprocess.check_output(['curl', '--fail', '--location', '--silent', '--show-error',
             '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '10', '--max-time', '90',
             '--retry', '2', '--output', str(body), '--dump-header', str(headers),
-            '--write-out', '%{url_effective}', SOURCE_URL], text=True)
+            '--write-out', '%{url_effective}', source_url], text=True)
         raw = body.read_bytes()
         header = headers.read_text().strip().split('\n\n')[-1].split('\n', 1)[1]
         parsed_headers = email.parser.Parser().parsestr(header)
-        info = dict(url=SOURCE_URL, response_url=response_url,
+        info = dict(url=source_url, response_url=response_url,
                     downloaded_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     last_modified=parsed_headers.get('Last-Modified'),
                     bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), filename=path.name)
@@ -59,19 +59,24 @@ def _string(value):
     return np.ma.filled(value, b' ').tobytes().decode('ascii').strip(' \x00')
 
 
+def benchmark_domains(count):
+    """New runs use the explicit 32-bit ID configuration; old evidence is retained."""
+    if not 20 <= count <= 65536:
+        raise ValueError('Benchmark supports 20..65536 distinct observations')
+    return ocean_domains(0, record_id_bits=32)
+
+
 def prepare_data(directory, count, manifest_path=None):
     import netCDF4
-    if not 20 <= count <= 16384:
-        raise ValueError('Use 20..16384 records for the existing ocean ID domain')
+    domains = benchmark_domains(count)
     directory = Path(directory)
     sources, observations = [], []
     excluded = collections.Counter()
     seen_files, seen_profiles, seen_samples = set(), set(), set()
     original_count = 0
-    receipt_path = directory / 'download.json'
-    receipt = json.loads(receipt_path.read_text()) if receipt_path.exists() else None
-    domains = ocean_domains(0)
-    for path in sorted(directory.glob('*.nc')):
+    for path in sorted(directory.rglob('*.nc')):
+        receipt_path = path.parent / 'download.json'
+        receipt = json.loads(receipt_path.read_text()) if receipt_path.exists() else None
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest in seen_files:
             excluded['identical_files'] += 1
@@ -144,7 +149,7 @@ def prepare_data(directory, count, manifest_path=None):
     if len(observations) < count:
         raise ValueError(f'Need {count} distinct measured observations; only {len(observations)} available; repetition is disabled')
     # Select an existing contiguous time window; never wrap timestamps or
-    # silently widen the project's configured attribute domains.
+    # silently widen the configured time/value domains.
     selected = None
     for start in range(len(observations) - count + 1):
         end = start + count
@@ -182,6 +187,7 @@ def prepare_data(directory, count, manifest_path=None):
         qc_policy='Primary profiles; PRES_QC, TEMP_QC and JULD_QC in {1,2}; raw PRES/TEMP; no QC=8',
         uniqueness_key='WMO + cycle + direction + raw PRES; repeated primary profiles skipped across files',
         selected_observations_sha256=hashlib.sha256(manifest).hexdigest(),
+        domains={name: dict(lo=d.lo, hi=d.hi) for name,d in domains.items()},
         timestamp_origin_unix_s=base, timestamp_last_unix_s=selected[-1]['unix_s'],
         pressure_encoding='PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion',
         temperature_encoding='TEMP degrees C * 1000; existing fixed() rounding')
@@ -190,5 +196,6 @@ def prepare_data(directory, count, manifest_path=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--download-dir', type=Path, required=True)
+    parser.add_argument('--source-url', default=SOURCE_URL)
     args = parser.parse_args()
-    print(json.dumps(download(args.download_dir), indent=2, sort_keys=True))
+    print(json.dumps(download(args.download_dir, args.source_url), indent=2, sort_keys=True))

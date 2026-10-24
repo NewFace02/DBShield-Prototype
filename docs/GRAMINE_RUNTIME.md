@@ -111,3 +111,7 @@ python -B tests/integration/profile_single.py \
 会话表视图由Manager从既有能力导出，重启时从认证加密凭据重新导出。原始 `insert_batch` 消息必须附带Client读到的公开 `counter_state`；服务端在同一协议锁内比较并执行P1/P2。SDK只对“尚未接受任何P1”的过期快照拒绝自动重构，其他异常不自动重试。底层P1/P2函数是内部接口，直接调用时由调用者负责授权和状态一致性。
 
 `profile_single`复用原单用户性能工作流，但仅为独立诊断：测试包装器测量Client/Lake、Enclave、Host/PG，并通过专用Manager响应取回方法调用次数与耗时。生产代码不安装这些探针；测试不输出密钥、f值、记录或查询答案。当前结果见 [修复后报告](../evidence/multiuser-fixed/README.md)，失败历史见 [修复前报告](../evidence/multiuser-10000/README.md)。
+
+四用户驱动还支持 `--query-concurrency 1`：上传仍为四人并发，查询按用户逐个执行；默认 `4` 同时查询。`diagnostic` 模式逐次记录等待全库锁、持锁执行及锁外耗时，`timing` 模式不加载这些探针。比较两种调度时使用不同的新输出目录，每次从空库重新摄入，保持每张表的查询顺序。
+
+65,536 条真实观测运行可将上述命令改为 `--data-dir evidence/scale-65536/source --records 65536`，每用户得到 16,384 条。历史运行使用 16 位编号/计数域；新版驱动显式使用 32 位编号，计数域也是 32 位，不能把新运行当作历史性能的相同条件复测。数据工具支持子目录中的多个官方 NetCDF 文件，继续按原始观测身份去重，绝不复制扩充。历史方法、实测结果及关键验收见 [SQL 优化与 65,536 条报告](../evidence/scale-65536/README.md)。

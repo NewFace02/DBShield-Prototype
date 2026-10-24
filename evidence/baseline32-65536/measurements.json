@@ -1,0 +1,534 @@
+{
+  "formal": {
+    "mode": "timing",
+    "records": 65536,
+    "users": 4,
+    "per_user": 16384,
+    "batch": 128,
+    "repeats": 2,
+    "production_source_unchanged": true,
+    "source_observations_sha256": "d55cb8c40b7c34da249afd0c62a3f293a8e8a14d8b04988c008bdac913c2e8f6",
+    "hardware_tee": false,
+    "query_concurrency": 4,
+    "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+    "upload_wall_s": {
+      "values": [
+        429.26874924800006,
+        433.98211252400006
+      ],
+      "median": 431.62543088600006,
+      "minimum": 429.26874924800006,
+      "maximum": 433.98211252400006
+    },
+    "rows_per_second": {
+      "values": [
+        152.66892853208398,
+        151.01083226414252
+      ],
+      "median": 151.83988039811325,
+      "minimum": 151.01083226414252,
+      "maximum": 152.66892853208398
+    },
+    "queries_wall_s": {
+      "values": [
+        46.867392118,
+        47.83807984800001
+      ],
+      "median": 47.352735983,
+      "minimum": 46.867392118,
+      "maximum": 47.83807984800001
+    },
+    "validation_passed": null
+  },
+  "query_medians": {
+    "equal": {
+      "samples": 8,
+      "median": 0.09094922800005634,
+      "minimum": 0.03776426299987179,
+      "maximum": 0.14880747200004407
+    },
+    "range": {
+      "samples": 8,
+      "median": 0.3472199395000075,
+      "minimum": 0.18350196200003666,
+      "maximum": 0.5456278730000577
+    },
+    "all_rows": {
+      "samples": 8,
+      "median": 17.91000215949998,
+      "minimum": 7.199609092000173,
+      "maximum": 28.055924871000116
+    },
+    "aggregate": {
+      "samples": 8,
+      "median": 21.737979480000035,
+      "minimum": 18.692917431999945,
+      "maximum": 25.85740957500002
+    }
+  },
+  "diagnostics": {
+    "concurrent": {
+      "queries_mean": {
+        "equal": {
+          "seconds": 0.0781888250000975,
+          "wait_s": 0.049459874629974365,
+          "service_s": 0.026836752891540527,
+          "outside_lock_s": 0.0018921974785826023
+        },
+        "range": {
+          "seconds": 0.32661687224992875,
+          "wait_s": 0.21194756031036377,
+          "service_s": 0.11363917589187622,
+          "outside_lock_s": 0.0010301360476887567
+        },
+        "all_rows": {
+          "seconds": 17.589758536499858,
+          "wait_s": 10.636811017990112,
+          "service_s": 6.862039744853973,
+          "outside_lock_s": 0.09090777365577196
+        },
+        "aggregate": {
+          "seconds": 21.440908507500012,
+          "wait_s": 16.915508270263672,
+          "service_s": 4.521053194999695,
+          "outside_lock_s": 0.004347042236645393
+        }
+      },
+      "upload_wall_s": 443.1325858490002,
+      "queries_wall_s": 46.17344666100007,
+      "worker": {
+        "HostRPC.init": {
+          "calls": 1,
+          "inclusive_s": 0.1749570369720459,
+          "exclusive_s": 0.1749570369720459
+        },
+        "HostRPC.counter_state": {
+          "calls": 1,
+          "inclusive_s": 0.0011339187622070312,
+          "exclusive_s": 0.0011339187622070312
+        },
+        "HostRPC.stats": {
+          "calls": 2,
+          "inclusive_s": 1.1129169464111328,
+          "exclusive_s": 1.1129169464111328
+        },
+        "Enclave.lock_wait": {
+          "calls": 2870,
+          "inclusive_s": 1005.3584775924683,
+          "exclusive_s": 1005.3584775924683
+        },
+        "Enclave.lock_held": {
+          "calls": 2870,
+          "inclusive_s": 464.65927267074585,
+          "exclusive_s": 3.458709239959717
+        },
+        "Enclave.P1": {
+          "calls": 65536,
+          "inclusive_s": 15.250832796096802,
+          "exclusive_s": 15.250832796096802
+        },
+        "Enclave.node_state": {
+          "calls": 1304407,
+          "inclusive_s": 135.1929349899292,
+          "exclusive_s": 135.1929349899292
+        },
+        "Enclave.index_entries": {
+          "calls": 1304407,
+          "inclusive_s": 68.7752513885498,
+          "exclusive_s": 68.7752513885498
+        },
+        "HostRPC.snapshot": {
+          "calls": 512,
+          "inclusive_s": 0.6083357334136963,
+          "exclusive_s": 0.6083357334136963
+        },
+        "HostRPC.apply_shift": {
+          "calls": 512,
+          "inclusive_s": 0.42435383796691895,
+          "exclusive_s": 0.42435383796691895
+        },
+        "HostRPC.apply_block_updates": {
+          "calls": 512,
+          "inclusive_s": 143.51446199417114,
+          "exclusive_s": 143.51446199417114
+        },
+        "HostRPC.apply_updates": {
+          "calls": 512,
+          "inclusive_s": 2.2482004165649414,
+          "exclusive_s": 2.2482004165649414
+        },
+        "HostRPC.adopt": {
+          "calls": 512,
+          "inclusive_s": 0.42264389991760254,
+          "exclusive_s": 0.42264389991760254
+        },
+        "HostRPC.release": {
+          "calls": 512,
+          "inclusive_s": 4.422286510467529,
+          "exclusive_s": 4.422286510467529
+        },
+        "Enclave.P2": {
+          "calls": 512,
+          "inclusive_s": 399.88625025749207,
+          "exclusive_s": 44.27778148651123
+        },
+        "HostRPC.search": {
+          "calls": 16,
+          "inclusive_s": 41.518595695495605,
+          "exclusive_s": 41.518595695495605
+        },
+        "Enclave.filter_rows": {
+          "calls": 8,
+          "inclusive_s": 0.0040683746337890625,
+          "exclusive_s": 0.0040683746337890625
+        },
+        "Enclave.query_plan": {
+          "calls": 8,
+          "inclusive_s": 45.5113422870636,
+          "exclusive_s": 4.540816307067871
+        }
+      },
+      "host": {
+        "Host.adopt": {
+          "calls": 512,
+          "exclusive_s": 0.049574794999898586,
+          "inclusive_s": 0.049574794999898586
+        },
+        "Host.after_delivery": {
+          "calls": 3093,
+          "exclusive_s": 0.038087132007149194,
+          "inclusive_s": 2.6107393890069943
+        },
+        "Host.apply_block_updates": {
+          "calls": 512,
+          "exclusive_s": 4.003991727996436,
+          "inclusive_s": 116.16279239200048
+        },
+        "Host.apply_shift": {
+          "calls": 512,
+          "exclusive_s": 0.07580973400081348,
+          "inclusive_s": 0.07580973400081348
+        },
+        "Host.apply_updates": {
+          "calls": 512,
+          "exclusive_s": 0.048496442996111,
+          "inclusive_s": 1.1223406289998366
+        },
+        "Host.counter_state": {
+          "calls": 1,
+          "exclusive_s": 8.679600000505161e-05,
+          "inclusive_s": 8.679600000505161e-05
+        },
+        "Host.init": {
+          "calls": 1,
+          "exclusive_s": 0.1736893439999676,
+          "inclusive_s": 0.1736893439999676
+        },
+        "Host.release": {
+          "calls": 512,
+          "exclusive_s": 0.012141786002530353,
+          "inclusive_s": 4.062309554003605
+        },
+        "Host.search": {
+          "calls": 16,
+          "exclusive_s": 39.5064372110005,
+          "inclusive_s": 39.5064372110005
+        },
+        "Host.snapshot": {
+          "calls": 512,
+          "exclusive_s": 0.15063327499819934,
+          "inclusive_s": 0.15063327499819934
+        },
+        "Host.stats": {
+          "calls": 3,
+          "exclusive_s": 1.444627273999913,
+          "inclusive_s": 1.444627273999913
+        },
+        "PostgreSQL.blocks_bulk": {
+          "calls": 528,
+          "exclusive_s": 114.64069423800356,
+          "inclusive_s": 114.64069423800356
+        },
+        "PostgreSQL.release_commit": {
+          "calls": 528,
+          "exclusive_s": 4.140926451001405,
+          "inclusive_s": 4.140926451001405
+        },
+        "PostgreSQL.rows_bulk": {
+          "calls": 512,
+          "exclusive_s": 1.0738441860037256,
+          "inclusive_s": 1.0738441860037256
+        }
+      }
+    },
+    "single": {
+      "queries_mean": {
+        "equal": {
+          "seconds": 0.022109924250003132,
+          "wait_s": 2.771615982055664e-05,
+          "service_s": 0.021178722381591797,
+          "outside_lock_s": 0.0009034857085907788
+        },
+        "range": {
+          "seconds": 0.11518813275017692,
+          "wait_s": 2.5987625122070312e-05,
+          "service_s": 0.11431771516799927,
+          "outside_lock_s": 0.0008444299570555813
+        },
+        "all_rows": {
+          "seconds": 6.530426051250174,
+          "wait_s": 3.635883331298828e-05,
+          "service_s": 6.452650189399719,
+          "outside_lock_s": 0.07773950301714194
+        },
+        "aggregate": {
+          "seconds": 4.509506081999916,
+          "wait_s": 3.62396240234375e-05,
+          "service_s": 4.506123602390289,
+          "outside_lock_s": 0.003346239985603461
+        }
+      },
+      "upload_wall_s": 442.04309138100007,
+      "queries_wall_s": 44.7102990049998,
+      "worker": {
+        "HostRPC.init": {
+          "calls": 1,
+          "inclusive_s": 0.15895795822143555,
+          "exclusive_s": 0.15895795822143555
+        },
+        "HostRPC.counter_state": {
+          "calls": 1,
+          "inclusive_s": 0.0015079975128173828,
+          "exclusive_s": 0.0015079975128173828
+        },
+        "HostRPC.stats": {
+          "calls": 2,
+          "inclusive_s": 1.0012869834899902,
+          "exclusive_s": 1.0012869834899902
+        },
+        "Enclave.lock_wait": {
+          "calls": 2758,
+          "inclusive_s": 853.27396941185,
+          "exclusive_s": 853.27396941185
+        },
+        "Enclave.lock_held": {
+          "calls": 2758,
+          "inclusive_s": 462.7606735229492,
+          "exclusive_s": 3.500319242477417
+        },
+        "Enclave.P1": {
+          "calls": 65536,
+          "inclusive_s": 15.364333152770996,
+          "exclusive_s": 15.364333152770996
+        },
+        "Enclave.node_state": {
+          "calls": 1304407,
+          "inclusive_s": 134.98331499099731,
+          "exclusive_s": 134.98331499099731
+        },
+        "Enclave.index_entries": {
+          "calls": 1304407,
+          "inclusive_s": 68.81175351142883,
+          "exclusive_s": 68.81175351142883
+        },
+        "HostRPC.snapshot": {
+          "calls": 512,
+          "inclusive_s": 0.6134116649627686,
+          "exclusive_s": 0.6134116649627686
+        },
+        "HostRPC.apply_shift": {
+          "calls": 512,
+          "inclusive_s": 0.4219021797180176,
+          "exclusive_s": 0.4219021797180176
+        },
+        "HostRPC.apply_block_updates": {
+          "calls": 512,
+          "inclusive_s": 143.34510159492493,
+          "exclusive_s": 143.34510159492493
+        },
+        "HostRPC.apply_updates": {
+          "calls": 512,
+          "inclusive_s": 2.2492001056671143,
+          "exclusive_s": 2.2492001056671143
+        },
+        "HostRPC.adopt": {
+          "calls": 512,
+          "inclusive_s": 0.42085909843444824,
+          "exclusive_s": 0.42085909843444824
+        },
+        "HostRPC.release": {
+          "calls": 512,
+          "inclusive_s": 4.485041618347168,
+          "exclusive_s": 4.485041618347168
+        },
+        "Enclave.P2": {
+          "calls": 512,
+          "inclusive_s": 399.5465180873871,
+          "exclusive_s": 44.215933322906494
+        },
+        "HostRPC.search": {
+          "calls": 16,
+          "inclusive_s": 39.90220046043396,
+          "exclusive_s": 39.90220046043396
+        },
+        "Enclave.filter_rows": {
+          "calls": 8,
+          "inclusive_s": 0.004390716552734375,
+          "exclusive_s": 0.004390716552734375
+        },
+        "Enclave.query_plan": {
+          "calls": 8,
+          "inclusive_s": 43.816665172576904,
+          "exclusive_s": 4.442911863327026
+        }
+      },
+      "host": {
+        "Host.adopt": {
+          "calls": 512,
+          "exclusive_s": 0.04884686099421742,
+          "inclusive_s": 0.04884686099421742
+        },
+        "Host.after_delivery": {
+          "calls": 3093,
+          "exclusive_s": 0.03766304399505316,
+          "inclusive_s": 2.193383590994472
+        },
+        "Host.apply_block_updates": {
+          "calls": 512,
+          "exclusive_s": 4.256455649002419,
+          "inclusive_s": 117.0568430329995
+        },
+        "Host.apply_shift": {
+          "calls": 512,
+          "exclusive_s": 0.07574199400141879,
+          "inclusive_s": 0.07574199400141879
+        },
+        "Host.apply_updates": {
+          "calls": 512,
+          "exclusive_s": 0.04877300399539308,
+          "inclusive_s": 1.1130913119982324
+        },
+        "Host.counter_state": {
+          "calls": 1,
+          "exclusive_s": 8.793300003162585e-05,
+          "inclusive_s": 8.793300003162585e-05
+        },
+        "Host.init": {
+          "calls": 1,
+          "exclusive_s": 0.15732264200005375,
+          "inclusive_s": 0.15732264200005375
+        },
+        "Host.release": {
+          "calls": 512,
+          "exclusive_s": 0.011563565991309588,
+          "inclusive_s": 4.131642026994086
+        },
+        "Host.search": {
+          "calls": 16,
+          "exclusive_s": 38.66576539599964,
+          "inclusive_s": 38.66576539599964
+        },
+        "Host.snapshot": {
+          "calls": 512,
+          "exclusive_s": 0.14892521499859868,
+          "inclusive_s": 0.14892521499859868
+        },
+        "Host.stats": {
+          "calls": 3,
+          "exclusive_s": 1.336978884000473,
+          "inclusive_s": 1.336978884000473
+        },
+        "PostgreSQL.blocks_bulk": {
+          "calls": 528,
+          "exclusive_s": 114.86975369599668,
+          "inclusive_s": 114.86975369599668
+        },
+        "PostgreSQL.release_commit": {
+          "calls": 528,
+          "exclusive_s": 4.206432696002594,
+          "inclusive_s": 4.206432696002594
+        },
+        "PostgreSQL.rows_bulk": {
+          "calls": 512,
+          "exclusive_s": 1.0643183080028393,
+          "inclusive_s": 1.0643183080028393
+        }
+      }
+    }
+  },
+  "audit": {
+    "checks": 77,
+    "passed": true,
+    "restart_exit_codes": [
+      0,
+      0
+    ],
+    "restart_status": {
+      "counters": {
+        "private_argo_1": 128,
+        "private_argo_2": 128,
+        "private_argo_3": 128,
+        "private_argo_4": 128
+      },
+      "pending_updates": 0,
+      "host": {
+        "blocks": 8316253,
+        "counter_mode": "sme",
+        "edb_rows": 0,
+        "emm": 65536,
+        "index_keys": 0,
+        "pg": {
+          "blocks": 8316253,
+          "blocks_bytes": 1634336768,
+          "edb_rows": 0,
+          "emm": 65536,
+          "index_rows": 0
+        },
+        "pg_namespace": "multi_1",
+        "storage": "postgresql"
+      },
+      "counter_invariant_errors": [],
+      "trusted_state_bytes": 4746,
+      "trusted_fields": [
+        "K0",
+        "commit_round",
+        "f1",
+        "f2",
+        "keys",
+        "last_p1_seq",
+        "pending_updates",
+        "registry",
+        "schema",
+        "schemas",
+        "sigma",
+        "sme_counter",
+        "stamp",
+        "table_counters",
+        "uc",
+        "update_counter"
+      ],
+      "enclave_fields": [
+        "_domains",
+        "_sc_emm",
+        "_st",
+        "_table_enclaves",
+        "search_count"
+      ],
+      "checkpoint_fields": [
+        "f2_L",
+        "format_version",
+        "keys",
+        "magic",
+        "schema_table_id",
+        "schemas",
+        "sigma",
+        "sme",
+        "table_counters",
+        "table_order",
+        "uc",
+        "update_counter"
+      ]
+    }
+  },
+  "source_hashes_unchanged": true
+}

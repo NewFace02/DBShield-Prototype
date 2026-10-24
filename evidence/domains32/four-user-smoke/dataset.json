@@ -1,0 +1,66 @@
+{
+  "data": {
+    "original_valid_observations": 14345,
+    "records": 128,
+    "eligible_distinct_observations": 14345,
+    "distinct_original_observations_used": 128,
+    "repeated_observation_rows": 0,
+    "expansion": "none; insufficient distinct input is rejected",
+    "unique_profiles_used": 2,
+    "platforms_used": [
+      "6902746"
+    ],
+    "excluded": {},
+    "qc_policy": "Primary profiles; PRES_QC, TEMP_QC and JULD_QC in {1,2}; raw PRES/TEMP; no QC=8",
+    "uniqueness_key": "WMO + cycle + direction + raw PRES; repeated primary profiles skipped across files",
+    "selected_observations_sha256": "85611ab4ee60b725e4685bdf99bb36ffbdca530ece690b474e91c245049abef8",
+    "domains": {
+      "record_id": {
+        "lo": 0,
+        "hi": 4294967295
+      },
+      "timestamp_s": {
+        "lo": 0,
+        "hi": 67108863
+      },
+      "depth_cm": {
+        "lo": 0,
+        "hi": 2097151
+      },
+      "temperature_milli_c": {
+        "lo": -5000,
+        "hi": 60535
+      },
+      "station_id": {
+        "lo": 0,
+        "hi": 63
+      }
+    },
+    "timestamp_origin_unix_s": 1499352540,
+    "timestamp_last_unix_s": 1499496540,
+    "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+    "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding"
+  },
+  "sources": [
+    {
+      "path": "evidence/gramine-real-10000/source/6902746_prof.nc",
+      "filename": "6902746_prof.nc",
+      "bytes": 1069316,
+      "sha256": "92a71e58b80e0f92371be9a04b9bb99cec17e469b6f9c830c554e9d68d1a730c",
+      "download": {
+        "bytes": 1069316,
+        "downloaded_utc": "2026-10-22T15:45:47.259293+00:00",
+        "filename": "6902746_prof.nc",
+        "last_modified": "Tue, 15 Mar 2022 16:54:07 GMT",
+        "maximum_levels": 110,
+        "profiles": 138,
+        "response_url": "https://data-argo.ifremer.fr/dac/coriolis/6902746/6902746_prof.nc",
+        "sha256": "92a71e58b80e0f92371be9a04b9bb99cec17e469b6f9c830c554e9d68d1a730c",
+        "url": "https://data-argo.ifremer.fr/dac/coriolis/6902746/6902746_prof.nc"
+      },
+      "valid": 14345
+    }
+  ],
+  "partition": "round-robin rows[i::4], no duplication",
+  "file_payload": "private per-user JSONL export, encrypted before storage"
+}

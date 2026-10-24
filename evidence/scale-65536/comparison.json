@@ -1,0 +1,2970 @@
+{
+  "after-audit": {
+    "summary": {
+      "mode": "audit",
+      "records": 10000,
+      "users": 4,
+      "per_user": 2500,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          58.6346187229999
+        ],
+        "median": 58.6346187229999,
+        "minimum": 58.6346187229999,
+        "maximum": 58.6346187229999
+      },
+      "rows_per_second": {
+        "values": [
+          170.54771085391945
+        ],
+        "median": 170.54771085391945,
+        "minimum": 170.54771085391945,
+        "maximum": 170.54771085391945
+      },
+      "queries_wall_s": {
+        "values": [
+          8.28301208400012
+        ],
+        "median": 8.28301208400012,
+        "minimum": 8.28301208400012,
+        "maximum": 8.28301208400012
+      },
+      "validation_passed": true
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.04056758500007618,
+          "minimum": 0.028958606000060172,
+          "maximum": 0.0541798930000823,
+          "mean": 0.04106841725007371,
+          "sum": 0.16427366900029483
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.0974927844999911,
+          "minimum": 0.04944812200005799,
+          "maximum": 0.14969708500007073,
+          "mean": 0.09853269400002773,
+          "sum": 0.3941307760001109
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 3.1122212719999425,
+          "minimum": 1.304566247999901,
+          "maximum": 4.720650878000015,
+          "mean": 3.06241491749995,
+          "sum": 12.2496596699998
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 2500.0,
+          "minimum": 2500,
+          "maximum": 2500,
+          "mean": 2500,
+          "sum": 10000
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 3.7393115145000593,
+          "minimum": 3.3583602930000325,
+          "maximum": 4.3551672710000275,
+          "mean": 3.7980376482500446,
+          "sum": 15.192150593000179
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    },
+    "checks": [
+      {
+        "passed": 69,
+        "total": 69,
+        "counters": {
+          "private_argo_1": 20,
+          "private_argo_2": 20,
+          "private_argo_3": 20,
+          "private_argo_4": 20
+        },
+        "host_rows": 10000
+      }
+    ],
+    "host_observer": {
+      "host_pid": 1343,
+      "requests": 502,
+      "responses": 502,
+      "test_passphrase_in_host_environment": false,
+      "operations": {
+        "init": 1,
+        "counter_state": 1,
+        "stats": 4,
+        "snapshot": 80,
+        "apply_shift": 80,
+        "apply_block_updates": 80,
+        "apply_updates": 80,
+        "adopt": 80,
+        "release": 80,
+        "search": 16
+      },
+      "request_fields": {
+        "init": [
+          "op",
+          "public"
+        ],
+        "counter_state": [
+          "op"
+        ],
+        "stats": [
+          "op"
+        ],
+        "snapshot": [
+          "op"
+        ],
+        "apply_shift": [
+          "delta_slots",
+          "op"
+        ],
+        "apply_block_updates": [
+          "op",
+          "updates"
+        ],
+        "apply_updates": [
+          "op",
+          "updates"
+        ],
+        "adopt": [
+          "ct_db",
+          "op"
+        ],
+        "release": [
+          "op",
+          "token"
+        ],
+        "search": [
+          "op",
+          "token"
+        ]
+      },
+      "forbidden_plaintext_fields": {}
+    }
+  },
+  "after-diagnostic": {
+    "summary": {
+      "mode": "diagnostic",
+      "records": 10000,
+      "users": 4,
+      "per_user": 2500,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          59.28821115799997
+        ],
+        "median": 59.28821115799997,
+        "minimum": 59.28821115799997,
+        "maximum": 59.28821115799997
+      },
+      "rows_per_second": {
+        "values": [
+          168.66759520455972
+        ],
+        "median": 168.66759520455972,
+        "minimum": 168.66759520455972,
+        "maximum": 168.66759520455972
+      },
+      "queries_wall_s": {
+        "values": [
+          8.439688828000044
+        ],
+        "median": 8.439688828000044,
+        "minimum": 8.439688828000044,
+        "maximum": 8.439688828000044
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.02215736800008017,
+          "minimum": 0.01074626099989473,
+          "maximum": 0.033382394000000204,
+          "mean": 0.022110847750013818,
+          "sum": 0.08844339100005527
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.013327956199645996,
+          "minimum": 3.1948089599609375e-05,
+          "maximum": 0.02473902702331543,
+          "mean": 0.012856721878051758,
+          "sum": 0.05142688751220703
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.007511019706726074,
+          "minimum": 0.007190227508544922,
+          "maximum": 0.009951114654541016,
+          "mean": 0.008040845394134521,
+          "sum": 0.032163381576538086
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0013160773306708506,
+          "minimum": 0.000763198255754105,
+          "maximum": 0.001457768994214348,
+          "mean": 0.0012132804778275386,
+          "sum": 0.004853121911310154
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.09577999599991927,
+          "minimum": 0.06334199999992052,
+          "maximum": 0.14297282999996241,
+          "mean": 0.09946870549993037,
+          "sum": 0.39787482199972146
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.06481826305389404,
+          "minimum": 0.02173614501953125,
+          "maximum": 0.10045480728149414,
+          "mean": 0.06295686960220337,
+          "sum": 0.2518274784088135
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.03693389892578125,
+          "minimum": 0.026903629302978516,
+          "maximum": 0.04084515571594238,
+          "mean": 0.03540414571762085,
+          "sum": 0.1416165828704834
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0009762240720192494,
+          "minimum": 0.0008054455738601973,
+          "maximum": 0.0016728670025258907,
+          "mean": 0.0011076901801061467,
+          "sum": 0.004430760720424587
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 2.759410650999939,
+          "minimum": 1.277794884000059,
+          "maximum": 4.391047965000098,
+          "mean": 2.796916037750009,
+          "sum": 11.187664151000035
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 1.712900996208191,
+          "minimum": 0.08220696449279785,
+          "maximum": 3.184990882873535,
+          "mean": 1.6732499599456787,
+          "sum": 6.692999839782715
+        },
+        "service_s": {
+          "n": 4,
+          "median": 1.0944530963897705,
+          "minimum": 1.0085442066192627,
+          "maximum": 1.1725680828094482,
+          "mean": 1.092504620552063,
+          "sum": 4.370018482208252
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.03100052622119165,
+          "minimum": 0.029155777249570747,
+          "maximum": 0.033488999317114576,
+          "mean": 0.031161457252267155,
+          "sum": 0.12464582900906862
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 2500.0,
+          "minimum": 2500,
+          "maximum": 2500,
+          "mean": 2500,
+          "sum": 10000
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 4.115127781999945,
+          "minimum": 3.872163118999879,
+          "maximum": 4.177709953999965,
+          "mean": 4.070032159249934,
+          "sum": 16.280128636999734
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 3.1262439489364624,
+          "minimum": 2.9347620010375977,
+          "maximum": 3.205267906188965,
+          "mean": 3.098129451274872,
+          "sum": 12.392517805099487
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.9609060287475586,
+          "minimum": 0.935035228729248,
+          "maximum": 1.0231268405914307,
+          "mean": 0.969993531703949,
+          "sum": 3.879974126815796
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0018373528846495901,
+          "minimum": 0.0015961100821186847,
+          "maximum": 0.0023658892330331582,
+          "mean": 0.0019091762711127558,
+          "sum": 0.007636705084451023
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    },
+    "worker_profile": {
+      "HostRPC.init": {
+        "calls": 1,
+        "inclusive_s": 0.1232919692993164,
+        "exclusive_s": 0.1232919692993164
+      },
+      "HostRPC.counter_state": {
+        "calls": 1,
+        "inclusive_s": 0.0008702278137207031,
+        "exclusive_s": 0.0008702278137207031
+      },
+      "HostRPC.stats": {
+        "calls": 2,
+        "inclusive_s": 0.12174582481384277,
+        "exclusive_s": 0.12174582481384277
+      },
+      "Enclave.lock_wait": {
+        "calls": 424,
+        "inclusive_s": 111.0978729724884,
+        "exclusive_s": 111.0978729724884
+      },
+      "Enclave.lock_held": {
+        "calls": 424,
+        "inclusive_s": 60.2842321395874,
+        "exclusive_s": 0.571699857711792
+      },
+      "Enclave.P1": {
+        "calls": 10000,
+        "inclusive_s": 2.4328837394714355,
+        "exclusive_s": 2.4328837394714355
+      },
+      "Enclave.node_state": {
+        "calls": 220897,
+        "inclusive_s": 14.719609260559082,
+        "exclusive_s": 14.719609260559082
+      },
+      "Enclave.index_entries": {
+        "calls": 220897,
+        "inclusive_s": 9.847123146057129,
+        "exclusive_s": 9.847123146057129
+      },
+      "HostRPC.snapshot": {
+        "calls": 80,
+        "inclusive_s": 0.11137723922729492,
+        "exclusive_s": 0.11137723922729492
+      },
+      "HostRPC.apply_shift": {
+        "calls": 80,
+        "inclusive_s": 0.07430791854858398,
+        "exclusive_s": 0.07430791854858398
+      },
+      "HostRPC.apply_block_updates": {
+        "calls": 80,
+        "inclusive_s": 15.873356819152832,
+        "exclusive_s": 15.873356819152832
+      },
+      "HostRPC.apply_updates": {
+        "calls": 80,
+        "inclusive_s": 0.35486936569213867,
+        "exclusive_s": 0.35486936569213867
+      },
+      "HostRPC.adopt": {
+        "calls": 80,
+        "inclusive_s": 0.0851898193359375,
+        "exclusive_s": 0.0851898193359375
+      },
+      "HostRPC.release": {
+        "calls": 80,
+        "inclusive_s": 1.2903246879577637,
+        "exclusive_s": 1.2903246879577637
+      },
+      "Enclave.P2": {
+        "calls": 80,
+        "inclusive_s": 48.869412660598755,
+        "exclusive_s": 6.513254404067993
+      },
+      "HostRPC.search": {
+        "calls": 16,
+        "inclusive_s": 7.674844264984131,
+        "exclusive_s": 7.674844264984131
+      },
+      "Enclave.filter_rows": {
+        "calls": 8,
+        "inclusive_s": 0.004326820373535156,
+        "exclusive_s": 0.004326820373535156
+      },
+      "Enclave.query_plan": {
+        "calls": 8,
+        "inclusive_s": 8.245924472808838,
+        "exclusive_s": 0.7310647964477539
+      }
+    },
+    "host_profile": {
+      "Host.adopt": {
+        "calls": 80,
+        "exclusive_s": 0.008744548000095165,
+        "inclusive_s": 0.008744548000095165
+      },
+      "Host.after_delivery": {
+        "calls": 501,
+        "exclusive_s": 0.0069787719965006545,
+        "inclusive_s": 0.3431306769971343
+      },
+      "Host.apply_block_updates": {
+        "calls": 80,
+        "exclusive_s": 0.4617200270004105,
+        "inclusive_s": 12.309675355000081
+      },
+      "Host.apply_shift": {
+        "calls": 80,
+        "exclusive_s": 0.012900475999231276,
+        "inclusive_s": 0.012900475999231276
+      },
+      "Host.apply_updates": {
+        "calls": 80,
+        "exclusive_s": 0.008354637998991166,
+        "inclusive_s": 0.17817299900025318
+      },
+      "Host.counter_state": {
+        "calls": 1,
+        "exclusive_s": 5.8101999911741586e-05,
+        "inclusive_s": 5.8101999911741586e-05
+      },
+      "Host.init": {
+        "calls": 1,
+        "exclusive_s": 0.12181546200008597,
+        "inclusive_s": 0.12181546200008597
+      },
+      "Host.release": {
+        "calls": 80,
+        "exclusive_s": 0.0029466860012234974,
+        "inclusive_s": 1.20907868000063
+      },
+      "Host.search": {
+        "calls": 16,
+        "exclusive_s": 7.477590794000207,
+        "inclusive_s": 7.477590794000207
+      },
+      "Host.snapshot": {
+        "calls": 80,
+        "exclusive_s": 0.026125489000833113,
+        "inclusive_s": 0.026125489000833113
+      },
+      "Host.stats": {
+        "calls": 3,
+        "exclusive_s": 0.19215283399989858,
+        "inclusive_s": 0.19215283399989858
+      },
+      "PostgreSQL.blocks_bulk": {
+        "calls": 96,
+        "exclusive_s": 12.12670865300015,
+        "inclusive_s": 12.12670865300015
+      },
+      "PostgreSQL.release_commit": {
+        "calls": 96,
+        "exclusive_s": 1.2635305739995601,
+        "inclusive_s": 1.2635305739995601
+      },
+      "PostgreSQL.rows_bulk": {
+        "calls": 80,
+        "exclusive_s": 0.16981836100126202,
+        "inclusive_s": 0.16981836100126202
+      }
+    }
+  },
+  "after-serial-diagnostic": {
+    "summary": {
+      "mode": "diagnostic",
+      "records": 10000,
+      "users": 4,
+      "per_user": 2500,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+      "hardware_tee": false,
+      "query_concurrency": 1,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          65.11540849799985
+        ],
+        "median": 65.11540849799985,
+        "minimum": 65.11540849799985,
+        "maximum": 65.11540849799985
+      },
+      "rows_per_second": {
+        "values": [
+          153.5734817713256
+        ],
+        "median": 153.5734817713256,
+        "minimum": 153.5734817713256,
+        "maximum": 153.5734817713256
+      },
+      "queries_wall_s": {
+        "values": [
+          9.044862749000004
+        ],
+        "median": 9.044862749000004,
+        "minimum": 9.044862749000004,
+        "maximum": 9.044862749000004
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.00908132699998987,
+          "minimum": 0.006899169999996957,
+          "maximum": 0.012240367000003971,
+          "mean": 0.009325547749995167,
+          "sum": 0.03730219099998067
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 3.0994415283203125e-05,
+          "minimum": 2.6226043701171875e-05,
+          "maximum": 6.008148193359375e-05,
+          "mean": 3.707408905029297e-05,
+          "sum": 0.00014829635620117188
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.007501482963562012,
+          "minimum": 0.005954742431640625,
+          "maximum": 0.011047840118408203,
+          "mean": 0.008001387119293213,
+          "sum": 0.03200554847717285
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.001327742847479385,
+          "minimum": 0.0009172478503387538,
+          "maximum": 0.0015756126213091193,
+          "mean": 0.0012870865416516608,
+          "sum": 0.005148346166606643
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.038326373500126465,
+          "minimum": 0.03369656399991072,
+          "maximum": 0.07354897699997309,
+          "mean": 0.045974572000034186,
+          "sum": 0.18389828800013674
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 3.4928321838378906e-05,
+          "minimum": 2.8133392333984375e-05,
+          "maximum": 0.00010180473327636719,
+          "mean": 4.9948692321777344e-05,
+          "sum": 0.00019979476928710938
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.03707146644592285,
+          "minimum": 0.03158903121948242,
+          "maximum": 0.07172012329101562,
+          "mean": 0.04436302185058594,
+          "sum": 0.17745208740234375
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0015132846377809983,
+          "minimum": 0.0011395533492759569,
+          "maximum": 0.002080283203667932,
+          "mean": 0.0015616014571264714,
+          "sum": 0.0062464058285058854
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 1.2730547315001104,
+          "minimum": 1.127921753999999,
+          "maximum": 1.584320089999892,
+          "mean": 1.314587826750028,
+          "sum": 5.258351307000112
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 3.8504600524902344e-05,
+          "minimum": 3.600120544433594e-05,
+          "maximum": 6.580352783203125e-05,
+          "mean": 4.470348358154297e-05,
+          "sum": 0.00017881393432617188
+        },
+        "service_s": {
+          "n": 4,
+          "median": 1.2329659461975098,
+          "minimum": 1.0835449695587158,
+          "maximum": 1.5473971366882324,
+          "mean": 1.274218499660492,
+          "sum": 5.096873998641968
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.04021904337992055,
+          "minimum": 0.03652367754398256,
+          "maximum": 0.04433673011999417,
+          "mean": 0.04032462360595446,
+          "sum": 0.16129849442381783
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 2500.0,
+          "minimum": 2500,
+          "maximum": 2500,
+          "mean": 2500,
+          "sum": 10000
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 0.8480065855001158,
+          "minimum": 0.7504087580000487,
+          "maximum": 1.116907652000009,
+          "mean": 0.8908323952500723,
+          "sum": 3.563329581000289
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 3.910064697265625e-05,
+          "minimum": 3.6716461181640625e-05,
+          "maximum": 4.291534423828125e-05,
+          "mean": 3.9458274841308594e-05,
+          "sum": 0.00015783309936523438
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.8463815450668335,
+          "minimum": 0.7486329078674316,
+          "maximum": 1.114734172821045,
+          "mean": 0.8890325427055359,
+          "sum": 3.5561301708221436
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.001660542679928767,
+          "minimum": 0.0015837290011404548,
+          "maximum": 0.0021367627177824033,
+          "mean": 0.001760394269695098,
+          "sum": 0.007041577078780392
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    },
+    "worker_profile": {
+      "HostRPC.init": {
+        "calls": 1,
+        "inclusive_s": 0.1129920482635498,
+        "exclusive_s": 0.1129920482635498
+      },
+      "HostRPC.counter_state": {
+        "calls": 1,
+        "inclusive_s": 0.0005497932434082031,
+        "exclusive_s": 0.0005497932434082031
+      },
+      "HostRPC.stats": {
+        "calls": 2,
+        "inclusive_s": 0.08967709541320801,
+        "exclusive_s": 0.08967709541320801
+      },
+      "Enclave.lock_wait": {
+        "calls": 428,
+        "inclusive_s": 97.87184619903564,
+        "exclusive_s": 97.87184619903564
+      },
+      "Enclave.lock_held": {
+        "calls": 428,
+        "inclusive_s": 65.24790549278259,
+        "exclusive_s": 0.6381914615631104
+      },
+      "Enclave.P1": {
+        "calls": 10000,
+        "inclusive_s": 2.78080153465271,
+        "exclusive_s": 2.78080153465271
+      },
+      "Enclave.node_state": {
+        "calls": 220897,
+        "inclusive_s": 15.570388078689575,
+        "exclusive_s": 15.570388078689575
+      },
+      "Enclave.index_entries": {
+        "calls": 220897,
+        "inclusive_s": 10.74574589729309,
+        "exclusive_s": 10.74574589729309
+      },
+      "HostRPC.snapshot": {
+        "calls": 80,
+        "inclusive_s": 0.12471199035644531,
+        "exclusive_s": 0.12471199035644531
+      },
+      "HostRPC.apply_shift": {
+        "calls": 80,
+        "inclusive_s": 0.08463597297668457,
+        "exclusive_s": 0.08463597297668457
+      },
+      "HostRPC.apply_block_updates": {
+        "calls": 80,
+        "inclusive_s": 17.441081523895264,
+        "exclusive_s": 17.441081523895264
+      },
+      "HostRPC.apply_updates": {
+        "calls": 80,
+        "inclusive_s": 0.3680152893066406,
+        "exclusive_s": 0.3680152893066406
+      },
+      "HostRPC.adopt": {
+        "calls": 80,
+        "inclusive_s": 0.08870553970336914,
+        "exclusive_s": 0.08870553970336914
+      },
+      "HostRPC.release": {
+        "calls": 80,
+        "inclusive_s": 1.2363898754119873,
+        "exclusive_s": 1.2363898754119873
+      },
+      "Enclave.P2": {
+        "calls": 80,
+        "inclusive_s": 52.97773504257202,
+        "exclusive_s": 7.318060874938965
+      },
+      "HostRPC.search": {
+        "calls": 16,
+        "inclusive_s": 8.15066146850586,
+        "exclusive_s": 8.15066146850586
+      },
+      "Enclave.filter_rows": {
+        "calls": 8,
+        "inclusive_s": 0.005078554153442383,
+        "exclusive_s": 0.005078554153442383
+      },
+      "Enclave.query_plan": {
+        "calls": 8,
+        "inclusive_s": 8.650921106338501,
+        "exclusive_s": 0.6954374313354492
+      }
+    },
+    "host_profile": {
+      "Host.adopt": {
+        "calls": 80,
+        "exclusive_s": 0.009371591000672197,
+        "inclusive_s": 0.009371591000672197
+      },
+      "Host.after_delivery": {
+        "calls": 501,
+        "exclusive_s": 0.007669025999803125,
+        "inclusive_s": 0.3442244489995119
+      },
+      "Host.apply_block_updates": {
+        "calls": 80,
+        "exclusive_s": 0.5162919579988738,
+        "inclusive_s": 13.437487664999253
+      },
+      "Host.apply_shift": {
+        "calls": 80,
+        "exclusive_s": 0.014537431999997352,
+        "inclusive_s": 0.014537431999997352
+      },
+      "Host.apply_updates": {
+        "calls": 80,
+        "exclusive_s": 0.008668151998108442,
+        "inclusive_s": 0.17317948699860608
+      },
+      "Host.counter_state": {
+        "calls": 1,
+        "exclusive_s": 5.7785999842963065e-05,
+        "inclusive_s": 5.7785999842963065e-05
+      },
+      "Host.init": {
+        "calls": 1,
+        "exclusive_s": 0.11143089100005454,
+        "inclusive_s": 0.11143089100005454
+      },
+      "Host.release": {
+        "calls": 80,
+        "exclusive_s": 0.0033737199992174283,
+        "inclusive_s": 1.155805486999725
+      },
+      "Host.search": {
+        "calls": 16,
+        "exclusive_s": 7.954133210999771,
+        "inclusive_s": 7.954133210999771
+      },
+      "Host.snapshot": {
+        "calls": 80,
+        "exclusive_s": 0.03169016600190844,
+        "inclusive_s": 0.03169016600190844
+      },
+      "Host.stats": {
+        "calls": 3,
+        "exclusive_s": 0.15129758900002344,
+        "inclusive_s": 0.15129758900002344
+      },
+      "PostgreSQL.blocks_bulk": {
+        "calls": 96,
+        "exclusive_s": 13.186123308000106,
+        "inclusive_s": 13.186123308000106
+      },
+      "PostgreSQL.release_commit": {
+        "calls": 96,
+        "exclusive_s": 1.2240595890004897,
+        "inclusive_s": 1.2240595890004897
+      },
+      "PostgreSQL.rows_bulk": {
+        "calls": 80,
+        "exclusive_s": 0.16451133500049764,
+        "inclusive_s": 0.16451133500049764
+      }
+    }
+  },
+  "after-timing": {
+    "summary": {
+      "mode": "timing",
+      "records": 10000,
+      "users": 4,
+      "per_user": 2500,
+      "batch": 128,
+      "repeats": 3,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          51.77230889899988,
+          53.89465545500002,
+          58.71917700499989
+        ],
+        "median": 53.89465545500002,
+        "minimum": 51.77230889899988,
+        "maximum": 58.71917700499989
+      },
+      "rows_per_second": {
+        "values": [
+          193.15344848746307,
+          185.5471551970421,
+          170.30211440375786
+        ],
+        "median": 185.5471551970421,
+        "minimum": 170.30211440375786,
+        "maximum": 193.15344848746307
+      },
+      "queries_wall_s": {
+        "values": [
+          7.805423861000008,
+          6.97807547299999,
+          6.955668705000107
+        ],
+        "median": 6.97807547299999,
+        "minimum": 6.955668705000107,
+        "maximum": 7.805423861000008
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 12,
+          "median": 0.046145258500018826,
+          "minimum": 0.026443669999935082,
+          "maximum": 0.12579476999985673,
+          "mean": 0.05648357933332212,
+          "sum": 0.6778029519998654
+        },
+        "result_rows": {
+          "n": 12,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 12
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 12,
+          "median": 0.10023151049995249,
+          "minimum": 0.05191891000004034,
+          "maximum": 0.14037030700001196,
+          "mean": 0.09921009916668784,
+          "sum": 1.1905211900002541
+        },
+        "result_rows": {
+          "n": 12,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 300
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 12,
+          "median": 2.5584408724998866,
+          "minimum": 1.055101139000044,
+          "maximum": 4.340774550000106,
+          "mean": 2.568303729416641,
+          "sum": 30.819644752999693
+        },
+        "result_rows": {
+          "n": 12,
+          "median": 2500.0,
+          "minimum": 2500,
+          "maximum": 2500,
+          "mean": 2500,
+          "sum": 30000
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 12,
+          "median": 3.4137257905000524,
+          "minimum": 2.781380537000132,
+          "maximum": 4.0687747800000125,
+          "mean": 3.412507729166691,
+          "sum": 40.950092750000294
+        },
+        "result_rows": {
+          "n": 12,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 12
+        }
+      }
+    }
+  },
+  "before-diagnostic": {
+    "summary": {
+      "mode": "diagnostic",
+      "records": 10000,
+      "users": 4,
+      "per_user": 2500,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          71.24439014199993
+        ],
+        "median": 71.24439014199993,
+        "minimum": 71.24439014199993,
+        "maximum": 71.24439014199993
+      },
+      "rows_per_second": {
+        "values": [
+          140.36192856825102
+        ],
+        "median": 140.36192856825102,
+        "minimum": 140.36192856825102,
+        "maximum": 140.36192856825102
+      },
+      "queries_wall_s": {
+        "values": [
+          7.5232475700000805
+        ],
+        "median": 7.5232475700000805,
+        "minimum": 7.5232475700000805,
+        "maximum": 7.5232475700000805
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.018143001999987973,
+          "minimum": 0.00883321599997089,
+          "maximum": 0.02739922299997488,
+          "mean": 0.01812961074998043,
+          "sum": 0.07251844299992172
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.010256528854370117,
+          "minimum": 3.409385681152344e-05,
+          "maximum": 0.01996016502380371,
+          "mean": 0.010126829147338867,
+          "sum": 0.04050731658935547
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.0063599348068237305,
+          "minimum": 0.005661964416503906,
+          "maximum": 0.007962942123413086,
+          "mean": 0.006586194038391113,
+          "sum": 0.026344776153564453
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0015265383387941256,
+          "minimum": 0.0008361800197462799,
+          "maximum": 0.0017770935596672643,
+          "mean": 0.0014165875642504488,
+          "sum": 0.005666350257001795
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.09907570650005937,
+          "minimum": 0.038962311999966914,
+          "maximum": 0.15575787600005242,
+          "mean": 0.09821790025003452,
+          "sum": 0.39287160100013807
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.04708302021026611,
+          "minimum": 0.018043994903564453,
+          "maximum": 0.12106919288635254,
+          "mean": 0.058319807052612305,
+          "sum": 0.23327922821044922
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.03536581993103027,
+          "minimum": 0.019761085510253906,
+          "maximum": 0.06461524963378906,
+          "mean": 0.03877699375152588,
+          "sum": 0.15510797500610352
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0011559109089489539,
+          "minimum": 0.0009316353141457512,
+          "maximum": 0.0012409406515416777,
+          "mean": 0.0011210994458963341,
+          "sum": 0.004484397783585337
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 2.7901293594999856,
+          "minimum": 1.0954956059999859,
+          "maximum": 4.372710839999968,
+          "mean": 2.7621162912499813,
+          "sum": 11.048465164999925
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 1.5757849216461182,
+          "minimum": 0.1116940975189209,
+          "maximum": 3.288952112197876,
+          "mean": 1.6380540132522583,
+          "sum": 6.552216053009033
+        },
+        "service_s": {
+          "n": 4,
+          "median": 1.1116820573806763,
+          "minimum": 0.9499990940093994,
+          "maximum": 1.1786742210388184,
+          "mean": 1.0880093574523926,
+          "sum": 4.35203742980957
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.033404009718708494,
+          "minimum": 0.030677692188078254,
+          "maximum": 0.04672597055582628,
+          "mean": 0.03605292054533038,
+          "sum": 0.14421168218132152
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 2500.0,
+          "minimum": 2500,
+          "maximum": 2500,
+          "mean": 2500,
+          "sum": 10000
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 3.472412775999942,
+          "minimum": 2.967027710000025,
+          "maximum": 4.144029223999951,
+          "mean": 3.513970621499965,
+          "sum": 14.05588248599986
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 2.728360891342163,
+          "minimum": 2.2143800258636475,
+          "maximum": 3.403122901916504,
+          "mean": 2.7685561776161194,
+          "sum": 11.074224710464478
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.7450495958328247,
+          "minimum": 0.7004132270812988,
+          "maximum": 0.784318208694458,
+          "mean": 0.7437076568603516,
+          "sum": 2.9748306274414062
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0017274072770874227,
+          "minimum": 0.0014381272658283706,
+          "maximum": 0.0019342062739724497,
+          "mean": 0.0017067870234939164,
+          "sum": 0.006827148093975666
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    },
+    "worker_profile": {
+      "HostRPC.init": {
+        "calls": 1,
+        "inclusive_s": 0.14168405532836914,
+        "exclusive_s": 0.14168405532836914
+      },
+      "HostRPC.counter_state": {
+        "calls": 1,
+        "inclusive_s": 0.0006811618804931641,
+        "exclusive_s": 0.0006811618804931641
+      },
+      "HostRPC.stats": {
+        "calls": 2,
+        "inclusive_s": 0.08434104919433594,
+        "exclusive_s": 0.08434104919433594
+      },
+      "Enclave.lock_wait": {
+        "calls": 412,
+        "inclusive_s": 127.81115937232971,
+        "exclusive_s": 127.81115937232971
+      },
+      "Enclave.lock_held": {
+        "calls": 412,
+        "inclusive_s": 68.75585079193115,
+        "exclusive_s": 0.5494580268859863
+      },
+      "Enclave.P1": {
+        "calls": 10000,
+        "inclusive_s": 2.3995096683502197,
+        "exclusive_s": 2.3995096683502197
+      },
+      "Enclave.node_state": {
+        "calls": 220897,
+        "inclusive_s": 14.572648286819458,
+        "exclusive_s": 14.572648286819458
+      },
+      "Enclave.index_entries": {
+        "calls": 220897,
+        "inclusive_s": 9.769162893295288,
+        "exclusive_s": 9.769162893295288
+      },
+      "HostRPC.snapshot": {
+        "calls": 80,
+        "inclusive_s": 0.11127376556396484,
+        "exclusive_s": 0.11127376556396484
+      },
+      "HostRPC.apply_shift": {
+        "calls": 80,
+        "inclusive_s": 0.07727980613708496,
+        "exclusive_s": 0.07727980613708496
+      },
+      "HostRPC.apply_block_updates": {
+        "calls": 80,
+        "inclusive_s": 25.867666482925415,
+        "exclusive_s": 25.867666482925415
+      },
+      "HostRPC.apply_updates": {
+        "calls": 80,
+        "inclusive_s": 0.33446741104125977,
+        "exclusive_s": 0.33446741104125977
+      },
+      "HostRPC.adopt": {
+        "calls": 80,
+        "inclusive_s": 0.08078312873840332,
+        "exclusive_s": 0.08078312873840332
+      },
+      "HostRPC.release": {
+        "calls": 80,
+        "inclusive_s": 1.0817408561706543,
+        "exclusive_s": 1.0817408561706543
+      },
+      "Enclave.P2": {
+        "calls": 80,
+        "inclusive_s": 58.309800148010254,
+        "exclusive_s": 6.414777517318726
+      },
+      "HostRPC.search": {
+        "calls": 16,
+        "inclusive_s": 6.813934803009033,
+        "exclusive_s": 6.813934803009033
+      },
+      "Enclave.filter_rows": {
+        "calls": 8,
+        "inclusive_s": 0.0042378902435302734,
+        "exclusive_s": 0.0042378902435302734
+      },
+      "Enclave.query_plan": {
+        "calls": 8,
+        "inclusive_s": 7.324687242507935,
+        "exclusive_s": 0.6789102554321289
+      }
+    },
+    "host_profile": {
+      "Host.adopt": {
+        "calls": 80,
+        "exclusive_s": 0.008429666000211,
+        "inclusive_s": 0.008429666000211
+      },
+      "Host.after_delivery": {
+        "calls": 501,
+        "exclusive_s": 0.006583672998885959,
+        "inclusive_s": 0.5329556219987808
+      },
+      "Host.apply_block_updates": {
+        "calls": 80,
+        "exclusive_s": 0.45651489799956835,
+        "inclusive_s": 22.27934267199953
+      },
+      "Host.apply_shift": {
+        "calls": 80,
+        "exclusive_s": 0.01323442499972316,
+        "inclusive_s": 0.01323442499972316
+      },
+      "Host.apply_updates": {
+        "calls": 80,
+        "exclusive_s": 0.008126724999669932,
+        "inclusive_s": 0.14654081599985602
+      },
+      "Host.counter_state": {
+        "calls": 1,
+        "exclusive_s": 5.0645999976950407e-05,
+        "inclusive_s": 5.0645999976950407e-05
+      },
+      "Host.init": {
+        "calls": 1,
+        "exclusive_s": 0.14055449099998896,
+        "inclusive_s": 0.14055449099998896
+      },
+      "Host.release": {
+        "calls": 80,
+        "exclusive_s": 0.0027543359996116124,
+        "inclusive_s": 1.0023647259997688
+      },
+      "Host.search": {
+        "calls": 16,
+        "exclusive_s": 6.601548452999737,
+        "inclusive_s": 6.601548452999737
+      },
+      "Host.snapshot": {
+        "calls": 80,
+        "exclusive_s": 0.025800235000247085,
+        "inclusive_s": 0.025800235000247085
+      },
+      "Host.stats": {
+        "calls": 3,
+        "exclusive_s": 0.13953357800005506,
+        "inclusive_s": 0.13953357800005506
+      },
+      "PostgreSQL.blocks_bulk": {
+        "calls": 96,
+        "exclusive_s": 22.256922700999894,
+        "inclusive_s": 22.256922700999894
+      },
+      "PostgreSQL.release_commit": {
+        "calls": 96,
+        "exclusive_s": 1.0918874120001192,
+        "inclusive_s": 1.0918874120001192
+      },
+      "PostgreSQL.rows_bulk": {
+        "calls": 80,
+        "exclusive_s": 0.1384140910001861,
+        "inclusive_s": 0.1384140910001861
+      }
+    }
+  },
+  "before-timing": {
+    "summary": {
+      "mode": "timing",
+      "records": 10000,
+      "users": 4,
+      "per_user": 2500,
+      "batch": 128,
+      "repeats": 3,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "15641dd6b78f5612e094345a882d9de90376d32dd8d909209e6c708393bb3191",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          64.29710304500003,
+          68.33992148099998,
+          67.199196132
+        ],
+        "median": 67.199196132,
+        "minimum": 64.29710304500003,
+        "maximum": 68.33992148099998
+      },
+      "rows_per_second": {
+        "values": [
+          155.52800245138937,
+          146.3273557137496,
+          148.81130393817372
+        ],
+        "median": 148.81130393817372,
+        "minimum": 146.3273557137496,
+        "maximum": 155.52800245138937
+      },
+      "queries_wall_s": {
+        "values": [
+          7.852475043000027,
+          8.60921362900001,
+          10.34331407400009
+        ],
+        "median": 8.60921362900001,
+        "minimum": 7.852475043000027,
+        "maximum": 10.34331407400009
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 12,
+          "median": 0.04934226800000374,
+          "minimum": 0.023919866000028378,
+          "maximum": 0.07656602199995177,
+          "mean": 0.04909638483333841,
+          "sum": 0.5891566180000609
+        },
+        "result_rows": {
+          "n": 12,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 12
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 12,
+          "median": 0.09617526050001857,
+          "minimum": 0.0392780170000151,
+          "maximum": 0.15885060599998724,
+          "mean": 0.09808136583334696,
+          "sum": 1.1769763900001635
+        },
+        "result_rows": {
+          "n": 12,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 300
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 12,
+          "median": 3.3337857899999506,
+          "minimum": 1.1088266979999162,
+          "maximum": 6.42259065799999,
+          "mean": 3.394310523083334,
+          "sum": 40.73172627700001
+        },
+        "result_rows": {
+          "n": 12,
+          "median": 2500.0,
+          "minimum": 2500,
+          "maximum": 2500,
+          "mean": 2500,
+          "sum": 30000
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 12,
+          "median": 4.140176344999986,
+          "minimum": 2.9357912330000318,
+          "maximum": 6.532760454000027,
+          "mean": 4.261681921083337,
+          "sum": 51.140183053000044
+        },
+        "result_rows": {
+          "n": 12,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 12
+        }
+      }
+    }
+  },
+  "scale-audit": {
+    "summary": {
+      "mode": "audit",
+      "records": 65536,
+      "users": 4,
+      "per_user": 16384,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "d55cb8c40b7c34da249afd0c62a3f293a8e8a14d8b04988c008bdac913c2e8f6",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          368.3951029179998
+        ],
+        "median": 368.3951029179998,
+        "minimum": 368.3951029179998,
+        "maximum": 368.3951029179998
+      },
+      "rows_per_second": {
+        "values": [
+          177.89595866204417
+        ],
+        "median": 177.89595866204417,
+        "minimum": 177.89595866204417,
+        "maximum": 177.89595866204417
+      },
+      "queries_wall_s": {
+        "values": [
+          56.542914498999835
+        ],
+        "median": 56.542914498999835,
+        "minimum": 56.542914498999835,
+        "maximum": 56.542914498999835
+      },
+      "validation_passed": true
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.2610893354999462,
+          "minimum": 0.224318447999849,
+          "maximum": 0.29811566299986225,
+          "mean": 0.2611531954999009,
+          "sum": 1.0446127819996036
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.41379462499980946,
+          "minimum": 0.19566064799982996,
+          "maximum": 0.5463295700001254,
+          "mean": 0.39239486699989357,
+          "sum": 1.5695794679995743
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 23.429899988499983,
+          "minimum": 9.333390840999982,
+          "maximum": 36.74482932799992,
+          "mean": 23.234505036499968,
+          "sum": 92.93802014599987
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 16384.0,
+          "minimum": 16384,
+          "maximum": 16384,
+          "mean": 16384,
+          "sum": 65536
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 25.325236061500163,
+          "minimum": 18.951396707000185,
+          "maximum": 32.40033741800016,
+          "mean": 25.50055156200017,
+          "sum": 102.00220624800068
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    },
+    "checks": [
+      {
+        "passed": 69,
+        "total": 69,
+        "counters": {
+          "private_argo_1": 128,
+          "private_argo_2": 128,
+          "private_argo_3": 128,
+          "private_argo_4": 128
+        },
+        "host_rows": 65536
+      }
+    ],
+    "host_observer": {
+      "host_pid": 1655,
+      "requests": 3094,
+      "responses": 3094,
+      "test_passphrase_in_host_environment": false,
+      "operations": {
+        "init": 1,
+        "counter_state": 1,
+        "stats": 4,
+        "snapshot": 512,
+        "apply_shift": 512,
+        "apply_block_updates": 512,
+        "apply_updates": 512,
+        "adopt": 512,
+        "release": 512,
+        "search": 16
+      },
+      "request_fields": {
+        "init": [
+          "op",
+          "public"
+        ],
+        "counter_state": [
+          "op"
+        ],
+        "stats": [
+          "op"
+        ],
+        "snapshot": [
+          "op"
+        ],
+        "apply_shift": [
+          "delta_slots",
+          "op"
+        ],
+        "apply_block_updates": [
+          "op",
+          "updates"
+        ],
+        "apply_updates": [
+          "op",
+          "updates"
+        ],
+        "adopt": [
+          "ct_db",
+          "op"
+        ],
+        "release": [
+          "op",
+          "token"
+        ],
+        "search": [
+          "op",
+          "token"
+        ]
+      },
+      "forbidden_plaintext_fields": {}
+    }
+  },
+  "scale-diagnostic": {
+    "summary": {
+      "mode": "diagnostic",
+      "records": 65536,
+      "users": 4,
+      "per_user": 16384,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "d55cb8c40b7c34da249afd0c62a3f293a8e8a14d8b04988c008bdac913c2e8f6",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          384.15056404300003
+        ],
+        "median": 384.15056404300003,
+        "minimum": 384.15056404300003,
+        "maximum": 384.15056404300003
+      },
+      "rows_per_second": {
+        "values": [
+          170.59977554182169
+        ],
+        "median": 170.59977554182169,
+        "minimum": 170.59977554182169,
+        "maximum": 170.59977554182169
+      },
+      "queries_wall_s": {
+        "values": [
+          54.757348441999966
+        ],
+        "median": 54.757348441999966,
+        "minimum": 54.757348441999966,
+        "maximum": 54.757348441999966
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.15771043999984613,
+          "minimum": 0.12338008999995509,
+          "maximum": 0.18909843600022214,
+          "mean": 0.15697485149996737,
+          "sum": 0.6278994059998695
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.13256442546844482,
+          "minimum": 3.790855407714844e-05,
+          "maximum": 0.1661970615386963,
+          "mean": 0.10784095525741577,
+          "sum": 0.4313638210296631
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.02264690399169922,
+          "minimum": 0.02165508270263672,
+          "maximum": 0.12177896499633789,
+          "mean": 0.04718196392059326,
+          "sum": 0.18872785568237305
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0019845202086798963,
+          "minimum": 0.0012462917588891287,
+          "maximum": 0.0025923971115844324,
+          "mean": 0.0019519323219583384,
+          "sum": 0.007807729287833354
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.4496316239999487,
+          "minimum": 0.23836236899978758,
+          "maximum": 0.5624609819997204,
+          "mean": 0.42502164974985135,
+          "sum": 1.7000865989994054
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.2920985221862793,
+          "minimum": 0.06617999076843262,
+          "maximum": 0.4839508533477783,
+          "mean": 0.2835819721221924,
+          "sum": 1.1343278884887695
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.15371155738830566,
+          "minimum": 0.07733297348022461,
+          "maximum": 0.17706704139709473,
+          "mean": 0.14045578241348267,
+          "sum": 0.5618231296539307
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0009400174783422699,
+          "minimum": 0.0008783907283032022,
+          "maximum": 0.0011771551717174589,
+          "mean": 0.0009838952141763002,
+          "sum": 0.003935580856705201
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 21.477163273000087,
+          "minimum": 9.278937417999714,
+          "maximum": 33.04064416099982,
+          "mean": 21.318477031249927,
+          "sum": 85.2739081249997
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 13.116124868392944,
+          "minimum": 0.30957794189453125,
+          "maximum": 25.14931297302246,
+          "mean": 12.92278516292572,
+          "sum": 51.69114065170288
+        },
+        "service_s": {
+          "n": 4,
+          "median": 8.184440016746521,
+          "minimum": 7.73418402671814,
+          "maximum": 8.814976215362549,
+          "mean": 8.229510068893433,
+          "sum": 32.91804027557373
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.1646475530162661,
+          "minimum": 0.15438326074263387,
+          "maximum": 0.18104883094792967,
+          "mean": 0.16618179943077394,
+          "sum": 0.6647271977230957
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 16384.0,
+          "minimum": 16384,
+          "maximum": 16384,
+          "mean": 16384,
+          "sum": 65536
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 24.85741868650007,
+          "minimum": 20.963295834999826,
+          "maximum": 29.35426514799974,
+          "mean": 25.008099588999926,
+          "sum": 100.0323983559997
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 19.500091433525085,
+          "minimum": 15.901659965515137,
+          "maximum": 24.10033679008484,
+          "mean": 19.750544905662537,
+          "sum": 79.00217962265015
+        },
+        "service_s": {
+          "n": 4,
+          "median": 5.21890652179718,
+          "minimum": 5.057883977890015,
+          "maximum": 5.51566219329834,
+          "mean": 5.252839803695679,
+          "sum": 21.011359214782715
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.004734665503974611,
+          "minimum": 0.0037518915946748166,
+          "maximum": 0.005638295964217832,
+          "mean": 0.004714879641710468,
+          "sum": 0.01885951856684187
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    },
+    "worker_profile": {
+      "HostRPC.init": {
+        "calls": 1,
+        "inclusive_s": 0.18575835227966309,
+        "exclusive_s": 0.18575835227966309
+      },
+      "HostRPC.counter_state": {
+        "calls": 1,
+        "inclusive_s": 0.0006968975067138672,
+        "exclusive_s": 0.0006968975067138672
+      },
+      "HostRPC.stats": {
+        "calls": 2,
+        "inclusive_s": 1.8174686431884766,
+        "exclusive_s": 1.8174686431884766
+      },
+      "Enclave.lock_wait": {
+        "calls": 2818,
+        "inclusive_s": 822.7048768997192,
+        "exclusive_s": 822.7048768997192
+      },
+      "Enclave.lock_held": {
+        "calls": 2818,
+        "inclusive_s": 410.2515158653259,
+        "exclusive_s": 3.545654535293579
+      },
+      "Enclave.P1": {
+        "calls": 65536,
+        "inclusive_s": 15.308080911636353,
+        "exclusive_s": 15.308080911636353
+      },
+      "Enclave.node_state": {
+        "calls": 1296215,
+        "inclusive_s": 83.90264749526978,
+        "exclusive_s": 83.90264749526978
+      },
+      "Enclave.index_entries": {
+        "calls": 1296215,
+        "inclusive_s": 60.37271308898926,
+        "exclusive_s": 60.37271308898926
+      },
+      "HostRPC.snapshot": {
+        "calls": 512,
+        "inclusive_s": 0.6404426097869873,
+        "exclusive_s": 0.6404426097869873
+      },
+      "HostRPC.apply_shift": {
+        "calls": 512,
+        "inclusive_s": 0.44739818572998047,
+        "exclusive_s": 0.44739818572998047
+      },
+      "HostRPC.apply_block_updates": {
+        "calls": 512,
+        "inclusive_s": 139.8513765335083,
+        "exclusive_s": 139.8513765335083
+      },
+      "HostRPC.apply_updates": {
+        "calls": 512,
+        "inclusive_s": 2.5175528526306152,
+        "exclusive_s": 2.5175528526306152
+      },
+      "HostRPC.adopt": {
+        "calls": 512,
+        "inclusive_s": 0.4800832271575928,
+        "exclusive_s": 0.4800832271575928
+      },
+      "HostRPC.release": {
+        "calls": 512,
+        "inclusive_s": 6.881386756896973,
+        "exclusive_s": 6.881386756896973
+      },
+      "Enclave.P2": {
+        "calls": 512,
+        "inclusive_s": 336.75257396698,
+        "exclusive_s": 41.6589732170105
+      },
+      "HostRPC.search": {
+        "calls": 16,
+        "inclusive_s": 50.00597906112671,
+        "exclusive_s": 50.00597906112671
+      },
+      "Enclave.filter_rows": {
+        "calls": 8,
+        "inclusive_s": 0.007938623428344727,
+        "exclusive_s": 0.007938623428344727
+      },
+      "Enclave.query_plan": {
+        "calls": 8,
+        "inclusive_s": 53.90535879135132,
+        "exclusive_s": 4.631288766860962
+      }
+    },
+    "host_profile": {
+      "Host.adopt": {
+        "calls": 512,
+        "exclusive_s": 0.05295251699817527,
+        "inclusive_s": 0.05295251699817527
+      },
+      "Host.after_delivery": {
+        "calls": 3093,
+        "exclusive_s": 0.04905019799934962,
+        "inclusive_s": 3.196381569001005
+      },
+      "Host.apply_block_updates": {
+        "calls": 512,
+        "exclusive_s": 4.427197234987943,
+        "inclusive_s": 112.07310353499724
+      },
+      "Host.apply_shift": {
+        "calls": 512,
+        "exclusive_s": 0.07885523999902944,
+        "inclusive_s": 0.07885523999902944
+      },
+      "Host.apply_updates": {
+        "calls": 512,
+        "exclusive_s": 0.05116505800742743,
+        "inclusive_s": 1.3562609610130494
+      },
+      "Host.counter_state": {
+        "calls": 1,
+        "exclusive_s": 8.548999994673068e-05,
+        "inclusive_s": 8.548999994673068e-05
+      },
+      "Host.init": {
+        "calls": 1,
+        "exclusive_s": 0.1831328489997759,
+        "inclusive_s": 0.1831328489997759
+      },
+      "Host.release": {
+        "calls": 512,
+        "exclusive_s": 0.014979441996729292,
+        "inclusive_s": 6.460258423000596
+      },
+      "Host.search": {
+        "calls": 16,
+        "exclusive_s": 48.690521530999376,
+        "inclusive_s": 48.690521530999376
+      },
+      "Host.snapshot": {
+        "calls": 512,
+        "exclusive_s": 0.15401380499633888,
+        "inclusive_s": 0.15401380499633888
+      },
+      "Host.stats": {
+        "calls": 3,
+        "exclusive_s": 2.1646800939997775,
+        "inclusive_s": 2.1646800939997775
+      },
+      "PostgreSQL.blocks_bulk": {
+        "calls": 528,
+        "exclusive_s": 110.68839999800957,
+        "inclusive_s": 110.68839999800957
+      },
+      "PostgreSQL.release_commit": {
+        "calls": 528,
+        "exclusive_s": 6.550116654005251,
+        "inclusive_s": 6.550116654005251
+      },
+      "PostgreSQL.rows_bulk": {
+        "calls": 512,
+        "exclusive_s": 1.305095903005622,
+        "inclusive_s": 1.305095903005622
+      }
+    }
+  },
+  "scale-serial-diagnostic": {
+    "summary": {
+      "mode": "diagnostic",
+      "records": 65536,
+      "users": 4,
+      "per_user": 16384,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "d55cb8c40b7c34da249afd0c62a3f293a8e8a14d8b04988c008bdac913c2e8f6",
+      "hardware_tee": false,
+      "query_concurrency": 1,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          400.905177009
+        ],
+        "median": 400.905177009,
+        "minimum": 400.905177009,
+        "maximum": 400.905177009
+      },
+      "rows_per_second": {
+        "values": [
+          163.4700766124773
+        ],
+        "median": 163.4700766124773,
+        "minimum": 163.4700766124773,
+        "maximum": 163.4700766124773
+      },
+      "queries_wall_s": {
+        "values": [
+          54.7088514510001
+        ],
+        "median": 54.7088514510001,
+        "minimum": 54.7088514510001,
+        "maximum": 54.7088514510001
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.02466422950010383,
+          "minimum": 0.022444368999913422,
+          "maximum": 0.1612737229997947,
+          "mean": 0.058261637749978945,
+          "sum": 0.23304655099991578
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 3.504753112792969e-05,
+          "minimum": 3.1948089599609375e-05,
+          "maximum": 4.696846008300781e-05,
+          "mean": 3.725290298461914e-05,
+          "sum": 0.00014901161193847656
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.022522926330566406,
+          "minimum": 0.020215988159179688,
+          "maximum": 0.15924620628356934,
+          "mean": 0.05612701177597046,
+          "sum": 0.22450804710388184
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0020884905036382406,
+          "minimum": 0.0016447929592686705,
+          "maximum": 0.002567718317550316,
+          "mean": 0.002097373071023867,
+          "sum": 0.008389492284095468
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.12921292949999952,
+          "minimum": 0.07307291000006444,
+          "maximum": 0.15768107900021278,
+          "mean": 0.12229496200006906,
+          "sum": 0.48917984800027625
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 2.9087066650390625e-05,
+          "minimum": 2.6702880859375e-05,
+          "maximum": 3.2901763916015625e-05,
+          "mean": 2.944469451904297e-05,
+          "sum": 0.00011777877807617188
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.1282339096069336,
+          "minimum": 0.07205605506896973,
+          "maximum": 0.15676498413085938,
+          "mean": 0.12132221460342407,
+          "sum": 0.4852888584136963
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0009355996942304046,
+          "minimum": 0.0008417521989940724,
+          "maximum": 0.0010602592210489092,
+          "mean": 0.0009433027021259477,
+          "sum": 0.0037732108085037908
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 8.548053520499934,
+          "minimum": 8.100023095000324,
+          "maximum": 8.864386028999888,
+          "mean": 8.51512904125002,
+          "sum": 34.06051616500008
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 4.0411949157714844e-05,
+          "minimum": 3.814697265625e-05,
+          "maximum": 4.601478576660156e-05,
+          "mean": 4.124641418457031e-05,
+          "sum": 0.00016498565673828125
+        },
+        "service_s": {
+          "n": 4,
+          "median": 8.372358441352844,
+          "minimum": 7.935467004776001,
+          "maximum": 8.54137897491455,
+          "mean": 8.30539071559906,
+          "sum": 33.22156286239624
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.1782853291729225,
+          "minimum": 0.1592494667443134,
+          "maximum": 0.32296819185694403,
+          "mean": 0.2096970792367756,
+          "sum": 0.8387883169471024
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 16384.0,
+          "minimum": 16384,
+          "maximum": 16384,
+          "mean": 16384,
+          "sum": 65536
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 5.003061443499973,
+          "minimum": 4.843061496000246,
+          "maximum": 5.071277162000115,
+          "mean": 4.980115386250077,
+          "sum": 19.920461545000308
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 3.802776336669922e-05,
+          "minimum": 3.5762786865234375e-05,
+          "maximum": 4.00543212890625e-05,
+          "mean": 3.796815872192383e-05,
+          "sum": 0.0001518726348876953
+        },
+        "service_s": {
+          "n": 4,
+          "median": 4.9976935386657715,
+          "minimum": 4.840058088302612,
+          "maximum": 5.066859006881714,
+          "mean": 4.975576043128967,
+          "sum": 19.90230417251587
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.004521917402144027,
+          "minimum": 0.0029676449107682856,
+          "maximum": 0.005994020134494349,
+          "mean": 0.004501374962387672,
+          "sum": 0.018005499849550688
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    },
+    "worker_profile": {
+      "HostRPC.init": {
+        "calls": 1,
+        "inclusive_s": 0.21224403381347656,
+        "exclusive_s": 0.21224403381347656
+      },
+      "HostRPC.counter_state": {
+        "calls": 1,
+        "inclusive_s": 0.0013689994812011719,
+        "exclusive_s": 0.0013689994812011719
+      },
+      "HostRPC.stats": {
+        "calls": 2,
+        "inclusive_s": 3.6779184341430664,
+        "exclusive_s": 3.6779184341430664
+      },
+      "Enclave.lock_wait": {
+        "calls": 2908,
+        "inclusive_s": 736.2158885002136,
+        "exclusive_s": 736.2158885002136
+      },
+      "Enclave.lock_held": {
+        "calls": 2908,
+        "inclusive_s": 417.74428939819336,
+        "exclusive_s": 3.5588295459747314
+      },
+      "Enclave.P1": {
+        "calls": 65536,
+        "inclusive_s": 15.467281103134155,
+        "exclusive_s": 15.467281103134155
+      },
+      "Enclave.node_state": {
+        "calls": 1296215,
+        "inclusive_s": 83.88949203491211,
+        "exclusive_s": 83.88949203491211
+      },
+      "Enclave.index_entries": {
+        "calls": 1296215,
+        "inclusive_s": 60.479740381240845,
+        "exclusive_s": 60.479740381240845
+      },
+      "HostRPC.snapshot": {
+        "calls": 512,
+        "inclusive_s": 0.6448345184326172,
+        "exclusive_s": 0.6448345184326172
+      },
+      "HostRPC.apply_shift": {
+        "calls": 512,
+        "inclusive_s": 0.4443361759185791,
+        "exclusive_s": 0.4443361759185791
+      },
+      "HostRPC.apply_block_updates": {
+        "calls": 512,
+        "inclusive_s": 147.32956099510193,
+        "exclusive_s": 147.32956099510193
+      },
+      "HostRPC.apply_updates": {
+        "calls": 512,
+        "inclusive_s": 2.423809051513672,
+        "exclusive_s": 2.423809051513672
+      },
+      "HostRPC.adopt": {
+        "calls": 512,
+        "inclusive_s": 0.4777975082397461,
+        "exclusive_s": 0.4777975082397461
+      },
+      "HostRPC.release": {
+        "calls": 512,
+        "inclusive_s": 6.652294158935547,
+        "exclusive_s": 6.652294158935547
+      },
+      "Enclave.P2": {
+        "calls": 512,
+        "inclusive_s": 344.91095781326294,
+        "exclusive_s": 42.569092988967896
+      },
+      "HostRPC.search": {
+        "calls": 16,
+        "inclusive_s": 49.0816810131073,
+        "exclusive_s": 49.0816810131073
+      },
+      "Enclave.filter_rows": {
+        "calls": 8,
+        "inclusive_s": 0.007505893707275391,
+        "exclusive_s": 0.007505893707275391
+      },
+      "Enclave.query_plan": {
+        "calls": 8,
+        "inclusive_s": 53.10585618019104,
+        "exclusive_s": 4.718034029006958
+      }
+    },
+    "host_profile": {
+      "Host.adopt": {
+        "calls": 512,
+        "exclusive_s": 0.05490399499740306,
+        "inclusive_s": 0.05490399499740306
+      },
+      "Host.after_delivery": {
+        "calls": 3093,
+        "exclusive_s": 0.041743328000393376,
+        "inclusive_s": 3.105715329000759
+      },
+      "Host.apply_block_updates": {
+        "calls": 512,
+        "exclusive_s": 5.237694027994621,
+        "inclusive_s": 115.78239187599729
+      },
+      "Host.apply_shift": {
+        "calls": 512,
+        "exclusive_s": 0.08149353000726478,
+        "inclusive_s": 0.08149353000726478
+      },
+      "Host.apply_updates": {
+        "calls": 512,
+        "exclusive_s": 0.04993279600057576,
+        "inclusive_s": 1.2364782429931438
+      },
+      "Host.counter_state": {
+        "calls": 1,
+        "exclusive_s": 9.413399993718485e-05,
+        "inclusive_s": 9.413399993718485e-05
+      },
+      "Host.init": {
+        "calls": 1,
+        "exclusive_s": 0.209976615999949,
+        "inclusive_s": 0.209976615999949
+      },
+      "Host.release": {
+        "calls": 512,
+        "exclusive_s": 0.015681432997098455,
+        "inclusive_s": 6.203832377995241
+      },
+      "Host.search": {
+        "calls": 16,
+        "exclusive_s": 47.31041881800002,
+        "inclusive_s": 47.31041881800002
+      },
+      "Host.snapshot": {
+        "calls": 512,
+        "exclusive_s": 0.15145577699877322,
+        "inclusive_s": 0.15145577699877322
+      },
+      "Host.stats": {
+        "calls": 3,
+        "exclusive_s": 4.002701075999994,
+        "inclusive_s": 4.002701075999994
+      },
+      "PostgreSQL.blocks_bulk": {
+        "calls": 528,
+        "exclusive_s": 113.53125752900223,
+        "inclusive_s": 113.53125752900223
+      },
+      "PostgreSQL.release_commit": {
+        "calls": 528,
+        "exclusive_s": 6.265563264998946,
+        "inclusive_s": 6.265563264998946
+      },
+      "PostgreSQL.rows_bulk": {
+        "calls": 512,
+        "exclusive_s": 1.186545446992568,
+        "inclusive_s": 1.186545446992568
+      }
+    }
+  },
+  "scale-timing": {
+    "summary": {
+      "mode": "timing",
+      "records": 65536,
+      "users": 4,
+      "per_user": 16384,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "d55cb8c40b7c34da249afd0c62a3f293a8e8a14d8b04988c008bdac913c2e8f6",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          398.53691049300005
+        ],
+        "median": 398.53691049300005,
+        "minimum": 398.53691049300005,
+        "maximum": 398.53691049300005
+      },
+      "rows_per_second": {
+        "values": [
+          164.4414815153014
+        ],
+        "median": 164.4414815153014,
+        "minimum": 164.4414815153014,
+        "maximum": 164.4414815153014
+      },
+      "queries_wall_s": {
+        "values": [
+          60.47569974899989
+        ],
+        "median": 60.47569974899989,
+        "minimum": 60.47569974899989,
+        "maximum": 60.47569974899989
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.24688914600005774,
+          "minimum": 0.1906993129998682,
+          "maximum": 0.28846973100007745,
+          "mean": 0.24323683400001528,
+          "sum": 0.9729473360000611
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.43002405899994756,
+          "minimum": 0.23982562300011523,
+          "maximum": 0.5640269620000709,
+          "mean": 0.4159751757500203,
+          "sum": 1.6639007030000812
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 22.916410960500002,
+          "minimum": 9.581308086000035,
+          "maximum": 39.3591540970001,
+          "mean": 23.693321026000035,
+          "sum": 94.77328410400014
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 16384.0,
+          "minimum": 16384,
+          "maximum": 16384,
+          "mean": 16384,
+          "sum": 65536
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 29.29353534200004,
+          "minimum": 20.261676194999836,
+          "maximum": 35.450166169999875,
+          "mean": 28.57472826224995,
+          "sum": 114.2989130489998
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    }
+  },
+  "smoke-diagnostic-v2": {
+    "summary": {
+      "mode": "diagnostic",
+      "records": 128,
+      "users": 4,
+      "per_user": 32,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "85611ab4ee60b725e4685bdf99bb36ffbdca530ece690b474e91c245049abef8",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          1.2794757199999935
+        ],
+        "median": 1.2794757199999935,
+        "minimum": 1.2794757199999935,
+        "maximum": 1.2794757199999935
+      },
+      "rows_per_second": {
+        "values": [
+          100.04097615857896
+        ],
+        "median": 100.04097615857896,
+        "minimum": 100.04097615857896,
+        "maximum": 100.04097615857896
+      },
+      "queries_wall_s": {
+        "values": [
+          0.2172721210000077
+        ],
+        "median": 0.2172721210000077,
+        "minimum": 0.2172721210000077,
+        "maximum": 0.2172721210000077
+      },
+      "validation_passed": null
+    },
+    "queries": {
+      "equal": {
+        "seconds": {
+          "n": 4,
+          "median": 0.01165844700000207,
+          "minimum": 0.005115975999999023,
+          "maximum": 0.01685916099999929,
+          "mean": 0.011323007750000613,
+          "sum": 0.04529203100000245
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.0062056779861450195,
+          "minimum": 2.5987625122070312e-05,
+          "maximum": 0.012335062026977539,
+          "mean": 0.006193101406097412,
+          "sum": 0.02477240562438965
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.004089951515197754,
+          "minimum": 0.003259897232055664,
+          "maximum": 0.004257917404174805,
+          "mean": 0.003924429416656494,
+          "sum": 0.015697717666625977
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.001242628953676217,
+          "minimum": 0.0008780857564687494,
+          "maximum": 0.0014585640451656445,
+          "mean": 0.001205476927246707,
+          "sum": 0.004821907708986828
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      },
+      "range": {
+        "seconds": {
+          "n": 4,
+          "median": 0.0430771499999949,
+          "minimum": 0.02563091099999326,
+          "maximum": 0.06109326399999304,
+          "mean": 0.043219618749994027,
+          "sum": 0.1728784749999761
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.026014328002929688,
+          "minimum": 0.01110982894897461,
+          "maximum": 0.04553389549255371,
+          "mean": 0.027168095111846924,
+          "sum": 0.1086723804473877
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.014781951904296875,
+          "minimum": 0.013460874557495117,
+          "maximum": 0.01706719398498535,
+          "mean": 0.015022993087768555,
+          "sum": 0.06009197235107422
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.0009945544217444535,
+          "minimum": 0.0008764816425781419,
+          "maximum": 0.0012485317154471431,
+          "mean": 0.001028530550378548,
+          "sum": 0.004114122201514192
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 25.0,
+          "minimum": 25,
+          "maximum": 25,
+          "mean": 25,
+          "sum": 100
+        }
+      },
+      "all_rows": {
+        "seconds": {
+          "n": 4,
+          "median": 0.06366906100000591,
+          "minimum": 0.0628837419999968,
+          "maximum": 0.06626282799999217,
+          "mean": 0.0641211730000002,
+          "sum": 0.2564846920000008
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.028696537017822266,
+          "minimum": 0.020907878875732422,
+          "maximum": 0.03818774223327637,
+          "mean": 0.02912217378616333,
+          "sum": 0.11648869514465332
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.01613914966583252,
+          "minimum": 0.014704227447509766,
+          "maximum": 0.018429040908813477,
+          "mean": 0.01635289192199707,
+          "sum": 0.06541156768798828
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.018797676641966632,
+          "minimum": 0.011701928265495098,
+          "maximum": 0.025287147617930827,
+          "mean": 0.018646107291839797,
+          "sum": 0.07458442916735919
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 32.0,
+          "minimum": 32,
+          "maximum": 32,
+          "mean": 32,
+          "sum": 128
+        }
+      },
+      "aggregate": {
+        "seconds": {
+          "n": 4,
+          "median": 0.0730943225000047,
+          "minimum": 0.072798413000001,
+          "maximum": 0.07555961799999977,
+          "mean": 0.07363666900000254,
+          "sum": 0.29454667600001017
+        },
+        "wait_s": {
+          "n": 4,
+          "median": 0.05555832386016846,
+          "minimum": 0.04921102523803711,
+          "maximum": 0.057168006896972656,
+          "mean": 0.05437391996383667,
+          "sum": 0.21749567985534668
+        },
+        "service_s": {
+          "n": 4,
+          "median": 0.01695847511291504,
+          "minimum": 0.0157167911529541,
+          "maximum": 0.022972822189331055,
+          "mean": 0.01815164089202881,
+          "sum": 0.07260656356811523
+        },
+        "outside_lock_s": {
+          "n": 4,
+          "median": 0.001022531804814264,
+          "minimum": 0.0010018367805173511,
+          "maximum": 0.0013975321864023726,
+          "mean": 0.001111108144137063,
+          "sum": 0.004444432576548252
+        },
+        "result_rows": {
+          "n": 4,
+          "median": 1.0,
+          "minimum": 1,
+          "maximum": 1,
+          "mean": 1,
+          "sum": 4
+        }
+      }
+    },
+    "worker_profile": {
+      "HostRPC.init": {
+        "calls": 1,
+        "inclusive_s": 0.20877313613891602,
+        "exclusive_s": 0.20877313613891602
+      },
+      "HostRPC.counter_state": {
+        "calls": 1,
+        "inclusive_s": 0.0008051395416259766,
+        "exclusive_s": 0.0008051395416259766
+      },
+      "HostRPC.stats": {
+        "calls": 2,
+        "inclusive_s": 0.010757684707641602,
+        "exclusive_s": 0.010757684707641602
+      },
+      "Enclave.lock_wait": {
+        "calls": 36,
+        "inclusive_s": 1.9152538776397705,
+        "exclusive_s": 1.9152538776397705
+      },
+      "Enclave.lock_held": {
+        "calls": 36,
+        "inclusive_s": 1.16957426071167,
+        "exclusive_s": 0.016801834106445312
+      },
+      "Enclave.P1": {
+        "calls": 128,
+        "inclusive_s": 0.0281217098236084,
+        "exclusive_s": 0.0281217098236084
+      },
+      "Enclave.node_state": {
+        "calls": 4021,
+        "inclusive_s": 0.2609567642211914,
+        "exclusive_s": 0.2609567642211914
+      },
+      "Enclave.index_entries": {
+        "calls": 4021,
+        "inclusive_s": 0.13963055610656738,
+        "exclusive_s": 0.13963055610656738
+      },
+      "HostRPC.snapshot": {
+        "calls": 4,
+        "inclusive_s": 0.005276679992675781,
+        "exclusive_s": 0.005276679992675781
+      },
+      "HostRPC.apply_shift": {
+        "calls": 4,
+        "inclusive_s": 0.004041194915771484,
+        "exclusive_s": 0.004041194915771484
+      },
+      "HostRPC.apply_block_updates": {
+        "calls": 4,
+        "inclusive_s": 0.3630547523498535,
+        "exclusive_s": 0.3630547523498535
+      },
+      "HostRPC.apply_updates": {
+        "calls": 4,
+        "inclusive_s": 0.00961613655090332,
+        "exclusive_s": 0.00961613655090332
+      },
+      "HostRPC.adopt": {
+        "calls": 4,
+        "inclusive_s": 0.004071712493896484,
+        "exclusive_s": 0.004071712493896484
+      },
+      "HostRPC.release": {
+        "calls": 4,
+        "inclusive_s": 0.033709049224853516,
+        "exclusive_s": 0.033709049224853516
+      },
+      "Enclave.P2": {
+        "calls": 4,
+        "inclusive_s": 0.9196798801422119,
+        "exclusive_s": 0.09932303428649902
+      },
+      "HostRPC.search": {
+        "calls": 16,
+        "inclusive_s": 0.18491220474243164,
+        "exclusive_s": 0.18491220474243164
+      },
+      "Enclave.filter_rows": {
+        "calls": 8,
+        "inclusive_s": 0.004049062728881836,
+        "exclusive_s": 0.004049062728881836
+      },
+      "Enclave.query_plan": {
+        "calls": 8,
+        "inclusive_s": 0.13747119903564453,
+        "exclusive_s": 0.01600956916809082
+      }
+    },
+    "host_profile": {
+      "Host.adopt": {
+        "calls": 4,
+        "exclusive_s": 0.0003816260000064631,
+        "inclusive_s": 0.0003816260000064631
+      },
+      "Host.after_delivery": {
+        "calls": 45,
+        "exclusive_s": 0.0010231359999579581,
+        "inclusive_s": 0.05692790400000547
+      },
+      "Host.apply_block_updates": {
+        "calls": 4,
+        "exclusive_s": 0.006493393000027936,
+        "inclusive_s": 0.305966686000005
+      },
+      "Host.apply_shift": {
+        "calls": 4,
+        "exclusive_s": 0.0007021230000106016,
+        "inclusive_s": 0.0007021230000106016
+      },
+      "Host.apply_updates": {
+        "calls": 4,
+        "exclusive_s": 0.0001930510000107688,
+        "inclusive_s": 0.00434015800000509
+      },
+      "Host.counter_state": {
+        "calls": 1,
+        "exclusive_s": 5.9223999997470855e-05,
+        "inclusive_s": 5.9223999997470855e-05
+      },
+      "Host.init": {
+        "calls": 1,
+        "exclusive_s": 0.20650384599998972,
+        "inclusive_s": 0.20650384599998972
+      },
+      "Host.release": {
+        "calls": 4,
+        "exclusive_s": 0.0001223940000301127,
+        "inclusive_s": 0.030221753000020612
+      },
+      "Host.search": {
+        "calls": 16,
+        "exclusive_s": 0.15705524200001264,
+        "inclusive_s": 0.15705524200001264
+      },
+      "Host.snapshot": {
+        "calls": 4,
+        "exclusive_s": 0.001274411000011355,
+        "inclusive_s": 0.001274411000011355
+      },
+      "Host.stats": {
+        "calls": 3,
+        "exclusive_s": 0.011920533999997929,
+        "inclusive_s": 0.011920533999997929
+      },
+      "PostgreSQL.blocks_bulk": {
+        "calls": 20,
+        "exclusive_s": 0.31285159900001247,
+        "inclusive_s": 0.31285159900001247
+      },
+      "PostgreSQL.release_commit": {
+        "calls": 20,
+        "exclusive_s": 0.07262582100000259,
+        "inclusive_s": 0.07262582100000259
+      },
+      "PostgreSQL.rows_bulk": {
+        "calls": 4,
+        "exclusive_s": 0.004147106999994321,
+        "inclusive_s": 0.004147106999994321
+      }
+    }
+  }
+}

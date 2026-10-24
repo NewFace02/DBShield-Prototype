@@ -238,7 +238,8 @@ class ReferenceFlow:
             return dict(dataset=name,shared_database=True)
         gen=self._generations.get(name,0)+1
         persist.save_lake(self._dataset_dir(name),self._host_public_snapshot(ds),ds.enclave._st,self._passphrase,
-                          generation=gen,extra={'lake_flow':'row-reference-v1'})
+                          generation=gen,extra={'lake_flow':'row-reference-v1',
+                              'domains':{c:persist._ser_domain(d) for c,d in ds.domains.items()}})
         from .multi_persist import save_client_credentials
         save_client_credentials(os.path.join(self._dataset_dir(name),'client-credential.bin'),
                                 'default',ds.client._k_C,ds.client.seq_u,self._passphrase)

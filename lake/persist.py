@@ -28,13 +28,14 @@ from primitive.sme import SMERecipients
 from dbshield import counters as counters_mod
 from dbshield import edb_block as block_mod
 from dbshield import scalar_field
+from dbshield.protocol_parameters import COUNTER_SPACE
 from dbshield.cprf_adapter import F1, F2, TableRegistry
 from dbshield.domain import AttributeDomain
 from dbshield.roles import EDB, EMM, Enclave, Host, PublicState, Schema, SecretState
 from dbshield.sme_counter import SmeCounterEnclave, SmeCounterHost
 
 MAGIC = b"DBLAKE05"
-FORMAT_VERSION = 4
+FORMAT_VERSION = 5
 TRUSTED_MAGIC = b"DBLTR01"
 
 #: Scrypt 参数（口令 -> 32 字节密钥）。n=2^14 在交互式场景约 100ms 量级。
@@ -198,6 +199,7 @@ def _deserialize_public(d: Mapping[str, Any],
         raise StateCorrupted(
             f"public.json: unsupported format_version "
             f"{d.get('format_version')!r} (expected {FORMAT_VERSION})")
+    scalar_field.require_current(d.get('version_stamp'), where='public checkpoint')
     sch_d = d["schema"]
     schema = Schema(table_name=sch_d["table_name"],
                     columns=tuple(sch_d["columns"]),
@@ -280,7 +282,9 @@ def _deserialize_trusted(d, schema, domains):
         raise StateCorrupted("invalid Client sequence roster")
     if len(set(d['table_order'])) != len(d['table_order']) or set(d['table_order']) != set(d['table_counters']):
         raise StateCorrupted("table order/counter slots mismatch")
-    if any(type(c) is not int or not 0<=c<65536 for c in d['table_counters'].values()):
+    if type(d['f2_L']) is not int or d['f2_L'] != COUNTER_SPACE:
+        raise StateCorrupted("counter domain differs from this protocol version; rebuild explicitly")
+    if any(type(c) is not int or not 0<=c<COUNTER_SPACE for c in d['table_counters'].values()):
         raise StateCorrupted("invalid table counter")
     from dbshield.keys import EnclaveKeys
     keys = d['keys']

@@ -26,7 +26,7 @@
     提交后 `c_T = 1`，查询 `{1}` 又能正确读到第 1 批。两者都满足的唯一口径是 `{1..c_T}`。
 
 【上界：`c_T <= L - 1`】
-    F2 的计数器域是 `L`（`cprf_adapter.COUNTER_SPACE = 2^16`），
+    F2 的计数器域是 `L`（`cprf_adapter.COUNTER_SPACE = 2^32`），
     `F2.constrain_prefix` **拒绝 `c >= L`**（Phase 1 发现 D-05：`c = L` 会交出 F2 根密钥）。
     因此 `c_T <= L - 1`。
     **注意**：Phase 4.0 报告里出现的 `2^32` 是**未来扩容的设计余量**，
@@ -41,7 +41,7 @@ from typing import Dict, Iterator, List, Tuple
 from .cprf_adapter import COUNTER_SPACE
 
 # F2 可授权的最大轮次（= 最大可提交的 c_T）
-MAX_C_T = COUNTER_SPACE - 1          # 2^16 - 1 = 65535
+MAX_C_T = COUNTER_SPACE - 1
 
 
 class CounterError(RuntimeError):

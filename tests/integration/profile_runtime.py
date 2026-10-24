@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import json
 import subprocess
 import sys
+import time
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,13 +49,19 @@ def install_worker(timing):
     timing.wrap(Enclave, 'process_block_entries', 'Enclave.filter_rows')
     timing.wrap(RemoteHost, 'call', lambda self, op, *a, **k: 'HostRPC.' + op)
     original = channel._serve
+    query_timings = []
 
     class TimedLock:
-        def __init__(self, lock):
+        def __init__(self, lock, connection, identity):
             self.lock = lock
+            self.connection = connection
+            self.identity = identity
         def __enter__(self):
+            began = time.perf_counter()
             with timing.span('Enclave.lock_wait'):
                 self.lock.acquire()
+            self.acquired = time.perf_counter()
+            self.wait_s = self.acquired - began
             self.span = timing.span('Enclave.lock_held')
             self.span.__enter__()
             return self
@@ -62,17 +69,36 @@ def install_worker(timing):
             try:
                 self.span.__exit__(*exc)
             finally:
+                held_s = time.perf_counter() - self.acquired
+                if self.connection.operation in ('query', 'query_plan'):
+                    query_timings.append(dict(client_id=self.identity, seq_u=self.connection.sequence,
+                        operation=self.connection.operation, wait_s=self.wait_s, service_s=held_s,
+                        succeeded=exc[0] is None))
                 self.lock.release()
 
+    class ObservedConnection:
+        """Keep only public routing/sequence metadata, never query values or answers."""
+        def __init__(self, connection):
+            self.connection = connection
+        def __getattr__(self, name):
+            return getattr(self.connection, name)
+        def recv_bytes(self, *args):
+            raw = self.connection.recv_bytes(*args)
+            message = json.loads(raw.decode())
+            self.operation, self.sequence = message.get('operation'), message.get('seq_u')
+            return raw
+
     def serve(connection, tables, lock, identity):
-        return original(connection, tables, TimedLock(lock), identity)
+        observed = ObservedConnection(connection)
+        return original(observed, tables, TimedLock(lock, observed, identity), identity)
     channel._serve = serve
     # Export counters only over the diagnostic Manager control response. Worker
     # stderr is not used as a reliable lifecycle boundary under Gramine.
     original_send = runtime.PipeConnection.send
     def send_summary(self, document):
         if isinstance(document.get('result'), dict) and 'counters' in document['result']:
-            document = dict(document, result=dict(document['result'], test_diagnostic_timing=timing.report()))
+            document = dict(document, result=dict(document['result'], test_diagnostic_timing=timing.report(),
+                                                 test_query_timings=list(query_timings)))
         return original_send(self, document)
     runtime.PipeConnection.send = send_summary
 

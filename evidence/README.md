@@ -1,5 +1,7 @@
 # 验证记录
 
+- [scale-65536/](scale-65536/README.md)：索引块多行 SQL 优化前后三次万条对照，上传中位数降低 19.8%；四用户共 65,536 条不同真实观测，独立验收 69/69。包含单活跃/四并发查询的等待及执行拆分；65,536 条正式计时仅一轮。
+
 - baseline/regression.json 与 regression/*.log：整理后的来源工作区Windows全量35套件。22通过、13失败，1521项通过、129项失败，与整理前各套件结果相同。
 - baseline/protocol-windows*、protocol-linux*：此前Windows/Linux协议专项各67项。
 - baseline/visibility-postgresql.json 与 integration.json：此前真实PostgreSQL、独立Host和Argo验证。

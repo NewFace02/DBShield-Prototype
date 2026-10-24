@@ -304,6 +304,8 @@ class DirectRuntime:
         self.native, self.passphrase = native, passphrase
         self.namespace = pg_namespace
         self.storage = 'postgresql' if pg_dsn else 'memory'
+        if checkpoint is not None and any(v is not None for v in (schemas, clients, domains)):
+            raise ValueError('restore uses authenticated checkpoint configuration; create a new database to change domains')
         self.sessions = {}
         self.process = self.host_process = None
         self._logs = []

@@ -51,9 +51,7 @@ TABLE_INDEX_BITS = 12                 # 支持 2^12 = 4096 张表
 TABLE_INDEX_SPACE = 1 << TABLE_INDEX_BITS
 
 # F2 计数器域。论文 Alg 2 l.43 每轮 P2 对 c 自增 1，Alg 3 l.17 约束 {1..c}。
-# Phase 3 是单批次模型，c 恒为 1；域取 2^16 以便容纳将来的多轮。
-COUNTER_BITS = 16
-COUNTER_SPACE = 1 << COUNTER_BITS     # L
+from .protocol_parameters import COUNTER_BITS, COUNTER_SPACE
 MAX_COUNTER = COUNTER_SPACE           # c 的合法上界；c == L 被明确拒绝
 
 # ==========================================================================
@@ -474,8 +472,8 @@ class F2:
         if not isinstance(c, int) or isinstance(c, bool):
             raise TypeError("counter c must be int")
         lo = 0 if allow_zero else 1
-        if not lo <= c <= self._L:
-            raise ValueError(f"counter c={c} outside [{lo},{self._L}]")
+        if not lo <= c < self._L:
+            raise ValueError(f"counter c={c} outside [{lo},{self._L})")
 
 
 # --------------------------------------------------------------------------

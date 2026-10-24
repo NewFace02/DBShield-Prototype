@@ -17,7 +17,7 @@ DBShield 的 BRC 索引只支持**整数域**，且 `AttributeDomain` 要求
 ================================================================================
 【单位与精度（显式、可审计）】
 ================================================================================
-    record_id            整数主键                      域 [0, 2^14-1]
+    record_id            整数主键                      默认域 [0, 2^32-1]
     timestamp_s          Unix 秒（UTC）                 域 [T0, T0+2^26-1]
     depth_cm             深度，**厘米**（1250 = 12.50 m）域 [0, 2^21-1]
     temperature_milli_c  温度，**毫摄氏度**（18600 = 18.6 ℃）域 [-5000, ...]
@@ -57,7 +57,7 @@ TEMP_BITS = 16
 DEPTH_BITS = 21
 
 #: 主键域
-RECORD_ID_BITS = 14
+RECORD_ID_BITS = 32
 
 #: 观测站域
 STATION_BITS = 6
@@ -86,16 +86,19 @@ def ocean_schema(table_name: str = "ocean_observations") -> Schema:
                   primary_key=OCEAN_PRIMARY_KEY)
 
 
-def ocean_domains(ts_origin: int = DEFAULT_TS_ORIGIN) -> Dict[str, AttributeDomain]:
+def ocean_domains(ts_origin: int = DEFAULT_TS_ORIGIN, *,
+                  record_id_bits: int = RECORD_ID_BITS) -> Dict[str, AttributeDomain]:
     """构造海洋观测的属性域（全部为 2 的幂大小）。
 
     域**必须**是 2 的幂 —— 这是 BRC 的硬约束，由 `AttributeDomain` 强制。
     """
     if isinstance(ts_origin, bool) or not isinstance(ts_origin, int) or ts_origin < 0:
         raise TypeError("ts_origin must be a non-negative int")
+    if type(record_id_bits) is not int or not 1 <= record_id_bits <= 64:
+        raise ValueError("record_id_bits must be an integer in 1..64")
     return {
         "record_id": AttributeDomain(
-            "record_id", 0, (1 << RECORD_ID_BITS) - 1),
+            "record_id", 0, (1 << record_id_bits) - 1),
         "timestamp_s": AttributeDomain(
             "timestamp_s", ts_origin, ts_origin + (1 << TS_WINDOW_BITS) - 1),
         "depth_cm": AttributeDomain(

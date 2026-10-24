@@ -104,7 +104,7 @@ VALID_MODES = (MODE_SIMULATED, MODE_SME)
 SME_COUNTER_VERSION = 1
 
 #: 可信计数值的上界（与 `counters.MAX_C_T` / `cprf_adapter.COUNTER_SPACE` 一致）
-MAX_C_T = (1 << 16) - 1
+from .protocol_parameters import MAX_C_T
 
 #: 测试/诊断用 dlog 的搜索上界。**不进入生产路径。**
 DLOG_LIMIT = 4096

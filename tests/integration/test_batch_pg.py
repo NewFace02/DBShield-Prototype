@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'project')]
 from dbshield import p1p2
 from dbshield.domain import AttributeDomain
 from dbshield.multiclient import setup_database
-from dbshield.pg_backend import PgBackend, PgEMM
+from dbshield.pg_backend import PgBackend, PgEMM, PgBlockStore
 from dbshield.roles import Schema
 
 
@@ -65,6 +65,26 @@ class PgBatchTests(unittest.TestCase):
                             remote=True, pg_dsn=self.dsn, pg_namespace_prefix='batch_'+uuid.uuid4().hex[:12])
         self.addCleanup(db.close)
         return db, schema
+
+    def test_block_pages_preserve_bytes_overwrites_and_atomic_rollback(self):
+        backend = self.backend(); blocks = PgBlockStore(backend)
+        existing = b'existing'
+        blocks.put(existing, b'old'); backend.commit()
+        updates = {i.to_bytes(32,'big'): bytes(range(256)) for i in range(450)}
+        updates[existing] = b'new\x00\xff'
+        snapshot = backend.begin_snapshot()
+        from psycopg2.errors import NotNullViolation
+        with self.assertRaises(NotNullViolation):
+            blocks.put_many({**updates, b'invalid': None})  # Third SQL page fails.
+        backend.rollback_snapshot(snapshot)
+        self.assertEqual(len(blocks), 1)
+        self.assertEqual(blocks.get(existing), b'old')
+        snapshot = backend.begin_snapshot()
+        self.assertEqual(blocks.put_many(updates), 451)
+        self.assertEqual(blocks.put_many({}), 0)
+        backend.release_snapshot(snapshot)
+        self.assertEqual(len(blocks), 451)
+        self.assertEqual(blocks.get_many(updates), updates)
 
     def test_remote_p2_lost_write_ack_rolls_back_rows_blocks_and_counters(self):
         db, schema = self.database(); client = db.client('A'); w = db.table(schema)

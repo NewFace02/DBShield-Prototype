@@ -66,7 +66,7 @@ from .updates import (
 )
 
 ROW_TOKEN_BYTES = 16
-PROTOCOL_FORMAT = "independent-kv-point-prf-random-id-DS4-st4"
+PROTOCOL_FORMAT = "independent-kv-point-prf-random-id-DS4-st5-counter32"
 
 
 class F1AuthorizationError(TableNotAuthorized):

@@ -374,15 +374,15 @@ class PgBlockStore:
             f"DELETE FROM {T_BLOCKS} WHERE addr = %s", (address,)) > 0
 
     def put_many(self, updates: Mapping[bytes, bytes]) -> int:
-        """**批量写入**（P2 用）：一次 executemany，在一个事务内。"""
+        """Multi-row UPSERT pages within the caller's existing transaction."""
         import psycopg2.extras
         items = [(a, b) for a, b in updates.items()]
         if not items:
             return 0
         with self._b.conn.cursor() as cur:
-            psycopg2.extras.execute_batch(
+            psycopg2.extras.execute_values(
                 cur,
-                f"INSERT INTO {T_BLOCKS}(addr, block) VALUES (%s, %s) "
+                f"INSERT INTO {T_BLOCKS}(addr, block) VALUES %s "
                 "ON CONFLICT (addr) DO UPDATE SET block = EXCLUDED.block",
                 items, page_size=200)
         return len(items)

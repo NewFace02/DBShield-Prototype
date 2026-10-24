@@ -1,0 +1,28 @@
+test_counter_bound_and_constrained_states (__main__.DomainTests) ... ok
+test_direct_32bit_query_and_restart (__main__.DomainTests) ... ok
+test_lake_configuration_survives_restart_and_tampering_is_rejected (__main__.DomainTests) ... /mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/lake.py:297: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpw8eczh6e/lake_master.bin'>
+  data = open(p, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/lake.py:329: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpw8eczh6e/lake_registry.json'>
+  reg = json.loads(open(rp, "rb").read().decode("utf-8"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/persist.py:424: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpw8eczh6e/datasets/configured/public.json'>
+  pub_bytes = open(pub_path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/persist.py:425: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpw8eczh6e/datasets/configured/trusted.bin'>
+  tru_bytes = open(tru_path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_large_ids_roundtrip_and_manifest_domains_are_authenticated (__main__.DomainTests) ... /mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/persist.py:424: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpafdib5hy/state/public.json'>
+  pub_bytes = open(pub_path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/persist.py:425: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpafdib5hy/state/trusted.bin'>
+  tru_bytes = open(tru_path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_restore_rejects_old_counter_domain_and_keeps_large_counters (__main__.DomainTests) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 11.028s
+
+OK

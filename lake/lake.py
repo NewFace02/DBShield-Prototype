@@ -36,7 +36,7 @@ from .rows import LakeRows, FilePermissions, ROW_COLUMN, ROW_PREFIX, reference_s
 from .reference_flow import ReferenceFlow
 
 #: 数据湖注册表格式版本
-LAKE_REGISTRY_VERSION = 2
+LAKE_REGISTRY_VERSION = 3
 
 
 class LakeError(RuntimeError):
@@ -214,6 +214,8 @@ class Lake(ReferenceFlow):
             **恢复所需的元数据**（schema / counter_mode / ct_DB / 公钥 / PG 命名空间），
             **不再重复导出全量密文**。可信状态仍在 `trusted.bin`（口令保护）。
         """
+        if blob_backend != "local" or s3_config is not None:
+            raise LakeError("Only local encrypted blob storage is supported; S3 was removed")
         self.root = os.path.abspath(root)
         os.makedirs(self.root, exist_ok=True)
         self.split_host = bool(split_host)
@@ -231,23 +233,10 @@ class Lake(ReferenceFlow):
             raise LakeError("passphrase must be >= 8 bytes")
         # 数据湖独立主密钥（与 DBShield 密钥体系**无派生关系**）
         self._blob_master = self._load_or_create_blob_master()
-        # ---- Phase 6.2：对象存储后端（本地文件 / S3 兼容）----
-        # 两者产出**同一套 DBLOB01 分块 AEAD 密文格式**，可互换读取。
-        # 文件加密密钥只在本进程（可信侧），**从不上传**给对象存储。
-        self.blob_backend = blob_backend
-        if blob_backend == "local":
-            self.blobs = LocalFileBlobStore(
-                os.path.join(self.root, "blobs"), self._blob_master,
-                chunk_size=chunk_size)
-        elif blob_backend == "s3":
-            from .s3store import S3BlobStore
-            cfg = dict(s3_config or {})
-            self.blobs = S3BlobStore(master_blob_key=self._blob_master,
-                                     chunk_size=chunk_size, **cfg)
-            self.blobs.ensure_bucket()
-        else:
-            raise LakeError(
-                f"unknown blob_backend {blob_backend!r} (local|s3)")
+        self.blob_backend = "local"
+        self.blobs = LocalFileBlobStore(
+            os.path.join(self.root, "blobs"), self._blob_master,
+            chunk_size=chunk_size)
         self.datasets: Dict[str, Dataset] = {}
         self.rows = LakeRows(self.blobs)
         self.file_permissions = FilePermissions(self.root,self._blob_master,
@@ -345,9 +334,8 @@ class Lake(ReferenceFlow):
         for ent in reg.get("datasets") or []:
             name = ent["name"]
             table = ent["table_name"]
-            ts_origin = int(ent["ts_origin"])
             sch = reference_schema(ocean_schema(table))
-            doms = reference_domains(ocean_domains(ts_origin))
+            doms = {c:persist._de_domain(d) for c,d in ent['domains'].items()}
             loaded = persist.load_lake(self._dataset_dir(name),
                                       self._passphrase, domains=doms)
             if loaded is None:
@@ -361,10 +349,10 @@ class Lake(ReferenceFlow):
             if self.pg_mode and not ns:
                 ns = self.make_pg_namespace(self.pg_namespace_prefix, name)
                 self._registry_needs_rewrite = True
+            if loaded.extra != {'lake_flow':'row-reference-v1', 'domains':ent['domains']}:
+                raise persist.StateCorrupted('domain configuration differs from authenticated checkpoint')
             ds = self._build_dataset(name, sch, doms, loaded.public,
                                      loaded.secret, pg_namespace=ns)
-            if loaded.extra != {'lake_flow':'row-reference-v1'}:
-                raise persist.StateCorrupted('legacy association state requires explicit migration')
             self.datasets[name] = ds
             self._generations[name] = int(loaded.manifest.get("generation", 1))
         # 旧注册表缺 pg_namespace 时回写真值（迁移后首次以 PG 模式打开）
@@ -404,7 +392,7 @@ class Lake(ReferenceFlow):
                         f"{legacy_ct} ciphertext blocks but PostgreSQL "
                         f"namespace {pg_namespace!r} is EMPTY. Refusing to open "
                         "in PG mode (would silently drop the legacy ciphertext). "
-                        "Run lake.pg_migrate.migrate_public_state_to_pg() first.")
+                        "Legacy migration tooling was removed; preserve the source and use the compatible old release to export before reimporting into a new database.")
         host = self._wrap_host(Host(public, f2=secret.f2),
                                pg_namespace=pg_namespace)
         encl = Enclave(secret, domains=doms)
@@ -424,7 +412,8 @@ class Lake(ReferenceFlow):
     # ---- 数据集注册 ----
     def create_dataset(self, name: str, *,
                        ts_origin: int = schema_mod.DEFAULT_TS_ORIGIN,
-                       table_name: Optional[str] = None) -> Dataset:
+                       table_name: Optional[str] = None,
+                       domains: Optional[Mapping[str, AttributeDomain]] = None) -> Dataset:
         """注册新数据集（独立 DBShield 实例 + 独立密钥 + 独立 PG schema）。"""
         if name in self.datasets:
             raise DatasetExists(f"dataset {name!r} already exists")
@@ -432,7 +421,11 @@ class Lake(ReferenceFlow):
             raise LakeError("dataset name must be a non-empty str")
         table = table_name or f"ocean_{name}"
         sch = reference_schema(ocean_schema(table))
-        doms = reference_domains(ocean_domains(ts_origin))
+        declared = ocean_domains(ts_origin) if domains is None else dict(domains)
+        if set(declared) != set(schema_mod.OCEAN_COLUMNS) or any(
+                not isinstance(d, AttributeDomain) or d.column != c for c,d in declared.items()):
+            raise ValueError("domains must explicitly declare each ocean column with its matching AttributeDomain")
+        doms = reference_domains(declared)
         ns = (self.make_pg_namespace(self.pg_namespace_prefix, name)
               if self.pg_mode else None)
         m = Manager(sch)
@@ -463,6 +456,7 @@ class Lake(ReferenceFlow):
             "ts_origin": (d.domains["timestamp_s"].lo
                           if "timestamp_s" in d.domains else 0),
                 "pg_namespace": d.pg_namespace,
+                "domains": {c:persist._ser_domain(v) for c,v in d.domains.items()},
             } for d in self.datasets.values() if d.client is not None],
         }
         persist._atomic_write(
