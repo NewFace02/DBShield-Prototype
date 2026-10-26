@@ -1,0 +1,826 @@
+{
+  "completed": true,
+  "mode": "timing",
+  "records": 65536,
+  "batch": 128,
+  "query_concurrency": 4,
+  "hardware_tee": false,
+  "grants": {
+    "A": [
+      "table1",
+      "table2",
+      "table3",
+      "table4"
+    ],
+    "B": [
+      "table1",
+      "table2"
+    ],
+    "C": [
+      "table3"
+    ],
+    "D": [
+      "table4"
+    ]
+  },
+  "table_rows": {
+    "table1": 12288,
+    "table2": 12288,
+    "table3": 20480,
+    "table4": 20480
+  },
+  "query_count": 32,
+  "state_directory": "/tmp/dbshield-shared-c22ap1by",
+  "processes": {
+    "manager_pid": 491,
+    "host": {
+      "pid": 541,
+      "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+      "gramine_pal": false
+    },
+    "enclave": {
+      "pid": 606,
+      "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+      "gramine_pal": true
+    },
+    "mode": "gramine-direct",
+    "hardware_tee": false,
+    "remote_attestation": false,
+    "trusted_os_transport": true
+  },
+  "clients": [
+    {
+      "ready": true,
+      "pid": 614,
+      "tables": [
+        "table1",
+        "table2",
+        "table3",
+        "table4"
+      ]
+    },
+    {
+      "ready": true,
+      "pid": 615,
+      "tables": [
+        "table1",
+        "table2"
+      ]
+    },
+    {
+      "ready": true,
+      "pid": 616,
+      "tables": [
+        "table3"
+      ]
+    },
+    {
+      "ready": true,
+      "pid": 617,
+      "tables": [
+        "table4"
+      ]
+    }
+  ],
+  "upload": [
+    {
+      "started": 152.124905112,
+      "finished": 505.307091401,
+      "tables": [
+        {
+          "table": "table1",
+          "records": 4096,
+          "batches": 32,
+          "seconds": 96.004255643
+        },
+        {
+          "table": "table2",
+          "records": 4096,
+          "batches": 32,
+          "seconds": 89.69931743800004
+        },
+        {
+          "table": "table3",
+          "records": 4096,
+          "batches": 32,
+          "seconds": 99.93295172500001
+        },
+        {
+          "table": "table4",
+          "records": 4096,
+          "batches": 32,
+          "seconds": 67.54553697
+        }
+      ]
+    },
+    {
+      "started": 152.125030932,
+      "finished": 517.630876316,
+      "tables": [
+        {
+          "table": "table1",
+          "records": 8192,
+          "batches": 64,
+          "seconds": 213.071967088
+        },
+        {
+          "table": "table2",
+          "records": 8192,
+          "batches": 64,
+          "seconds": 152.433792342
+        }
+      ]
+    },
+    {
+      "started": 152.124862478,
+      "finished": 455.96172747,
+      "tables": [
+        {
+          "table": "table3",
+          "records": 16384,
+          "batches": 128,
+          "seconds": 303.836856895
+        }
+      ]
+    },
+    {
+      "started": 152.125000468,
+      "finished": 473.063030245,
+      "tables": [
+        {
+          "table": "table4",
+          "records": 16384,
+          "batches": 128,
+          "seconds": 320.938018573
+        }
+      ]
+    }
+  ],
+  "upload_wall_s": 365.506013838,
+  "upload_status": {
+    "counters": {
+      "table1": 96,
+      "table2": 96,
+      "table3": 160,
+      "table4": 160
+    },
+    "pending_updates": 0,
+    "host": {
+      "blocks": 7976122,
+      "counter_mode": "sme",
+      "edb_rows": 0,
+      "emm": 65536,
+      "index_keys": 0,
+      "pg": {
+        "blocks": 7976122,
+        "blocks_bytes": 1539964928,
+        "edb_rows": 0,
+        "emm": 65536,
+        "index_rows": 0
+      },
+      "pg_namespace": "shared",
+      "storage": "postgresql"
+    },
+    "counter_invariant_errors": [],
+    "trusted_state_bytes": 4152,
+    "trusted_fields": [
+      "K0",
+      "commit_round",
+      "f1",
+      "f2",
+      "keys",
+      "last_p1_seq",
+      "pending_updates",
+      "registry",
+      "schema",
+      "schemas",
+      "sigma",
+      "sme_counter",
+      "stamp",
+      "table_counters",
+      "uc",
+      "update_counter"
+    ],
+    "enclave_fields": [
+      "_domains",
+      "_sc_emm",
+      "_st",
+      "_table_enclaves",
+      "search_count"
+    ],
+    "checkpoint_fields": [
+      "f2_L",
+      "format_version",
+      "keys",
+      "magic",
+      "schema_table_id",
+      "schemas",
+      "sigma",
+      "sme",
+      "table_counters",
+      "table_order",
+      "uc",
+      "update_counter"
+    ]
+  },
+  "queries": [
+    {
+      "started": 518.130469907,
+      "finished": 598.233523249,
+      "samples": [
+        {
+          "table": "table1",
+          "name": "equal",
+          "seconds": 0.0423433800000339,
+          "seq_u": 47873,
+          "result_rows": 1,
+          "result": "05f94dc9963630e77006a0488fe2626ef72a031dd8d4fb2e9486d590a9a50319"
+        },
+        {
+          "table": "table1",
+          "name": "range",
+          "seconds": 0.11355238699991332,
+          "seq_u": 47874,
+          "result_rows": 25,
+          "result": "e83a6a7acb62a3f80964b2332ca678dd1bdf561bfa7a5c662220efb1569e253a"
+        },
+        {
+          "table": "table1",
+          "name": "all_rows",
+          "seconds": 8.412217403999989,
+          "seq_u": 47875,
+          "result_rows": 12288,
+          "result": "630388ccaedb90d0bcd9bcdeeec8d54e988571996bba8586f52501babde0a6c5"
+        },
+        {
+          "table": "table1",
+          "name": "aggregate",
+          "seconds": 22.302911052000013,
+          "seq_u": 47876,
+          "result_rows": 1,
+          "result": {
+            "n": 12288,
+            "total": 89189997
+          }
+        },
+        {
+          "table": "table2",
+          "name": "equal",
+          "seconds": 11.594616889999998,
+          "seq_u": 47877,
+          "result_rows": 1,
+          "result": "cb09006f8605e7e925634ce0eca6a3e45c367f894b060b8fb26f2b09482011cb"
+        },
+        {
+          "table": "table2",
+          "name": "range",
+          "seconds": 0.07810595299997658,
+          "seq_u": 47878,
+          "result_rows": 25,
+          "result": "4b965a3cd9aca207c70889018dcbab2466eeaf58e121394fb54d2612d65c7111"
+        },
+        {
+          "table": "table2",
+          "name": "all_rows",
+          "seconds": 7.974459395999929,
+          "seq_u": 47879,
+          "result_rows": 12288,
+          "result": "f779777e45e67be6c83382380e6ed5af3fe50ad832afcb5eae1507bcba5fdabb"
+        },
+        {
+          "table": "table2",
+          "name": "aggregate",
+          "seconds": 6.342573754999989,
+          "seq_u": 47880,
+          "result_rows": 1,
+          "result": {
+            "n": 12288,
+            "total": 48539173
+          }
+        },
+        {
+          "table": "table3",
+          "name": "equal",
+          "seconds": 0.004351889999952618,
+          "seq_u": 47881,
+          "result_rows": 1,
+          "result": "33f8596817d8f0de4831139ea91e68236ea64f71f3e2861d1a956039665f9597"
+        },
+        {
+          "table": "table3",
+          "name": "range",
+          "seconds": 0.011870137999949293,
+          "seq_u": 47882,
+          "result_rows": 25,
+          "result": "43c897b39553fa18e93a07223215723db229c9104a72fd1df563e25b0df455ea"
+        },
+        {
+          "table": "table3",
+          "name": "all_rows",
+          "seconds": 5.7542892969999,
+          "seq_u": 47883,
+          "result_rows": 20480,
+          "result": "bfcdec03bc145ece0c0b9cc7d85927b077bc64459b7ab27ec7fb6da0e3af949c"
+        },
+        {
+          "table": "table3",
+          "name": "aggregate",
+          "seconds": 6.510682870000096,
+          "seq_u": 47884,
+          "result_rows": 1,
+          "result": {
+            "n": 20480,
+            "total": 55402719
+          }
+        },
+        {
+          "table": "table4",
+          "name": "equal",
+          "seconds": 0.0040649169999369406,
+          "seq_u": 47885,
+          "result_rows": 1,
+          "result": "b2df4afa63bbcae696a1134d1ebe71dbd50d38816bdd614e0b0560fddb8c4077"
+        },
+        {
+          "table": "table4",
+          "name": "range",
+          "seconds": 0.01270063399999799,
+          "seq_u": 47886,
+          "result_rows": 25,
+          "result": "574e8a6d5d4b5c6e03cfe1dfb246a931181ba5c53695878ec9de0b7165a7fa08"
+        },
+        {
+          "table": "table4",
+          "name": "all_rows",
+          "seconds": 5.359019401000069,
+          "seq_u": 47887,
+          "result_rows": 20480,
+          "result": "878e5c04012a35334b7a925cb84374c625d11fcb493ac39afd5e3561bf6832f9"
+        },
+        {
+          "table": "table4",
+          "name": "aggregate",
+          "seconds": 5.5851673149999215,
+          "seq_u": 47888,
+          "result_rows": 1,
+          "result": {
+            "n": 20480,
+            "total": 56670349
+          }
+        }
+      ]
+    },
+    {
+      "started": 518.130261823,
+      "finished": 571.801780561,
+      "samples": [
+        {
+          "table": "table1",
+          "name": "equal",
+          "seconds": 0.038699015000020154,
+          "seq_u": 50049,
+          "result_rows": 1,
+          "result": "05f94dc9963630e77006a0488fe2626ef72a031dd8d4fb2e9486d590a9a50319"
+        },
+        {
+          "table": "table1",
+          "name": "range",
+          "seconds": 0.10543500200003564,
+          "seq_u": 50050,
+          "result_rows": 25,
+          "result": "e83a6a7acb62a3f80964b2332ca678dd1bdf561bfa7a5c662220efb1569e253a"
+        },
+        {
+          "table": "table1",
+          "name": "all_rows",
+          "seconds": 5.153753510000001,
+          "seq_u": 50051,
+          "result_rows": 12288,
+          "result": "630388ccaedb90d0bcd9bcdeeec8d54e988571996bba8586f52501babde0a6c5"
+        },
+        {
+          "table": "table1",
+          "name": "aggregate",
+          "seconds": 22.40551953800002,
+          "seq_u": 50052,
+          "result_rows": 1,
+          "result": {
+            "n": 12288,
+            "total": 89189997
+          }
+        },
+        {
+          "table": "table2",
+          "name": "equal",
+          "seconds": 14.759187006999923,
+          "seq_u": 50053,
+          "result_rows": 1,
+          "result": "cb09006f8605e7e925634ce0eca6a3e45c367f894b060b8fb26f2b09482011cb"
+        },
+        {
+          "table": "table2",
+          "name": "range",
+          "seconds": 0.06832024999994246,
+          "seq_u": 50054,
+          "result_rows": 25,
+          "result": "4b965a3cd9aca207c70889018dcbab2466eeaf58e121394fb54d2612d65c7111"
+        },
+        {
+          "table": "table2",
+          "name": "all_rows",
+          "seconds": 4.84958144999996,
+          "seq_u": 50055,
+          "result_rows": 12288,
+          "result": "f779777e45e67be6c83382380e6ed5af3fe50ad832afcb5eae1507bcba5fdabb"
+        },
+        {
+          "table": "table2",
+          "name": "aggregate",
+          "seconds": 6.2909389519999195,
+          "seq_u": 50056,
+          "result_rows": 1,
+          "result": {
+            "n": 12288,
+            "total": 48539173
+          }
+        }
+      ]
+    },
+    {
+      "started": 518.130426747,
+      "finished": 554.470328993,
+      "samples": [
+        {
+          "table": "table3",
+          "name": "equal",
+          "seconds": 0.06767243199999484,
+          "seq_u": 39297,
+          "result_rows": 1,
+          "result": "33f8596817d8f0de4831139ea91e68236ea64f71f3e2861d1a956039665f9597"
+        },
+        {
+          "table": "table3",
+          "name": "range",
+          "seconds": 0.16577961799998775,
+          "seq_u": 39298,
+          "result_rows": 25,
+          "result": "43c897b39553fa18e93a07223215723db229c9104a72fd1df563e25b0df455ea"
+        },
+        {
+          "table": "table3",
+          "name": "all_rows",
+          "seconds": 16.308006571999954,
+          "seq_u": 39299,
+          "result_rows": 20480,
+          "result": "bfcdec03bc145ece0c0b9cc7d85927b077bc64459b7ab27ec7fb6da0e3af949c"
+        },
+        {
+          "table": "table3",
+          "name": "aggregate",
+          "seconds": 19.798368211000025,
+          "seq_u": 39300,
+          "result_rows": 1,
+          "result": {
+            "n": 20480,
+            "total": 55402719
+          }
+        }
+      ]
+    },
+    {
+      "started": 518.13020471,
+      "finished": 560.575839236,
+      "samples": [
+        {
+          "table": "table4",
+          "name": "equal",
+          "seconds": 0.093194584999992,
+          "seq_u": 42369,
+          "result_rows": 1,
+          "result": "b2df4afa63bbcae696a1134d1ebe71dbd50d38816bdd614e0b0560fddb8c4077"
+        },
+        {
+          "table": "table4",
+          "name": "range",
+          "seconds": 0.22248263400001633,
+          "seq_u": 42370,
+          "result_rows": 25,
+          "result": "574e8a6d5d4b5c6e03cfe1dfb246a931181ba5c53695878ec9de0b7165a7fa08"
+        },
+        {
+          "table": "table4",
+          "name": "all_rows",
+          "seconds": 24.171762401000024,
+          "seq_u": 42371,
+          "result_rows": 20480,
+          "result": "878e5c04012a35334b7a925cb84374c625d11fcb493ac39afd5e3561bf6832f9"
+        },
+        {
+          "table": "table4",
+          "name": "aggregate",
+          "seconds": 17.95816266899999,
+          "seq_u": 42372,
+          "result_rows": 1,
+          "result": {
+            "n": 20480,
+            "total": 56670349
+          }
+        }
+      ]
+    }
+  ],
+  "queries_wall_s": 80.10331853899993,
+  "queries_status": {
+    "counters": {
+      "table1": 96,
+      "table2": 96,
+      "table3": 160,
+      "table4": 160
+    },
+    "pending_updates": 0,
+    "host": {
+      "blocks": 7975614,
+      "counter_mode": "sme",
+      "edb_rows": 0,
+      "emm": 65536,
+      "index_keys": 0,
+      "pg": {
+        "blocks": 7975614,
+        "blocks_bytes": 1580064768,
+        "edb_rows": 0,
+        "emm": 65536,
+        "index_rows": 0
+      },
+      "pg_namespace": "shared",
+      "storage": "postgresql"
+    },
+    "counter_invariant_errors": [],
+    "trusted_state_bytes": 4152,
+    "trusted_fields": [
+      "K0",
+      "commit_round",
+      "f1",
+      "f2",
+      "keys",
+      "last_p1_seq",
+      "pending_updates",
+      "registry",
+      "schema",
+      "schemas",
+      "sigma",
+      "sme_counter",
+      "stamp",
+      "table_counters",
+      "uc",
+      "update_counter"
+    ],
+    "enclave_fields": [
+      "_domains",
+      "_sc_emm",
+      "_st",
+      "_table_enclaves",
+      "search_count"
+    ],
+    "checkpoint_fields": [
+      "f2_L",
+      "format_version",
+      "keys",
+      "magic",
+      "schema_table_id",
+      "schemas",
+      "sigma",
+      "sme",
+      "table_counters",
+      "table_order",
+      "uc",
+      "update_counter"
+    ]
+  },
+  "checks": [
+    {
+      "name": "A/table1/equal",
+      "passed": true
+    },
+    {
+      "name": "A/table1/range",
+      "passed": true
+    },
+    {
+      "name": "A/table1/all_rows",
+      "passed": true
+    },
+    {
+      "name": "A/table1/aggregate",
+      "passed": true
+    },
+    {
+      "name": "A/table2/equal",
+      "passed": true
+    },
+    {
+      "name": "A/table2/range",
+      "passed": true
+    },
+    {
+      "name": "A/table2/all_rows",
+      "passed": true
+    },
+    {
+      "name": "A/table2/aggregate",
+      "passed": true
+    },
+    {
+      "name": "A/table3/equal",
+      "passed": true
+    },
+    {
+      "name": "A/table3/range",
+      "passed": true
+    },
+    {
+      "name": "A/table3/all_rows",
+      "passed": true
+    },
+    {
+      "name": "A/table3/aggregate",
+      "passed": true
+    },
+    {
+      "name": "A/table4/equal",
+      "passed": true
+    },
+    {
+      "name": "A/table4/range",
+      "passed": true
+    },
+    {
+      "name": "A/table4/all_rows",
+      "passed": true
+    },
+    {
+      "name": "A/table4/aggregate",
+      "passed": true
+    },
+    {
+      "name": "B/table1/equal",
+      "passed": true
+    },
+    {
+      "name": "B/table1/range",
+      "passed": true
+    },
+    {
+      "name": "B/table1/all_rows",
+      "passed": true
+    },
+    {
+      "name": "B/table1/aggregate",
+      "passed": true
+    },
+    {
+      "name": "B/table2/equal",
+      "passed": true
+    },
+    {
+      "name": "B/table2/range",
+      "passed": true
+    },
+    {
+      "name": "B/table2/all_rows",
+      "passed": true
+    },
+    {
+      "name": "B/table2/aggregate",
+      "passed": true
+    },
+    {
+      "name": "C/table3/equal",
+      "passed": true
+    },
+    {
+      "name": "C/table3/range",
+      "passed": true
+    },
+    {
+      "name": "C/table3/all_rows",
+      "passed": true
+    },
+    {
+      "name": "C/table3/aggregate",
+      "passed": true
+    },
+    {
+      "name": "D/table4/equal",
+      "passed": true
+    },
+    {
+      "name": "D/table4/range",
+      "passed": true
+    },
+    {
+      "name": "D/table4/all_rows",
+      "passed": true
+    },
+    {
+      "name": "D/table4/aggregate",
+      "passed": true
+    },
+    {
+      "name": "A/lake_original/table1",
+      "passed": true
+    },
+    {
+      "name": "A/lake_original/table2",
+      "passed": true
+    },
+    {
+      "name": "A/lake_original/table3",
+      "passed": true
+    },
+    {
+      "name": "A/lake_original/table4",
+      "passed": true
+    },
+    {
+      "name": "B/lake_original/table1",
+      "passed": true
+    },
+    {
+      "name": "B/lake_original/table2",
+      "passed": true
+    },
+    {
+      "name": "B/sdk_denied/query",
+      "passed": true
+    },
+    {
+      "name": "B/server_denied/query",
+      "passed": true
+    },
+    {
+      "name": "B/sdk_denied/insert",
+      "passed": true
+    },
+    {
+      "name": "B/server_denied/insert",
+      "passed": true
+    },
+    {
+      "name": "C/lake_original/table3",
+      "passed": true
+    },
+    {
+      "name": "C/sdk_denied/query",
+      "passed": true
+    },
+    {
+      "name": "C/server_denied/query",
+      "passed": true
+    },
+    {
+      "name": "C/sdk_denied/insert",
+      "passed": true
+    },
+    {
+      "name": "C/server_denied/insert",
+      "passed": true
+    },
+    {
+      "name": "D/lake_original/table4",
+      "passed": true
+    },
+    {
+      "name": "D/sdk_denied/query",
+      "passed": true
+    },
+    {
+      "name": "D/server_denied/query",
+      "passed": true
+    },
+    {
+      "name": "D/sdk_denied/insert",
+      "passed": true
+    },
+    {
+      "name": "D/server_denied/insert",
+      "passed": true
+    },
+    {
+      "name": "protocol/counters_rows_and_no_pending",
+      "passed": true
+    }
+  ],
+  "client_profiles": [
+    {},
+    {},
+    {},
+    {}
+  ],
+  "exit_codes": [
+    0,
+    0
+  ],
+  "production_source_unchanged": true,
+  "rows_per_second": 179.30211137113312,
+  "validation_passed": true
+}

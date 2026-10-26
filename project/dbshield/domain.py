@@ -78,12 +78,6 @@ class AttributeDomain:
         self.check_value(value)
         return value - self.lo
 
-    def from_index(self, index: int) -> int:
-        """BRC 下标 -> 属性值。"""
-        _require_int(index, "index")
-        if not 0 <= index < self.size:
-            raise OutOfDomainError(f"index {index} outside [0,{self.size - 1}]")
-        return index + self.lo
 
     # ---- 校验 ----
     def check_value(self, value: int) -> int:

@@ -9,9 +9,8 @@ SQL plans, hardware TEE and remote attestation are not claimed complete.
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from primitive import crypto
 from primitive.SCEMM import (
@@ -24,7 +23,6 @@ from primitive.SCEMM import (
 
 from . import index as index_mod
 from . import edb_block as block_mod
-from . import identity as identity_mod
 from . import scalar_field
 from .sme_counter import CounterDivergenceError
 from .counters import CounterError, CounterStore, TableCounter
@@ -141,11 +139,8 @@ class PublicState:
     blocks: Any = None
     ct_db: Any = None                       # SME 计数器向量密文（见下）
     counter_slots: tuple = ()               # 公开的 slot 名（表名），不含计数值
-    # ---- Phase 4.3：计数器模式（**必须显式**，不得静默混用）----
-    #   "simulated" —— Phase ≤4.2 行为：`ct_db is None`，`commit_batch` 直接推进整数
-    #   "sme"       —— 真实 SME 密文计数器：`ct_db` 是 SMESlots，
-    #                  `commit_batch` **不得**绕过密文计数器（否则抛异常）
-    counter_mode: str = "simulated"
+    # Current databases always use SME; the field remains in checkpoint metadata.
+    counter_mode: str = "sme"
     # Phase 4.3：真实模式下的 SME 公钥注册表与 Setup 报告（模拟模式下均为 None）
     sme_recipients: Any = None
     sme_setup_report: Any = None
@@ -222,18 +217,6 @@ class SecretState:
         """
         return self.table_counter.c_T
 
-    def _advance_column_round(self, cid: bytes) -> int:
-        """**DEPRECATED 且已禁用**：Phase 3 允许按列推进轮次，Phase 4.1 明确禁止。
-
-        轮次只能由 `TableCounter.commit_batch()`（即真实 P2 确认提交）推进。
-        保留该名字是为了让旧的错误调用**显式失败**，而不是静默改语义。
-        """
-        raise CounterError(
-            "advancing a per-column round is no longer allowed (Phase 4.1): "
-            "table-level c_T may only advance via TableCounter.commit_batch() "
-            "after a CONFIRMED P2 commit; Query/P1/Rebuilding must not advance it"
-        )
-
     # ---- 任务 3.0.2：量化/自检可信侧内存 ----
     def trusted_bytes(self):
         """Logical serialized state size, excluding Python/native overhead."""
@@ -253,60 +236,6 @@ class SecretState:
     def holds_plaintext_fields(self):
         """Accepted P1 tuples are permitted transient plaintext until P2."""
         return bool(self.pending_updates)
-
-
-
-@dataclass
-class PendingBatch:
-    """一个**待提交批次**（Phase 4.1.3，题目任务 3）。
-
-    【三态状态机】
-
-        （空）--stage_write--> PENDING --commit_pending--> COMMITTED
-                                  |
-                                  +--abort_pending-----> ABORTED
-
-        PENDING   —— 数据只在 Enclave 内存里；**Host 完全看不到**。
-        COMMITTED —— 已 flush 到 Host，且 `c_T` 已推进；可被查询检索。
-        ABORTED   —— 缓冲区被丢弃；Host 与 `c_T` **零变化**（fail-closed）。
-
-    【写入顺序（commit 时）】固定为：**块 -> 行载荷 -> 字典索引**。
-        理由：查询需要"块里有条目"才能定位行。若反过来先写行再写块，
-        中途失败会留下"Host 有行载荷但索引里没有"的孤儿数据（不可达、
-        占空间、且对 Host 可见）。按当前顺序失败时，最坏情况是
-        "块里有条目但取不到行载荷" —— Enclave 会把该候选丢弃
-        （fail-closed，与"Host 隐瞒"同一种表现），不会产出错误结果。
-
-    【异常处理】`commit_pending` 内任一步抛异常 -> 调用方**不得**推进 `c_T`；
-        缓冲区保持 PENDING，可重试或 `abort_pending()`。
-        **本阶段不实现崩溃恢复**：进程退出则缓冲区丢失（未落盘），
-        若 Host 侧已写入部分数据会留下不可达数据 —— 该限制在报告中声明。
-
-    【诚实声明】本状态机**不是**论文的完整 P1/P2：
-        没有 `ct_DB`/`cr` 联动、没有 ACK/幂等键、没有真实 SME 计数器。
-        只实现"暂存 -> 提交 -> 失败即放弃"的最小两阶段语义。
-    """
-
-    state: str = "PENDING"                      # PENDING | COMMITTED | ABORTED
-    #: 块更新：{块地址: 块密文}
-    blocks: Dict[bytes, bytes] = field(default_factory=dict)
-    #: 行载荷与索引：[(HostUpdate, {keyword: label})]
-    rows: List[Tuple[Any, Dict[bytes, bytes]]] = field(default_factory=list)
-    #: 可信侧待登记项：TrustedUpdate 列表
-    trusted: List[Any] = field(default_factory=list)
-
-    def is_pending(self) -> bool:
-        return self.state == "PENDING"
-
-    def describe(self) -> Dict[str, object]:
-        return {
-            "state": self.state,
-            "blocks": len(self.blocks),
-            "rows": len(self.rows),
-            "trusted_rows": len(self.trusted),
-            "touches_host": self.state == "COMMITTED",
-            "is_full_p1_p2": False,
-        }
 
 
 @dataclass(frozen=True)
@@ -341,6 +270,8 @@ def setup(schema: Optional[Schema] = None, *,
         (PublicState, SecretState, ClientState) —— 分别交给 Host / Enclave / Client。
         主密钥不在返回值中，Setup 结束后即不可再获取。
     """
+    if counter_mode != 'sme':
+        raise ValueError("only counter_mode='sme' is supported")
     schema = schema or student_schema()
     sh = dict(_shared or {})
     master = sh.get("master") or crypto.random_key(KEY_LEN)
@@ -391,52 +322,37 @@ def setup(schema: Optional[Schema] = None, *,
         # 【Phase 8】同一数据库的所有表**共享**论文的 `uc` 与客户端能力表：
         # 每个客户端只有一个 `seq_u`（论文 Alg 1 l.17），不按表分割。
         uc=(sh["uc"] if "uc" in sh else {}),
-        # Phase 4.2：本数据集固定在一个标量域版本上（新建即 v2）
+        # Bind the current scalar/counter version to this dataset.
         stamp=scalar_field.VersionStamp(),
     )
     secret.register_table_sigma(schema.table_id, col_keys)
 
-    # SME 计数器向量：显式初始状态，不声称已执行协议（见 sme_counter.py）
-    # Phase 4.2：BlockStore 与 SecretState **共享同一个版本印记**，
-    # 从而"写入的版本"与"索引的版本"不可能不一致。
+    # BlockStore and trusted state share the same version stamp.
     public = PublicState(schema=schema,
                          blocks=block_mod.BlockStore(version_stamp=secret.stamp))
     from . import sme_counter
-    if counter_mode not in sme_counter.VALID_MODES:
-        raise ValueError(
-            f"unknown counter_mode {counter_mode!r}; expected one of "
-            f"{sme_counter.VALID_MODES}"
-        )
     public.counter_mode = counter_mode
 
-    if counter_mode == "sme":
-        # ---- Phase 4.3：**真实** SME 密文计数器 Setup ----
-        # 真实执行 SME.init / SME.keygen / SME.expand_slots，并验证全零。
-        # Host 只拿 ct_db(SMESlots) + 公钥；Enclave 只拿 cr + 私钥。
-        bundle = sh.get("sme_bundle")
-        if bundle is None:
-            bundle = sme_counter.setup_counters([schema.table_name], version_stamp=secret.stamp)
-        _chost, _cencl, _crep = bundle
-        public.ct_db = _chost.ct_db
-        public.counter_slots = tuple(sh.get("table_names", (schema.table_name,)))
-        public.public_counter_initial = {name: 0 for name in public.counter_slots}
-        public.sme_recipients = _chost.recipients
-        public.sme_setup_report = _crep
-        # Phase 4.4：计数器宿主（ct_db + 公钥注册表）作为**唯一真源**保存，
-        # 供 P1/P2 协议层使用（`Host.ct_db` 是它的镜像，提交后同步）。
-        public.sme_counter_host = _chost
-        secret.sme_counter = _cencl
-        if not _crep.all_zero_verified:
-            raise sme_counter.SMECounterError(
-                "SME counter Setup did not verify all-zero slots"
-            )
-    else:
-        # ---- 模拟模式（Phase ≤4.2 行为，保持不变）----
-        public.ct_db, public.counter_slots, public.public_counter_initial = \
-            sme_counter.initial_state(schema)
-        public.sme_recipients = None
-        public.sme_setup_report = None
-        secret.sme_counter = None
+    # ---- Phase 4.3：**真实** SME 密文计数器 Setup ----
+    # 真实执行 SME.init / SME.keygen / SME.expand_slots，并验证全零。
+    # Host 只拿 ct_db(SMESlots) + 公钥；Enclave 只拿 cr + 私钥。
+    bundle = sh.get("sme_bundle")
+    if bundle is None:
+        bundle = sme_counter.setup_counters([schema.table_name], version_stamp=secret.stamp)
+    _chost, _cencl, _crep = bundle
+    public.ct_db = _chost.ct_db
+    public.counter_slots = tuple(sh.get("table_names", (schema.table_name,)))
+    public.public_counter_initial = {name: 0 for name in public.counter_slots}
+    public.sme_recipients = _chost.recipients
+    public.sme_setup_report = _crep
+    # Phase 4.4：计数器宿主（ct_db + 公钥注册表）作为**唯一真源**保存，
+    # 供 P1/P2 协议层使用（`Host.ct_db` 是它的镜像，提交后同步）。
+    public.sme_counter_host = _chost
+    secret.sme_counter = _cencl
+    if not _crep.all_zero_verified:
+        raise sme_counter.SMECounterError(
+            "SME counter Setup did not verify all-zero slots"
+        )
 
     # Algorithm 1: Manager distributes k_C to the Client only.
     _k_C = (f1.constrain(K0, [schema.table_id], registry)
@@ -502,11 +418,6 @@ class SearchToken:
                 "table_id": self.table_id,
                 "capabilities": list(self.capabilities)}
 
-    def host_visible_bytes(self) -> int:
-        return (len(self.column_id) + sum(len(k) for k in self.keywords)
-                + len(self.table_id))
-
-
 class Enclave:
     """可信侧：持有秘密状态、生成令牌、加密行、做最终明文校验。"""
 
@@ -552,14 +463,6 @@ class Enclave:
         Reference [23] separates row encryption from SCEMM masking. There is
         one SCEMM-generated row token and no public business-PK AAD.
         """
-        return self._prepare_version(record, record_id=record_id, allow_existing=False)
-
-    def prepare_update(self, record):
-        raise NotImplementedError("UPDATE requires the deferred deletion protocol")
-
-    def _prepare_version(self, record, *, record_id, allow_existing):
-        if allow_existing:
-            raise NotImplementedError("UPDATE requires the deferred deletion protocol")
         fields = self._validate_record(record)
         record_id = validate_record_id(record_id)
         # Reference [23], p.7527/Algorithm 4: Sym.Enc(row), then SCEMM.UpdToken.
@@ -604,10 +507,6 @@ class Enclave:
             out[c] = v
         return out
 
-    def _column_key(self, column: str) -> bytes:
-        cid = self._st.schema.column_id(column)
-        return self._st.column_key(cid)
-
     def _encode_fields(self, fields: Mapping[str, int]) -> bytes:
         """字段序列化：定长 8 字节大端**有符号**整数，按 schema 列序。
 
@@ -645,8 +544,6 @@ class Enclave:
             out[c] = int.from_bytes(body[8 * i: 8 * i + 8], "big", signed=True)
         return out
 
-    def _row_aad(self, *args, **kwargs):
-        raise NotImplementedError("raw record identifiers are no longer public AAD")
 
     def _encrypt_row(self, record_id, row_token, fields):
         """Reference [23] encrypts the row BEFORE making its SCEMM token.
@@ -718,10 +615,6 @@ class Enclave:
         """本表已提交的 P2 批次数 `c_T`（Setup 后 0）。"""
         return self._st.table_counter.c_T
 
-    @property
-    def committed_batches(self) -> int:
-        """`c_T` 的别名，语义更明确。"""
-        return self._st.table_counter.c_T
 
     @property
     def next_write_state(self) -> int:
@@ -741,34 +634,8 @@ class Enclave:
         return self._st.table_counter.query_states
 
     def commit_batch(self) -> TableCounter:
-        """**唯一允许推进 `c_T` 的入口**（真实 P2 确认提交后调用）。
-
-        Query / P1 / Rebuilding **不得**调用本方法。
-
-        【Phase 4.3 硬约束：模式隔离】
-        `counter_mode == "sme"` 时，**禁止**只推进整数 `c_T` ——
-        那会造成"Host 持有零值 SME 密文、业务 INSERT 却推进整数 c_T"的
-        **长期失步**（题目任务 3.2 明确禁止）。
-        真实模式下必须走 `sme_counter` 的候选状态机；若检测到密文计数器
-        与整数 `c_T` 不一致，抛 `CounterDivergenceError`。
-        """
-        # 模式的**权威判据**是本 Enclave 是否持有真实计数器状态：
-        # `SecretState.sme_counter` 非 None <=> counter_mode == "sme"。
-        # （Enclave 不持有 PublicState，故不能读 `public.counter_mode`；
-        #  用状态本身判定，天然不会与模式标识漂移。）
-        if getattr(self._st, "sme_counter", None) is not None:
-            # 真实模式：不允许绕过密文计数器
-            raise CounterDivergenceError(
-                "commit_batch() is forbidden in counter_mode='sme': the trusted "
-                "integer c_T must not advance without a verified SME ciphertext "
-                "counter update (use sme_counter increment/commit instead). "
-                "This guard prevents the silent c_T/ciphertext divergence that "
-                "Phase 4.3 explicitly forbids."
-            )
-        return self._st.table_counters.commit_batch(self._st.schema.table_id)
-
-    def stage_write(self, *args, **kwargs):
-        raise NotImplementedError("legacy row staging removed; use accepted P1 tuples")
+        """Reject direct counter advances; commit_pending runs the actual P2."""
+        raise CounterDivergenceError("counter changes require P2; use commit_pending(host)")
 
     def commit_pending(self, host):
         if not self._st.pending_updates:
@@ -783,11 +650,6 @@ class Enclave:
         self._st.pending_updates.clear()
         return had_updates
 
-
-    @property
-    def pending_batch(self) -> Optional[PendingBatch]:
-        """当前暂存批次（None 表示无）。"""
-        return None
 
     def column_round(self, column_or_cid) -> int:
         """**DEPRECATED**：返回本表的 `c_T`。语义与 Phase 3 不同，见 `SecretState`。"""
@@ -840,10 +702,6 @@ class Enclave:
             self._st.last_p1_seq = max(self._st.last_p1_seq, seq_u)
         return seq_u
 
-    def f1_value(self, column=""):
-        """No Enclave-side F1 oracle: f must come from Query or SME P1."""
-        raise F1AuthorizationError("f is request data; Enclave does not retain or recover a scalar from a trusted table")
-
     def node_key(self, col_id, node, f=None):
         if f is None:
             raise F1AuthorizationError("node derivation requires the request's f or SME-recovered [f]")
@@ -857,9 +715,6 @@ class Enclave:
     def node_state(self, col_id, node, c, f=None):
         return self._st.f2.state(self.node_key(col_id, node, f), c)
 
-    def node_keyword(self, col_id, node, c, f=None):
-        return index_mod.state_keyword(self.node_state(col_id, node, c, f))
-
     # ------------------------------------------------------------------
     # 任务 3.3：论文式 EDB Block
     # ------------------------------------------------------------------
@@ -871,83 +726,6 @@ class Enclave:
             nodes = dom.path(fields[col]) if dom.indexed else (encode_int(fields[col]),)
             for node in nodes:
                 yield cid, node
-
-    def _build_block_updates(self, fields, record_id, rtk, *, build=True,
-                             f=None, rid=None, entries_by_state=None):
-        """Algorithm 2 Phi is scoped to THIS maintenance batch, never st."""
-        batch = {} if entries_by_state is None else entries_by_state
-        if rid is None:
-            raise ValueError("P2 requires the rid prepared in P1")
-        touched = {}
-        # User-approved Q2 correction: first batch writes 1; commit advances c.
-        for cid, node in self._index_nodes(fields):
-            state = self.node_state(cid, node, self.next_write_state, f)
-            batch.setdefault(state, []).append(block_mod.EdbEntry(op="add", rid=rid, rtk=rtk))
-            touched[state] = b""
-        if not build:
-            return touched
-        result = {}
-        for state in touched:
-            result.update(block_mod.index_entries(state, batch[state]))
-        return result
-
-    def _serialize_dirty_blocks(self, *args, **kwargs):
-        raise NotImplementedError("index build state is scoped to the P2 batch")
-
-
-    def block_entries_for(self, *args, **kwargs):
-        raise NotImplementedError("Enclave does not retain an index mirror")
-
-    # ------------------------------------------------------------------
-    # 索引关键词生成（Phase 3.1/3.2 的字典索引；3.3 起与 EDB Block 并存）
-    # ------------------------------------------------------------------
-    def index_keywords_with_label(self, fields: Mapping[str, int],
-                                  label: bytes) -> Dict[bytes, bytes]:
-        """插入路径：为一条记录的每个属性生成**整条 BRC 路径**上的索引项。
-
-        论文 Alg 2：
-            line 24  `Compute C_w <- BRC.Path(D, w);`
-            line 32  `k^eta <- F(K1, f_T||eta); st^eta_c <- F2(k^eta, c)`
-
-        一条记录在每个属性上会挂到**根->叶的 height+1 个节点**，
-        每个节点的关键词由 `st^eta_{k_T}` 派生，其中 `k_T = c_T + 1` 是**本批写入状态**
-        （Phase 4.1：用 `next_write_state`，不是 `c_T`）。
-
-        注意：字典索引的关键词绑定**写入状态**；查询侧（`cover_keywords`）遍历
-        `{1..c_T}`，因此**刚写入但尚未提交**的条目在查询中不可见——这是刻意的
-        （Phase 4.0.1 §1.2：未提交状态不可检索）。
-
-        Returns:
-            `{keyword: label}` —— 每个节点关键词指向同一行标签。
-        """
-        k_T = self.next_write_state
-        kw: Dict[bytes, bytes] = {}
-        for col in self._st.schema.columns:
-            dom = self._domain(col)
-            if not dom.indexed:
-                continue
-            cid = self._st.schema.column_id(col)
-            for node in dom.path(fields[col]):
-                kw[self.node_keyword(cid, node, k_T)] = label
-        return kw
-
-    def cover_keywords(self, column: str, lo: int, hi: int) -> List[bytes]:
-        """查询路径：`BRC.Cover` 分解 -> **每个已提交状态**上每个节点一个关键词。
-
-        论文 Alg 3 l.14/16 + Alg 4 l.6 的多轮重放：
-            line 14 `N_i <- BRC.Cover(D, x_i)`
-            line 16 `k^eta <- F(K1, f_i||eta)`
-            line 17 `ck^eta_c <- F2.Cons(k^eta, {1,...,c})`
-        本方法在 **Enclave 侧**计算关键词，遍历 `j ∈ {1..c_T}`。
-        `c_T = 0` 时返回空列表（无已提交批次）。
-        """
-        dom = self._domain(column)
-        cid = self._st.schema.column_id(column)
-        out: List[bytes] = []
-        for j in self.query_states:
-            for node in dom.cover(lo, hi):
-                out.append(self.node_keyword(cid, node, j))
-        return out
 
     def issue_prefix_capabilities(self, column, lo, hi, *, f=None):
         if f is None:
@@ -967,9 +745,6 @@ class Enclave:
     # ------------------------------------------------------------------
     # 查询路径
     # ------------------------------------------------------------------
-    def issue_search_token(self, column, value, *, f=None):
-        return self.issue_range_token(column, value, value, f=f)
-
     def issue_range_token(self, column, lo, hi, include_keywords=False, *, f=None):
         if f is None:
             raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
@@ -1025,15 +800,9 @@ class Enclave:
                 results.append(fields)
         return results
 
-    def process_candidates(self, *args, **kwargs):
-        raise NotImplementedError("legacy label-to-row query path has been removed")
-
     # ------------------------------------------------------------------
     # 测试/审计辅助
     # ------------------------------------------------------------------
-    def trusted_label_set(self):
-        raise NotImplementedError("Enclave does not retain per-row labels")
-
     def secret_material(self) -> Dict[str, Any]:
         """**仅供测试**检查状态隔离；返回秘密材料的类型与长度，不返回其值。"""
         return {
@@ -1147,16 +916,21 @@ class Host:
                     continue
                 count, flag = block_mod.decrypt_header(state, header)
                 consumed[address] = header
-                for number in range(1, count + 1):
-                    key = block_mod.entry_address(state, number)
-                    value = store.get(key)
-                    if value is None:
-                        raise ValueError("missing EDB index entry")
-                    entry = block_mod.EdbEntry.unmask(value, state, number)
-                    if entry.op != "add":
-                        raise NotImplementedError("del is deferred")
-                    consumed[key] = value
-                    node_entries[(entry.rid, entry.rtk)] = entry
+                # Only this authenticated header's entries, in bounded pages.
+                # Do not prefetch older rounds past the fusion stop condition.
+                for start in range(1, count + 1, 500):
+                    keys = [block_mod.entry_address(state, n)
+                            for n in range(start, min(start + 500, count + 1))]
+                    values = store.get_many(keys)
+                    for number, key in enumerate(keys, start):
+                        value = values.get(key)
+                        if value is None:
+                            raise ValueError("missing EDB index entry")
+                        entry = block_mod.EdbEntry.unmask(value, state, number)
+                        if entry.op != "add":
+                            raise NotImplementedError("del is deferred")
+                        consumed[key] = value
+                        node_entries[(entry.rid, entry.rtk)] = entry
                 if flag == 0:
                     break
             groups.append((latest, list(node_entries.values())))
@@ -1170,11 +944,10 @@ class Host:
         # Parse/fetch succeeds before publishing the storage transaction. There
         # is no full-DB snapshot, Enclave mirror, or cross-query answer cache.
         backend = getattr(store, "pg_backend", None)
+        previous = store.get_many(key for key in updates if key not in consumed) if backend is None else {}
         transaction = backend.begin_snapshot() if backend is not None else None
-        previous = {key:store.get(key) for key in updates if key not in consumed}
         try:
-            for key in consumed:
-                store.delete(key)
+            store.delete_many(consumed)
             yield entries, payloads
             if hasattr(store, "put_many"):
                 store.put_many(updates)
@@ -1252,70 +1025,6 @@ class Host:
         return out
 
     # ---- 检索 ----
-    def search_index(self, token: SearchToken) -> Set[bytes]:
-        """用搜索令牌检索索引，返回候选行标签集合（任务 3.1.4 / 3.2.3 / 3.4）。
-
-        **Phase 3.2 的关键变化**：Host 不再只是"拿着别人算好的键去查表"，而是
-        **自己用受限密钥算出 `st^eta_j` 并独立导出定位键**（论文 Alg 4 l.6）：
-
-            {st^eta_j}_{j in [1,c_i]} <- F2.Eval(ck^eta_{c_i}, j)
-            u <- H1(st^eta_c || 0)                         （Phase 3.3 的块头寻址）
-
-        本阶段（字典索引）用 `state_keyword` 代替块头寻址，但**计算主体是 Host**，
-        因此"受限密钥确实可用、且只能覆盖 {1..c}"这件事在真实链路里被验证，
-        而不只是在单元测试里。
-
-        两种模式：
-          * `token.keywords` 为空 —— 纯论文模式：Host **只**凭受限密钥自行定位。
-            此时若受限密钥或派生有误，Host 会查不到任何条目（fail 表现为空结果）。
-          * `token.keywords` 非空 —— 带"预期键"的校验模式：若 Host 独立算出的键
-            与 Enclave 提供的键不一致，**直接报错**（fail-closed），
-            避免"派生错误"被误读成"确实无匹配"。
-        """
-        self.search_count += 1
-        if not isinstance(token, SearchToken):
-            raise TypeError("search_index expects a SearchToken")
-
-        host_derived: Set[bytes] = set()
-        if token.capabilities:
-            host_derived = self.derive_keywords_from_capabilities(token)
-            if token.keywords and host_derived != set(token.keywords):
-                raise ValueError(
-                    "host-derived keywords do not match the enclave-provided keywords; "
-                    "the F2 prefix capability or the state derivation is inconsistent "
-                    "(failing closed instead of returning an empty result)"
-                )
-        lookup = host_derived if host_derived else set(token.keywords)
-        return self._pt.index.lookup_many(lookup)
-
-    def derive_keywords_from_capabilities(self, token: SearchToken) -> Set[bytes]:
-        """Host 侧：用受限密钥求 `st^eta_j` 并导出定位键（论文 Alg 4 l.6）。
-
-        只需求 `j = c_i` 即可覆盖 `{1..c_i}` 的语义（本阶段索引不区分历史轮次，
-        因此每节点只取当前轮次的状态）。
-        """
-        if self._f2 is None:
-            raise RuntimeError("Host was not given an F2 instance (see Host.__init__)")
-        out: Set[bytes] = set()
-        for cap in token.capabilities:
-            # Phase 4.1：与 search_blocks 一致，遍历 {1..cap.c} 的**全部**已提交轮次
-            for j in range(1, cap.c + 1):
-                st = self._f2.eval_constrained(cap, j)
-                if st is None:
-                    raise ValueError(
-                        f"host cannot evaluate state j={j} with its prefix capability; "
-                        "refusing to continue"
-                    )
-                out.add(index_mod.state_keyword(st))
-        return out
-
-    def fetch_rows(self, labels: Iterable[bytes]) -> List[tuple]:
-        """按标签取回加密行（任务五.4）。返回 (label, envelope) 列表。
-
-        Host 只能返回密文；它没有行 Token，因此即使想解密也无从下手。
-        """
-        return [(lbl, self._pt.edb.get(lbl)) for lbl in labels if lbl in self._pt.edb.rows]
-
     # ---- 审计辅助 ----
     def as_visible_state(self) -> Dict[str, Any]:
         """Host 自以为可见的全部数据，用于测试断言"没有意外拿到明文/密钥"。"""
@@ -1404,21 +1113,10 @@ class Client:
         return result
 
 
-    def _do_insert(self, enclave: "Enclave", host: "Host",
-                   record: Mapping[str, int], *, commit: bool) -> Dict[str, bytes]:
-        return self._do_write(enclave, host, record, commit=commit, update=False)
-
     def update(self, enclave: "Enclave", host: "Host",
                record: Mapping[str, int]) -> Dict[str, bytes]:
         """Deferred: business UPDATE requires the unresolved del semantics."""
-        return self._do_write(enclave, host, record, commit=True, update=True)
-
-    def _do_write(self, enclave, host, record, *, commit, update):
-        if update:
-            raise NotImplementedError("UPDATE requires deferred del semantics")
-        result=self.stage_insert(enclave,host,record)
-        if commit:enclave.commit_pending(host)
-        return result
+        raise NotImplementedError("UPDATE requires deferred del semantics")
 
 
     # ---- 查询 ----
@@ -1483,8 +1181,7 @@ class Manager:
         `K1` 只存在于 Enclave 的 `SecretState`。
 
         Args:
-            counter_mode: `"simulated"`（默认，Phase ≤4.2 行为）或
-                          `"sme"`（Phase 4.4 的 P1/P2 正式路径**必须**用这个）。
+            counter_mode: 当前只接受 `"sme"`；旧模拟模式被拒绝。
             domains: 属性域 `{列名: AttributeDomain}`。**Phase 5** 允许数据湖
                      传入自定义域（如海洋观测的温度/深度）；为 None 时使用
                      Student 表的默认域（保持既有行为不变）。

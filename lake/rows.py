@@ -1,4 +1,4 @@
-"""Encrypted Lake rows containing object references, never query answers.
+"""Encrypted original input records and object references, never query answers.
 
 The caller receives a positive int64 row number BEFORE DBShield Update. The
 number is ordinary input data in a declared DBShield column. BlobStore's existing
@@ -43,19 +43,28 @@ class LakeRows:
         object_id = ROW_PREFIX+row_id.to_bytes(8,'big')+bytes(16)
         return LocalFileBlobStore.make_key(dataset_id,object_id,1)
 
-    def put(self, dataset_id, objects):
+    def put(self, dataset_id, objects, *, record=None):
         while True:
             row_id = secrets.randbelow(MAX_ROW_ID)+1
             key = self.key(dataset_id,row_id)
             if not self.blobs.exists(key): break
         document = dict(format='LakeRow1',objects=objects)
+        if record is not None:
+            document.update(format='LakeRow2', record=dict(record))
         # put_bytes encrypts before writing; no plaintext JSON file is created.
         self.blobs.put_bytes(key,json.dumps(document,sort_keys=True,separators=(',',':')).encode())
         return row_id
 
-    def get(self, dataset_id, row_id):
+    def read(self, dataset_id, row_id):
         document = json.loads(self.blobs.get(self.key(dataset_id,row_id)))
-        if set(document) != {'format','objects'} or document['format'] != 'LakeRow1' or not isinstance(document['objects'],list):
+        fields = {'format', 'objects'}
+        if document.get('format') == 'LakeRow2':
+            fields.add('record')
+            record = document.get('record')
+            if (not isinstance(record, dict) or not record or ROW_COLUMN in record
+                    or any(not isinstance(c, str) or type(v) is not int for c,v in record.items())):
+                raise BlobCorrupted('invalid original Lake record')
+        if set(document) != fields or document['format'] not in ('LakeRow1','LakeRow2') or not isinstance(document['objects'],list):
             raise BlobCorrupted('invalid encrypted Lake row')
         seen = set()
         for item in document['objects']:
@@ -69,7 +78,10 @@ class LakeRows:
             pair = item['object_id'],item['version']
             if pair in seen: raise BlobCorrupted('duplicate object reference')
             seen.add(pair)
-        return document['objects']
+        return document
+
+    def get(self, dataset_id, row_id):
+        return self.read(dataset_id, row_id)['objects']
 
     def numbers(self,dataset_id):
         for key in self.blobs.list_keys('objects/'+dataset_id.hex()+'/'):

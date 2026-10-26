@@ -5,10 +5,10 @@
     多数据集 / 单文件与多文件导入 / 不同大小文件 / 等值+范围密态查询 /
     查询结果与对象关联 / 解密逐字节一致 / 文件移动不改身份 /
     文件损坏·缺失·错误密钥 / 中途导入失败一致性 / 重启恢复 /
-    Phase 4.4 回归（本套件只断言数据湖未破坏 DBShield，全量回归见 run_all_tests）
+    Phase 4.4 回归（本套件只断言数据湖未破坏 DBShield，全量回归见 run_tests）
 
 运行：
-    python scripts/run_all_tests.py -k phase5
+    python scripts/run_tests.py -k phase5
 或  python project/tests/test_phase5_lake.py
 """
 
@@ -444,7 +444,7 @@ def main() -> int:
         print(f"backend: coincurve {coincurve.__version__} (native)")
     except Exception as e:                             # noqa: BLE001
         print(f"backend: NOT AVAILABLE ({e})")
-    print("说明：本套件测**数据湖**；DBShield 全量回归由 run_all_tests 负责。")
+    print("说明：本套件测**数据湖**；DBShield 全量回归由 run_tests 负责。")
 
     for fn in (test_module_self_checks, test_metadata_validation,
                test_blob_encryption, test_ingest_query_get,

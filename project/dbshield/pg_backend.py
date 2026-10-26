@@ -40,6 +40,8 @@
 from __future__ import annotations
 
 import contextlib
+import io
+from itertools import islice
 import os
 import re
 import struct
@@ -267,17 +269,6 @@ class PgBackend:
         if self._depth == 0:
             self.conn.commit()
 
-    # ---- meta ----
-    def put_meta(self, key: str, val: bytes) -> None:
-        self.execute(
-            f"INSERT INTO {T_META}(key, val) VALUES (%s, %s) "
-            "ON CONFLICT (key) DO UPDATE SET val = EXCLUDED.val",
-            (key, val))
-
-    def get_meta(self, key: str) -> Optional[bytes]:
-        row = self.fetchone(f"SELECT val FROM {T_META} WHERE key = %s", (key,))
-        return None if row is None else bytes(row[0])
-
     # ---- 统计（供报告/测试）----
     def stats(self) -> Dict[str, int]:
         out = {}
@@ -373,19 +364,37 @@ class PgBlockStore:
         return self._b.execute(
             f"DELETE FROM {T_BLOCKS} WHERE addr = %s", (address,)) > 0
 
+    def delete_many(self, addresses: Iterable[bytes]) -> int:
+        """Delete only consumed opaque addresses, without committing the transaction."""
+        pending = iter(addresses)
+        removed = 0
+        while chunk := list(islice(pending, 500)):
+            removed += self._b.execute(f"DELETE FROM {T_BLOCKS} WHERE addr = ANY(%s)", (chunk,))
+        return removed
+
     def put_many(self, updates: Mapping[bytes, bytes]) -> int:
-        """Multi-row UPSERT pages within the caller's existing transaction."""
-        import psycopg2.extras
-        items = [(a, b) for a, b in updates.items()]
-        if not items:
+        """COPY opaque KV to a transaction-local table, then apply the same UPSERT."""
+        if not updates:
             return 0
+        stream = io.BytesIO(b'PGCOPY\n\xff\r\n\x00' + struct.pack('!ii', 0, 0))
+        stream.seek(0, io.SEEK_END)
+        for address, block in updates.items():
+            stream.write(struct.pack('!h', 2))
+            for value in (address, block):
+                stream.write(struct.pack('!i', -1 if value is None else len(value)))
+                if value is not None:
+                    stream.write(value)
+        stream.write(struct.pack('!h', -1))
+        stream.seek(0)
         with self._b.conn.cursor() as cur:
-            psycopg2.extras.execute_values(
-                cur,
-                f"INSERT INTO {T_BLOCKS}(addr, block) VALUES %s "
-                "ON CONFLICT (addr) DO UPDATE SET block = EXCLUDED.block",
-                items, page_size=200)
-        return len(items)
+            cur.execute('CREATE TEMP TABLE IF NOT EXISTS dbshield_block_batch '
+                        '(addr BYTEA NOT NULL, block BYTEA NOT NULL) ON COMMIT DROP')
+            cur.execute('TRUNCATE pg_temp.dbshield_block_batch')
+            cur.copy_expert('COPY pg_temp.dbshield_block_batch (addr, block) FROM STDIN BINARY', stream)
+            cur.execute(f'INSERT INTO {T_BLOCKS}(addr, block) '
+                        'SELECT addr, block FROM pg_temp.dbshield_block_batch '
+                        'ON CONFLICT (addr) DO UPDATE SET block = EXCLUDED.block')
+        return len(updates)
 
     def __len__(self) -> int:
         row = self._b.fetchone(f"SELECT count(*) FROM {T_BLOCKS}")

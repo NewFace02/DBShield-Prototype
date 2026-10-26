@@ -1,0 +1,65 @@
+{
+  "ticket": [
+    {
+      "id": 1,
+      "ticket_code": 901016,
+      "quantity": 2,
+      "line_total": 60000,
+      "discount": -60000,
+      "tax": 5455,
+      "total": 60000,
+      "paid": 60000
+    }
+  ],
+  "meals": [
+    {
+      "id": 1,
+      "line_no": 1,
+      "amount": 17500,
+      "receipt_total": 91000,
+      "cash": 91000
+    },
+    {
+      "id": 2,
+      "line_no": 2,
+      "amount": 46000,
+      "receipt_total": 91000,
+      "cash": 91000
+    },
+    {
+      "id": 3,
+      "line_no": 3,
+      "amount": 27500,
+      "receipt_total": 91000,
+      "cash": 91000
+    }
+  ],
+  "tea": [
+    {
+      "id": 1,
+      "parent_line": 0,
+      "amount": 24000,
+      "receipt_total": 28000,
+      "cash": 100000,
+      "change": 72000
+    },
+    {
+      "id": 2,
+      "parent_line": 1,
+      "amount": 4000,
+      "receipt_total": 28000,
+      "cash": 100000,
+      "change": 72000
+    }
+  ],
+  "donut": [
+    {
+      "id": 1,
+      "quantity": 1,
+      "unit_price": 11000,
+      "subtotal": 11000,
+      "total": 11000,
+      "cash": 11000
+    }
+  ]
+}

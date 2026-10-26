@@ -226,6 +226,27 @@ class InsertProtocolTests(unittest.TestCase):
         with self.assertRaises(Exception):a.query_equal(SCHEMAS[0],'v',3)
         self.assertEqual(w.public.blocks._blocks,before)
 
+    def test_missing_later_entry_page_preserves_index_and_recovers_full_result(self):
+        schema = SCHEMAS[0]
+        db = setup_database([schema], clients={'A': [schema]},
+                            domains={'id': AttributeDomain('id', 0, 1023),
+                                     'v': AttributeDomain('v', 0, 3)})
+        self.addCleanup(db.close)
+        client = db.client('A')
+        rows = [{'id': i, 'v': 3} for i in range(501)]
+        client.insert(schema, rows)
+        state = self.state(db, client, 'v', 3, 1)
+        store = db.table(schema).public.blocks
+        address = edb_block.entry_address(state, 501)
+        value = store.get(address)
+        store.delete(address)
+        before = dict(store._blocks)
+        with self.assertRaisesRegex(p1p2.P1P2Error, 'missing EDB index entry'):
+            client.query_equal(schema, 'v', 3)
+        self.assertEqual(store._blocks, before)
+        store.put(address, value)
+        self.assertEqual(sorted(client.query_equal(schema, 'v', 3), key=lambda r: r['id']), rows)
+
     def test_p2_failure_reuses_p1_token_without_full_history(self):
         db=self.database();a=db.client('A');w=db.table(SCHEMAS[0]);a.insert(SCHEMAS[0],[{'id':1,'v':3}])
         view=a._views[w.table_id];req=p1p2.client_submit_p1(view,w.host,{'id':2,'v':3})

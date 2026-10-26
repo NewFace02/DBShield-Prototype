@@ -1,0 +1,26 @@
+{
+  "production_line_changes": {
+    "deploy/gramine/runtime.py": {
+      "before_lines": 503,
+      "after_lines": 578
+    },
+    "project/dbshield/multiclient.py": {
+      "before_lines": 406,
+      "after_lines": 425
+    },
+    "scripts/table_input.py": {
+      "before_lines": 130,
+      "after_lines": 151
+    }
+  },
+  "unchanged_protocol_bodies": {
+    "worker": true,
+    "_seal": true,
+    "_unseal": true,
+    "host_server": true,
+    "insert_batch": true,
+    "query_range": true,
+    "query": true,
+    "query_sql": true
+  }
+}

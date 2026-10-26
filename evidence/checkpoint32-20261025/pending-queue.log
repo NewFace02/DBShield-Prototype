@@ -1,0 +1,28 @@
+
+==========================================================================
+Phase 4.1：表级计数器 c_T 语义
+==========================================================================
+  PASS  Setup 后 c_T = 0
+  PASS  Setup 后查询集合为空
+  PASS  c_T=0 时查询返回空结果（不发放任何 F2 能力）
+  PASS  第 1 批提交后 c_T = 1
+  PASS  查询集合为 {1}
+  PASS  已提交批次可检索
+  PASS  第 2 批提交后 c_T = 2
+  PASS  查询集合为 {1,2}
+  PASS  两批数据都能检索
+  PASS  stage 后 c_T 仍为 0（未提交）
+  PASS  P1 已进入真实待处理队列
+  PASS  [Phase 4.1.3] stage 后 Host 块数仍为 0（未提交数据不触达 Host）
+  PASS  [Phase 4.1.3] stage 后 Host EMM 仍为空
+  PASS  [Phase 4.1.3] stage 后 Host 索引关键词仍为 0
+  PASS  未提交的下一轮状态不可检索（返回空）
+  PASS  未提交状态确实不在查询集合内
+  PASS  提交后数据才落 Host
+  PASS  提交后可检索
+  PASS  abort 返回 True
+  PASS  [abort] Host 块数零变化
+  PASS  [abort] c_T 零变化
+  PASS  [abort] 暂存区已清空
+  PASS  [abort] 被放弃的记录查不到
+  PASS  [abort] 无暂存批次时 abort 返回 False

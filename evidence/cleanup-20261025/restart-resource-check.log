@@ -1,0 +1,6 @@
+test_direct_different_schemas_permissions_and_restart (__main__.TableInputTests) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 12.849s
+
+OK

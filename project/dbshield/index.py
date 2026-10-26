@@ -1,35 +1,7 @@
-"""DBShield Phase 2 —— 带密钥的等值索引（任务一.3、任务四.4）
+"""Node/record encodings and the legacy ColumnIndex persistence facade.
 
-【关键安全点：不得让 Host 看到可枚举的索引 Key】
-    Phase 1 报告 §2.3 指出，`brc.label()` 返回裸 `b"N[lo,hi]"`，**可被枚举**；
-    论文要求节点关键词是 `k^eta = F(K1, f_T || eta)`（Alg 2 l.32 / Alg 3 l.16）。
-    若直接把 `N[lo,hi]` 当 EDB 关键词，Host 就能枚举整个域、重建索引结构。
-
-    因此本模块的所有关键词一律由**带密钥的 PRF** 生成，Host 只能把它当作不透明
-    的查表 Key 使用，无法自行计算、无法枚举、也无法判断两个关键词是否指向
-    同一属性。
-
-【Phase 2 的派生（来源：工程选型，标注为简化）】
-    等值查询只需要"精确值 -> 行集合"，不需要范围覆盖，因此本原型**不经过 BRC
-    的 Cover 分解**，直接用：
-
-        keyword = prf(K_col, VALUE_TAG, value_encoding)
-
-    其中 `K_col` 是属性级索引密钥（keys.derive_column_key），只存在于 Enclave。
-
-    **与论文的差距（如实标注）**：论文 Alg 2 l.32 的完整形式是
-    `k^eta = F(K1, f_T || eta)`，其中 eta 是 **BRC 节点**（这样插入时把值挂到
-    根到叶路径上的全部节点，查询时用 Cover 分解出的少量节点就能覆盖区间）。
-    Phase 2 只做等值查询，因此把"节点"退化为"该值的叶子"，插入时只挂一个关键词，
-    查询时只算一个关键词。等值语义正确，但**不构成范围查询的基础**——
-    Phase 3 若要支持范围查询，必须换回按 BRC 路径挂载 + Cover 分解。
-
-【行标签（label）】
-    EDB 里存的是不透明的行标签，由 Enclave 生成：
-        label = encode_id("L", row_tag)
-        row_tag  = H1(r || b"row")      # 由行 Token r 经 H1 派生
-    这样 Host 拿到 label 也**无法反推行 Token r**（H1 是单向的），从而无法自行
-    向 SCEMM 取行。r 只存在于 Enclave 状态中。
+Current searches use constrained F2 capabilities and independent EDB blocks.
+node_keyword/state_keyword remain only for historical comparison tests.
 """
 
 from __future__ import annotations
@@ -40,7 +12,6 @@ from primitive import crypto
 
 from .codec import H1, H3, encode_id, encode_int
 
-VALUE_TAG = b"val"
 NODE_TAG = b"node"
 STATE_TAG = b"kw"
 
@@ -125,26 +96,11 @@ def state_keyword(st: bytes) -> bytes:
     因此 `st` 在 (表, 属性, 节点, 轮次) 四元组上唯一；再拼一遍属于冗余，
     且会让 Host 侧必须额外持有 col_id/node_id 才能算键——与论文"只给 st"矛盾。
 
-    保留 `NODE_TAG`/`VALUE_TAG` 的旧函数仅用于对照与回归，数据库路径不再调用。
+    本函数与 `node_keyword` 仅供历史对照测试，当前数据库查询不调用。
     """
     if not isinstance(st, bytes) or not st:
         raise TypeError("st must be non-empty bytes")
     return crypto.prf(st, STATE_TAG, out_len=32)
-
-
-def equality_keyword(col_key: bytes, col_id: bytes, value: int) -> bytes:
-    """【Phase 2 遗留】值级等值关键词。
-
-    Phase 3 起等值查询改走 **BRC 叶节点**（`cover(v,v)` 恰好返回一个节点，
-    见论文 TABLE I 注："equals to 1 for equality queries"），因此本函数在
-    新路径上**不再使用**，仅为兼容旧测试保留。新代码请用
-    `domain.AttributeDomain.cover(v, v)` + `node_keyword`。
-    """
-    if not isinstance(col_key, bytes) or len(col_key) != 32:
-        raise ValueError("col_key must be 32 bytes")
-    if not isinstance(col_id, bytes):
-        raise TypeError("col_id must be bytes")
-    return crypto.prf(col_key, VALUE_TAG, col_id, encode_value(value), out_len=32)
 
 
 def row_tag(r: bytes) -> bytes:
@@ -214,9 +170,6 @@ class ColumnIndex:
 
     def keyword_count(self) -> int:
         return len(self._index)
-
-    def entry_sizes(self) -> List[int]:
-        return sorted(len(v) for v in self._index.values())
 
     def debug_keywords(self) -> Iterable[bytes]:
         """仅供测试：枚举所有关键词。

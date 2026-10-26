@@ -10,6 +10,7 @@ inside the worker before it leaves; Client credentials are saved separately.
 No crash consistency, rollback protection or distributed transaction is implied.
 """
 from pathlib import Path
+from contextlib import contextmanager, ExitStack
 import argparse
 import copy
 import dataclasses
@@ -283,9 +284,9 @@ def client_from_bundle(bundle, channel):
 class DirectRuntime:
     """Trusted Manager launcher. Ordinary callers receive only client(id).
 
-    Supply schemas/clients/domains for a fresh database, or checkpoint for restore.
-    PG state remains in its original namespace. close() releases processes;
-    checkpoint() must be requested explicitly at a quiescent application boundary.
+    open(checkpoint=...) manages restore/create and saving on close. The low-level
+    constructor retains explicit checkpoint/close behavior for existing callers.
+    PG state remains in its original namespace; no power-loss recovery is implied.
     """
     def __init__(self, *, output, passphrase, schemas=None, clients=None, domains=None,
                  pg_dsn=None, pg_namespace=None, checkpoint=None, native=False, host_argv=None):
@@ -307,9 +308,12 @@ class DirectRuntime:
         if checkpoint is not None and any(v is not None for v in (schemas, clients, domains)):
             raise ValueError('restore uses authenticated checkpoint configuration; create a new database to change domains')
         self.sessions = {}
+        self._manager_lock = threading.RLock()
+        self._closed = False
+        self._save_path = None
+        self._saved_status = None
         self.process = self.host_process = None
         self._logs = []
-        self._temporary = tempfile.TemporaryDirectory(prefix='dbshield-runtime-', dir='/tmp')
         if checkpoint is not None:
             folder = Path(checkpoint)
             metadata = json.loads((folder / 'runtime.json').read_text())
@@ -341,8 +345,11 @@ class DirectRuntime:
         del credential
         bootstrap.update(passphrase=passphrase.hex(), clients=grants,
                          storage=self.storage, namespace=pg_namespace)
+        self._temporary = tempfile.TemporaryDirectory(prefix='dbshield-runtime-', dir='/tmp')
         try:
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1')
+            # The ordinary Host must not inherit the Manager's CLI password.
+            env.pop('DBSHIELD_INPUT_PASSWORD', None)
             # Never let a caller's inherited DSN silently change memory mode.
             env.pop('DBSHIELD_PG_DSN', None)
             env.pop('DBSHIELD_PG_NAMESPACE', None)
@@ -352,7 +359,8 @@ class DirectRuntime:
             host_log = (self.output / 'host.stderr').open('w')
             self._logs.append(host_log)
             argv = host_argv or [sys.executable, '-B', str(Path(__file__).resolve()), '--host']
-            self.host_process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=host_log, env=host_env)
+            self.host_process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=host_log,
+                                                 env=host_env, start_new_session=True)
             if not select.select([self.host_process.stdout], [], [], 30)[0]:
                 raise TimeoutError('Host startup timed out')
             address = json.loads(self.host_process.stdout.readline())
@@ -375,7 +383,7 @@ class DirectRuntime:
             worker_log = (self.output / 'worker.stderr').open('w')
             self._logs.append(worker_log)
             self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                            stderr=worker_log, env=env)
+                                            stderr=worker_log, env=env, start_new_session=True)
             self.control = PipeConnection(self.process.stdout, self.process.stdin, timeout=900)
             self.control.send(bootstrap)
             del bootstrap
@@ -393,15 +401,36 @@ class DirectRuntime:
             self.close(graceful=False)
             raise
 
+    @classmethod
+    def open(cls, *, checkpoint, **options):
+        """Open persisted state, or create once from supplied Setup configuration.
+
+        An existing but damaged/incomplete checkpoint fails; never rerun Setup.
+        Schemas/clients/domains are creation-only when using this managed entry.
+        """
+        folder = Path(checkpoint).resolve()
+        if folder.exists():
+            for key in ('schemas', 'clients', 'domains'):
+                options.pop(key, None)
+            options['checkpoint'] = folder
+        elif options.get('schemas') is None:
+            raise FileNotFoundError('checkpoint does not exist; explicit Setup configuration is required')
+        runtime = cls(**options)
+        runtime._save_path = folder
+        return runtime
+
     def client(self, identity):
         return self.sessions[identity]
 
     def _control(self, operation):
-        self.control.send(dict(operation=operation))
-        reply = self.control.recv()
-        if not reply['ok']:
-            raise RuntimeError(reply['error'])
-        return reply['result']
+        with self._manager_lock:
+            if self._closed:
+                raise RuntimeError('runtime is closed')
+            self.control.send(dict(operation=operation))
+            reply = self.control.recv()
+            if not reply['ok']:
+                raise RuntimeError(reply['error'])
+            return reply['result']
 
     def status(self):
         return self._control('status')
@@ -414,16 +443,28 @@ class DirectRuntime:
                     mode='native' if self.native else 'gramine-direct', hardware_tee=False,
                     remote_attestation=False, trusted_os_transport=True)
 
+    @contextmanager
+    def _quiescent(self, *, stopping=False):
+        with self._manager_lock, ExitStack() as locks:
+            clients = list(self.sessions.values())
+            if stopping:
+                for client in clients:
+                    client._stopping.set()
+            # Wait for whole SDK operations, including P1 preparation/retries.
+            for client in clients:
+                locks.enter_context(client._operation_lock)
+            yield
+
     def checkpoint(self, folder):
         from lake.persist import _atomic_write
         from lake.multi_persist import _seal as seal_credentials
         folder = Path(folder)
-        # Application must stop issuing requests while all three artifacts save.
-        locks = [c._channel._lock for c in self.sessions.values()]
-        for lock in locks:
-            lock.acquire()
-        try:
+        with self._quiescent(), ExitStack() as locks:
+            for client in self.sessions.values():
+                locks.enter_context(client._channel._lock)
             result = self._control('checkpoint')
+            if result['status']['pending_updates'] or result['status']['counter_invariant_errors']:
+                raise RuntimeError('cannot checkpoint pending or inconsistent protocol state')
             _atomic_write(str(folder / 'enclave.bin'), bytes.fromhex(result['sealed']))
             _atomic_write(str(folder / 'public.json'), json.dumps(result['public'], sort_keys=True).encode())
             seal_credentials(folder / 'clients.bin', {cid: c.credential_bundle() for cid, c in self.sessions.items()},
@@ -431,11 +472,35 @@ class DirectRuntime:
             _atomic_write(str(folder / 'runtime.json'), json.dumps(dict(format=1, storage=self.storage,
                           namespace=self.namespace), sort_keys=True).encode())
             return result['status']
-        finally:
-            for lock in reversed(locks):
-                lock.release()
+
+    def stop(self, folder=None):
+        """Refuse new operations, drain, save, then exit. Save failure stays retryable."""
+        folder = self._save_path if folder is None else folder
+        if folder is None:
+            raise ValueError('stop requires a checkpoint path; use open() or stop(path)')
+        with self._quiescent(stopping=True):
+            if self._closed:
+                return self._saved_status
+            try:
+                self._saved_status = self.checkpoint(folder)
+            except Exception as exc:
+                raise RuntimeError('checkpoint failed; runtime remains paused and alive; '
+                                   'fix storage and retry stop() before shutdown') from exc
+            self._close(graceful=True)
+            return self._saved_status
 
     def close(self, graceful=True):
+        if graceful and self._save_path is not None:
+            return self.stop()
+        if graceful:
+            with self._quiescent(stopping=True):
+                return self._close(graceful=True)
+        with self._manager_lock:
+            return self._close(graceful=False)
+
+    def _close(self, graceful):
+        if self._closed:
+            return
         error = None
         for client in self.sessions.values():
             try:
@@ -477,6 +542,7 @@ class DirectRuntime:
         for log in self._logs:
             log.close()
         self._temporary.cleanup()
+        self._closed = True
         if error:
             raise error
 
@@ -484,7 +550,16 @@ class DirectRuntime:
         return self
 
     def __exit__(self, kind, value, traceback):
-        self.close(graceful=kind is None)
+        try:
+            self.close(graceful=self._save_path is not None or kind is None)
+        except BaseException as exc:
+            # A leaving context has no retry loop. Release processes, but never
+            # swallow the save failure or claim a successful shutdown.
+            self.close(graceful=False)
+            if self._save_path is not None:
+                raise RuntimeError('managed shutdown failed; processes released; '
+                                   'safe saved exit was not confirmed') from exc
+            raise
 
 
 def main():

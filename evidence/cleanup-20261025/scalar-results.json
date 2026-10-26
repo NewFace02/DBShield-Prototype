@@ -1,0 +1,34 @@
+{
+ "environment": {
+  "ok": true,
+  "backend": "coincurve 21.0.0 (native, 2 个扩展文件, 符号探测=OK)",
+  "python": "3.9.25",
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+ },
+ "suites": [
+  {
+   "name": "phase42-scalar",
+   "path": "project/tests/test_phase42_scalar.py",
+   "phase": "Phase 4.2",
+   "kind": "assert",
+   "ok": false,
+   "exit_code": 1,
+   "passed": 136,
+   "failed": 7,
+   "min_checks": 0,
+   "duration_s": 1.055,
+   "log": "evidence/cleanup-20261025/scalar/phase42-scalar.log",
+   "reasons": [
+    "退出码 1 != 0",
+    "内部检查有 7 项失败"
+   ]
+  }
+ ],
+ "totals": {
+  "suites_passed": 0,
+  "suites_failed": 1,
+  "checks_passed": 136,
+  "checks_failed": 7,
+  "duration_s": 1.055
+ }
+}

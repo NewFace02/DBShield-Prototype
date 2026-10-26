@@ -392,7 +392,7 @@ def test_table_counter_semantics() -> None:
     check("不可变：原对象不被修改", c0.c_T == 0 and c1.c_T == 1)
 
     # --- 上界 ---
-    check("c_T 上界为 L-1（= F2 计数器域 2^16 - 1）",
+    check("c_T 上界为 L-1（= F2 计数器域 2^32 - 1）",
           MAX_C_T == COUNTER_SPACE - 1 == MAX_COUNTER - 1, MAX_C_T)
     at_max = TableCounter(c_T=MAX_C_T)
     check("到达上界后拒绝继续提交",

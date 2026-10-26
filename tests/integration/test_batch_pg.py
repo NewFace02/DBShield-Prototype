@@ -75,16 +75,44 @@ class PgBatchTests(unittest.TestCase):
         snapshot = backend.begin_snapshot()
         from psycopg2.errors import NotNullViolation
         with self.assertRaises(NotNullViolation):
-            blocks.put_many({**updates, b'invalid': None})  # Third SQL page fails.
+            blocks.put_many({**updates, b'invalid': None})  # Failure after earlier COPY rows were accepted.
         backend.rollback_snapshot(snapshot)
         self.assertEqual(len(blocks), 1)
         self.assertEqual(blocks.get(existing), b'old')
         snapshot = backend.begin_snapshot()
         self.assertEqual(blocks.put_many(updates), 451)
         self.assertEqual(blocks.put_many({}), 0)
+        self.assertEqual(blocks.put_many({existing: b'last\x00\xff'}), 1)
+        updates[existing] = b'last\x00\xff'
         backend.release_snapshot(snapshot)
         self.assertEqual(len(blocks), 451)
         self.assertEqual(blocks.get_many(updates), updates)
+        self.assertIsNone(backend.fetchone("SELECT to_regclass('pg_temp.dbshield_block_batch')")[0])
+
+    def test_consumed_block_deletes_roll_back_after_partial_pages(self):
+        backend = self.backend(); blocks = PgBlockStore(backend)
+        updates = {i.to_bytes(32, 'big'): b'opaque\x00\xff' for i in range(1100)}
+        blocks.put_many(updates); backend.commit()
+        token = backend.begin_snapshot()
+        execute = backend.execute
+        pages = []
+        def fail_second(sql, params=()):
+            if sql.startswith('DELETE FROM edb_blocks'):
+                pages.append(len(params[0]))
+                if len(pages) == 2:
+                    raise OSError('test failure after one real delete page')
+            return execute(sql, params)
+        with patch.object(backend, 'execute', side_effect=fail_second):
+            with self.assertRaises(OSError):
+                blocks.delete_many(iter(updates))
+        backend.rollback_snapshot(token)
+        self.assertEqual(blocks.get_many(updates), updates)
+        self.assertEqual(pages, [500, 500])
+        token = backend.begin_snapshot()
+        self.assertEqual(blocks.delete_many(list(updates) + [b'missing']), 1100)
+        self.assertEqual(blocks.delete_many([]), 0)
+        backend.release_snapshot(token)
+        self.assertEqual(len(blocks), 0)
 
     def test_remote_p2_lost_write_ack_rolls_back_rows_blocks_and_counters(self):
         db, schema = self.database(); client = db.client('A'); w = db.table(schema)

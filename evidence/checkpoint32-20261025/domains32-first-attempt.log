@@ -1,0 +1,26 @@
+test_counter_bound_and_constrained_states (__main__.DomainTests) ... ok
+test_direct_32bit_query_and_restart (__main__.DomainTests) ... DIRECT_RESTART [{"generation": 0, "processes": {"manager_pid": 536, "host": {"pid": 542, "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9", "gramine_pal": false}, "enclave": {"pid": 615, "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so", "gramine_pal": true}, "mode": "gramine-direct", "hardware_tee": false, "remote_attestation": false, "trusted_os_transport": true}, "counters": {"wide_direct": 1, "private_direct": 0}, "client_sequence": 2, "rows": [4294967295], "exit_codes": {"host": 0, "enclave": 0}}, {"generation": 1, "processes": {"manager_pid": 536, "host": {"pid": 638, "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9", "gramine_pal": false}, "enclave": {"pid": 711, "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so", "gramine_pal": true}, "mode": "gramine-direct", "hardware_tee": false, "remote_attestation": false, "trusted_os_transport": true}, "counters": {"wide_direct": 2, "private_direct": 0}, "client_sequence": 5, "rows": [65536, 4294967295], "exit_codes": {"host": 0, "enclave": 0}}, {"generation": 2, "processes": {"manager_pid": 536, "host": {"pid": 726, "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9", "gramine_pal": false}, "enclave": {"pid": 802, "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so", "gramine_pal": true}, "mode": "gramine-direct", "hardware_tee": false, "remote_attestation": false, "trusted_os_transport": true}, "counters": {"wide_direct": 2, "private_direct": 0}, "client_sequence": 8, "rows": [65536, 4294967295], "exit_codes": {"host": 0, "enclave": 0}}]
+ok
+test_lake_configuration_survives_restart_and_tampering_is_rejected (__main__.DomainTests) ... /mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/lake.py:279: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpwk06wqul/lake_registry.json'>
+  reg = json.loads(open(rp, "rb").read().decode("utf-8"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/persist.py:424: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpwk06wqul/datasets/configured/public.json'>
+  pub_bytes = open(pub_path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/persist.py:425: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpwk06wqul/datasets/configured/trusted.bin'>
+  tru_bytes = open(tru_path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_large_ids_roundtrip_and_manifest_domains_are_authenticated (__main__.DomainTests) ... /mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/persist.py:424: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmp0syr0y4d/state/public.json'>
+  pub_bytes = open(pub_path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/persist.py:425: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmp0syr0y4d/state/trusted.bin'>
+  tru_bytes = open(tru_path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_restore_rejects_old_counter_domain_and_keeps_large_counters (__main__.DomainTests) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 13.195s
+
+OK

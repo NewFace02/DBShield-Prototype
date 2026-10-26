@@ -1,0 +1,87 @@
+{
+ "environment": {
+  "ok": true,
+  "backend": "coincurve 21.0.0 (native, 2 个扩展文件, 符号探测=OK)",
+  "python": "3.9.25",
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+ },
+ "suites": [
+  {
+   "name": "protocol-insert",
+   "path": "project/tests/test_protocol_insert_20261021.py",
+   "phase": "整改",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 26,
+   "failed": 0,
+   "min_checks": 26,
+   "duration_s": 5.894,
+   "log": "evidence/checkpoint32-20261025/protocol/protocol-insert.log",
+   "reasons": []
+  },
+  {
+   "name": "protocol-followup",
+   "path": "project/tests/test_protocol_followup_20261021.py",
+   "phase": "整改",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 28,
+   "failed": 0,
+   "min_checks": 28,
+   "duration_s": 8.179,
+   "log": "evidence/checkpoint32-20261025/protocol/protocol-followup.log",
+   "reasons": []
+  },
+  {
+   "name": "protocol-random-id",
+   "path": "project/tests/test_random_record_id_20261021.py",
+   "phase": "整改",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 13,
+   "failed": 0,
+   "min_checks": 13,
+   "duration_s": 3.607,
+   "log": "evidence/checkpoint32-20261025/protocol/protocol-random-id.log",
+   "reasons": []
+  },
+  {
+   "name": "protocol-batch",
+   "path": "project/tests/test_protocol_batch_20261023.py",
+   "phase": "优化",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 13,
+   "failed": 0,
+   "min_checks": 13,
+   "duration_s": 3.93,
+   "log": "evidence/checkpoint32-20261025/protocol/protocol-batch.log",
+   "reasons": []
+  },
+  {
+   "name": "protocol-sessions",
+   "path": "project/tests/test_protocol_sessions_20261023.py",
+   "phase": "整改",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 8,
+   "failed": 0,
+   "min_checks": 8,
+   "duration_s": 2.207,
+   "log": "evidence/checkpoint32-20261025/protocol/protocol-sessions.log",
+   "reasons": []
+  }
+ ],
+ "totals": {
+  "suites_passed": 5,
+  "suites_failed": 0,
+  "checks_passed": 88,
+  "checks_failed": 0,
+  "duration_s": 23.818
+ }
+}

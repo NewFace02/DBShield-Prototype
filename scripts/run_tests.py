@@ -25,7 +25,7 @@
 4. **不允许靠跳过测试取得"全部通过"**
    * 套件清单是**硬编码**的（不靠 glob 发现），新增套件必须显式登记；
    * 每个套件声明 `min_checks`（期望的检查项下限）；实际低于下限即失败；
-   * `--allow-missing` 默认关闭；即使打开也会在结论里标注。
+   * 缺失脚本或检查项不足均按失败处理。
 
 5. **给出每套件检查项数量、耗时与完整日志**
    日志写入 `--log-dir`（默认 `logs/`），每套件一份 `.log`，并输出汇总表。
@@ -75,69 +75,40 @@ class Suite:
 # 套件清单（**硬编码**：新增套件必须显式登记，避免"漏跑却显示全绿"）
 # --------------------------------------------------------------------------
 SUITES: List[Suite] = [
-    # ---- Phase 2 ----
-    Suite("phase2-e2e", "project/tests/test_phase2_e2e.py", "Phase 2", 0,
-          note="Phase 2 端到端（Setup/Insert/Query）"),
-    # ---- Phase 3.0-3.5 ----
     Suite("malicious-host", "project/tests/test_malicious_host.py", "Phase 3.0", 0,
           note="三性质分离 + 块头伪造 + 计数器语义"),
     Suite("brc", "project/tests/test_phase3_brc.py", "Phase 3.1", 0,
           note="BRC Path/Cover + 属性域"),
     Suite("cprf", "project/tests/test_phase3_cprf.py", "Phase 3.2", 0,
           note="F1/F2 授权边界 + 节点密钥 + 表级计数器"),
-    # ---- Phase 4.1.3 ----
-    # ---- Phase 4.2 ----
     Suite("phase42-scalar", "project/tests/test_phase42_scalar.py", "Phase 4.2", 0,
           note="F1/SME 标量域统一 / F_SAFE 防回绕 / 密钥派生隔离 / 协议版本"),
-    # ---- Phase 4.3 ----
     Suite("phase43-sme-counter", "project/tests/test_phase43_sme_counter.py",
           "Phase 4.3", 0,
           note="真实 SME 密文计数器 / 多表槽位 / cr 同步 / 模式隔离"),
-    # ---- Phase 4.4 ----
     Suite("phase44-p1p2", "project/tests/test_phase44_p1p2.py", "Phase 4.4", 0,
           note="P1 Submission / P2 Maintenance / 可信 f_T / 统一计数不变量"),
-    # ---- Phase 5 ----
     Suite("phase5-lake", "project/tests/test_phase5_lake.py", "Phase 5", 85,
           note="海洋加密数据湖：分块 AEAD / 密态查询 / 对象关联 / 重启恢复"),
-    # ---- Phase 6.1 ----
     Suite("phase61-split", "project/tests/test_phase61_split.py", "Phase 6.1", 40,
           note="Host/Enclave 跨进程信任边界：IPC / 白名单 / 失败不误确认 / 湖 split"),
-    # ---- Phase 6.2 ----
-    # 环境自适应：无 PostgreSQL / moto 时相应段标 SKIP，内存后端段始终运行。
-    # WSL2（PG+moto）实测 64 项；Windows 无 PG 时约 8 项。
-    # ---- Phase 6.2.3 ----
-    # ---- Phase 7 ----
-    # 环境自适应：无 netCDF4/numpy 或无 data/argo/*.nc 时解析段 SKIP（不计为 PASS）；
-    # 定点编码段（11 项）始终运行。WSL2 实测 27 项，Windows 约 11 项。
     Suite("phase7-argo", "project/tests/test_phase7_argo.py", "Phase 7", 9,
           note="真实 Argo NetCDF 解析 / QC 旗标 / 定点编码边界 / 稳定观测 ID"),
-    # ---- Phase 8 ----
-    # 环境自适应：无 PostgreSQL 时 AC27 PG 持久化段 SKIP（不计为 PASS）。
-    # WSL2 实测 50 项；Windows 无 PG 时 48 项。
     Suite("phase8-multiclient",
           "project/tests/test_phase8_multiclient.py", "Phase 8", 48,
           note="多客户端表级访问控制：F1 表集合授权 / uc 按客户端 / P1 与 Query 共用序列"),
-    # ---- Phase 8.1 ----
-    # 环境自适应：无 PostgreSQL 时 §8（RemoteHost+PG 保存/恢复）SKIP。
-    # WSL2 实测 51 项；Windows 无 PG 时 46 项。
     Suite("phase81-persist",
           "project/tests/test_phase81_multiclient_persist.py", "Phase 8.1", 46,
           note="多客户端 uc/clients/域 持久化 + fail-closed + 真实两进程重启恢复"),
-    # ---- Phase 8.1 / A3 ----
-    # §6（RemoteHost+PG）在无 PostgreSQL 时 SKIP：WSL2 实测 47 项，Windows 42 项。
     Suite("phase81-a3-lake",
           "project/tests/test_phase81_a3_lake_multiclient.py", "Phase 8.1/A3", 42,
           note="Lake 多客户端授权 + 原始文件读取边界 + 真实 Argo + 伪造 P1 + 跨进程恢复"),
-    # ---- Phase 8.2 ----
-    # PG 段（G 的 PG 比对 + H 物理存储）在无 PostgreSQL 时 SKIP。
-    # WSL2 实测 70 项；Windows 无 PG 时 60 项（min_checks 取 Windows 下限）。
-    # ---- 2026-10-20 协议整改（S4/S5）----
     Suite("remediation-s4s5",
           "project/tests/test_protocol_remediation_20261020.py", "整改", 15,
           note="S4 嵌套 K0 清除 + S5 wire 移除可逆 BRC 节点标签"
                "（论文 Alg 1 l.21 / Alg 3 l.17）"),
     Suite("protocol-insert",
-          "project/tests/test_protocol_insert_20261021.py", "整改", 26,
+          "project/tests/test_protocol_insert_20261021.py", "整改", 27,
           note="Client F1/SME P1/P2/全库向量/独立KV/默认重建/无可信行映射/跨进程Host与恢复"),
     Suite("protocol-followup",
           "project/tests/test_protocol_followup_20261021.py", "整改", 28,
@@ -151,62 +122,14 @@ SUITES: List[Suite] = [
     Suite("protocol-sessions",
           "project/tests/test_protocol_sessions_20261023.py", "整改", 8,
           note="并发快照过期拒绝与重构/会话表授权/共享表/提交未知不盲重试"),
-    # ---- Phase 1 断言型套件 ----
     Suite("sme-behavior", "tests/phase1/sme_tests.py", "Phase 1", 65,
           note="SME 行为测试（真后端）"),
     Suite("cross-module", "tests/phase1/integration_tests.py", "Phase 1", 63,
           note="跨模块集成验收"),
-    # ---- Phase 1 诊断脚本（无断言，但要求可执行且退出码 0）----
-    Suite("diag-s1-crypto", "tests/phase1_audit/s1_crypto.py", "Phase 1 诊断",
-          0, kind="diagnostic", note="encode 单射性/前缀无关"),
-    Suite("diag-s1b-crypto", "tests/phase1_audit/s1b_crypto_followup.py", "Phase 1 诊断",
-          0, kind="diagnostic"),
-    Suite("diag-s2-sym", "tests/phase1_audit/s2_sym.py", "Phase 1 诊断",
-          0, kind="diagnostic"),
-    Suite("diag-s3-brc", "tests/phase1_audit/s3_brc.py", "Phase 1 诊断",
-          0, kind="diagnostic", timeout=900, note="BRC 穷举（较慢）"),
-    Suite("diag-s4b-hang", "tests/phase1_audit/s4b_hang.py", "Phase 1 诊断",
-          0, kind="diagnostic", note="CPRF 挂起守卫"),
-    Suite("diag-s6-extra", "tests/phase1_audit/s6_extra.py", "Phase 1 诊断",
-          0, kind="diagnostic"),
-    Suite("diag-s7-prf", "tests/phase1_audit/s7_prf_collisions.py", "Phase 1 诊断",
-          0, kind="diagnostic"),
-    Suite("diag-s8-f1f2", "tests/phase1_audit/s8_f1f2_design.py", "Phase 1 诊断",
-          0, kind="diagnostic"),
-    Suite("diag-stress-pool", "tests/phase1_audit/stress_pool.py", "Phase 1 诊断",
-          0, kind="diagnostic", note="SME 票据池压力"),
 ]
 
-#: 显式**排除**的脚本及原因（不是"忘了"，而是已知不可独立运行）
-EXCLUDED: List[tuple] = [
-    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase3_edb_block.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
-    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase3_rebuild.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
-    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase3_e2e.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
-    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase413_identity.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
-    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase62_integration.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
-    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase623_rid.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
-    ('git:6e646b3:archive/retired-20261024/project/tests/test_phase82_edb_protocol.py.txt', "2026-10-24: removed historical test preserved in Git snapshot 6e646b3; NOT a passing test"),
-    ("tests/phase1_audit/_boot.py", "共享 import 引导模块，非可运行脚本"),
-    ("tests/phase1_audit/check_shim.py",
-     "依赖已删除的 SME 测试替身（sme_shim/），仅用于验证替身本身"),
-    ("tests/phase1_audit/crosscheck_lead_shim.py",
-     "依赖环境变量 LEAD_SHIM 指向的测试替身目录，该目录已随审计结束移除"),
-    ("tests/phase1/hash_convention_check.py",
-     "一次性哈希约定检查脚本，已被 tests/phase1_audit/ 与 CPRF 套件覆盖"),
-    ("tests/phase1_audit/superseded/s4_cprf.py",
-     "**历史探测脚本**：刻意触发已在 Phase 2 修复的 `L>=2` 守卫（当时无守卫）。"
-     "其发现已记入 review/08 与 CPRF 套件（145 项）。当前代码上按设计报错，故不纳入门禁。"),
-    ("tests/phase1_audit/superseded/s5_cross.py",
-     "**历史探测脚本**：刻意传入 `float` 探测当时缺失的类型守卫（现已修复）。"
-     "其发现已记入 review/01/04 与 BRC/CPRF 套件。"),
-    ("tests/phase1_audit/superseded/repro.py",
-     "**历史探测脚本**：复现 Phase 1 的 F1–F10 发现；其中多项已在 Phase 2 修复，"
-     "脚本在当前代码上按设计抛错。发现清单见 review/01。"),
-    ("tests/phase1_audit/superseded/battery.py",
-     "**历史探测脚本**：为已删除的 **shim** 编写（使用 shim 私有的 `_cell_point` API），"
-     "在真实 coincurve 上无法运行。其 149 项 SME 执行级检查的结论见 review/02，"
-     "现由 `sme-behavior`（65 项）+ `cross-module`（63 项）套件在**真后端**上守卫。"),
-]
+# 历史移除项及替代覆盖见 docs/TEST_CLEANUP.md。
+EXCLUDED: List[tuple] = [("docs/TEST_CLEANUP.md", "已移除的一次性诊断与重复入口；不计作通过测试")]
 
 
 def _child_env(extra: Dict[str, str]) -> Dict[str, str]:

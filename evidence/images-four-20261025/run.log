@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "all_seven_rows_and_file_references_match": true,
+    "four_images_byte_identical_after_decryption": true,
+    "four_distinct_encrypted_image_objects": true,
+    "unauthorized_image_download_rejected": true,
+    "unauthorized_raw_query_rejected_by_worker": true,
+    "production_source_unchanged": true
+  },
+  "table_rows": {
+    "ticket": 1,
+    "meals": 3,
+    "tea": 2,
+    "donut": 1
+  },
+  "counters": {
+    "ticket": 1,
+    "meals": 2,
+    "tea": 2,
+    "donut": 1
+  },
+  "aggregate": {
+    "n": 3,
+    "total": 91000
+  },
+  "processes": {
+    "manager_pid": 515,
+    "host": {
+      "pid": 516,
+      "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+      "gramine_pal": false
+    },
+    "enclave": {
+      "pid": 581,
+      "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+      "gramine_pal": true
+    },
+    "mode": "gramine-direct",
+    "hardware_tee": false,
+    "remote_attestation": false,
+    "trusted_os_transport": true
+  },
+  "trace_events": 37,
+  "exit_codes": {
+    "worker": 0,
+    "host": 0
+  }
+}

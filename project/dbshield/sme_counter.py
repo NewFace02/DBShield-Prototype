@@ -55,18 +55,11 @@
     cr  = secp256k1 群上的一个**随机因子点**，只有与 Host 槽位严格同步才能解密
 
 ================================================================================
-【两种模式（mode isolation，题目任务 3.2）】
+【当前数据库模式】
 ================================================================================
-    mode="simulated" （默认，Phase ≤ 4.2 行为）
-        ct_db = None；`commit_batch()` 直接推进整数 c_T。
-        用于既有 20 个套件 / 1239 项回归。
-
-    mode="sme"       （Phase 4.3 新增，**必须显式开启**）
-        ct_db = 真实 SMESlots；`commit_batch()` **不得**绕过密文计数器，
-        否则抛 `CounterDivergenceError`。
-
-两种模式**不得静默混用**：`CounterMode` 显式记录在 `PublicState` 与
-`SmeCounterHost` 上，跨模式操作一律抛 `CounterModeError`。
+数据库 Setup 只接受 mode="sme"，ct_db 是真实 SMESlots。
+P2 同步推进可信计数、密文向量和 cr；直接推进 Enclave 计数会被拒绝。
+PublicState 与 checkpoint 仍保留模式标识，用于校验恢复状态。
 """
 
 from __future__ import annotations
@@ -95,10 +88,7 @@ from .codec import encode_id
 # 常量与异常
 # ==========================================================================
 
-#: 模式标识
-MODE_SIMULATED = "simulated"
 MODE_SME = "sme"
-VALID_MODES = (MODE_SIMULATED, MODE_SME)
 
 #: 本模块实现版本（与标量域版本分开，便于将来升级）
 SME_COUNTER_VERSION = 1
@@ -114,20 +104,12 @@ class SMECounterError(RuntimeError):
     """密文计数器相关错误的基类。"""
 
 
-class CounterModeError(SMECounterError):
-    """模拟模式与真实 SME 模式被混用。"""
-
-
 class CounterDivergenceError(SMECounterError):
     """密文计数值与可信整数 `c_T` 不一致，或试图绕过密文计数器直接推进 `c_T`。"""
 
 
 class SlotMismatchError(SMECounterError):
     """槽位集合不一致（缺槽位、多槽位、槽位顺序/标识不符）。"""
-
-
-class KeyMismatchError(SMECounterError):
-    """使用了错误的私钥、错误的 key_epoch 或已轮换的密钥。"""
 
 
 class CounterBoundError(SMECounterError):
@@ -296,9 +278,6 @@ class CounterCandidate:
     #: 多表 `begin_batch_increment`  -> `{s: 1 for s in affected}`。
     increments: Dict[bytes, int] = field(default_factory=dict)
 
-    def total_amount(self) -> int:
-        """本批对 `slot` 的增量（多表时为 1）。"""
-        return self.amount
 
     def describe(self) -> Dict[str, object]:
         return {
@@ -823,47 +802,6 @@ def increment(host: SmeCounterHost, enclave: SmeCounterEnclave,
     cand.state = CAND_APPLIED
     enclave.commit_candidate(cand, host)
     return cand
-
-
-# ==========================================================================
-# 模拟模式（Phase ≤ 4.2 兼容）—— 原样保留
-# ==========================================================================
-
-def initial_state(schema) -> Tuple[None, Tuple[str, ...], Dict[str, int]]:
-    """**模拟模式**的计数器初始状态（Phase 2–4.2 行为，保持不变）。
-
-    Returns:
-        `(ct_db, counter_slots, table_counters)`
-        * `ct_db` = **None** —— 模拟模式**没有**密文向量（如实返回，不伪造）。
-        * `counter_slots` —— 公开的 slot 名（表名）。
-        * `table_counters` —— 计数值（公开初值 0，不是从密文还原）。
-    """
-    if schema is None:
-        raise TypeError("schema is required")
-    return None, (schema.table_name,), {schema.table_name: 0}
-
-
-def sme_capability_probe() -> Dict[str, object]:
-    """独立自检：证明 `primitive.sme` 在**真实原依赖**下可用。
-
-    本函数与数据库状态**完全无关**，只在测试/演示中被显式调用。
-    Phase 4.3 起，真实计数器请用 `setup_counters()` / `increment()`。
-    """
-    host, encl, rep = setup_counters(["orders", "users"])
-    s_orders, s_users = slot_id("orders"), slot_id("users")
-    increment(host, encl, "orders", 1)
-    return {
-        "curve": "secp256k1",
-        "slots": tuple(sorted(host.slots.keys())),
-        "init_all_zero": rep.all_zero_verified,
-        "shift_orders_after_increment": encl.recover_small(host, s_orders),
-        "shift_users_unchanged": encl.recover_small(host, s_users),
-        "capability_ok": (encl.recover_small(host, s_orders) == 1
-                          and encl.recover_small(host, s_users) == 0),
-        "dlog_strategy": "群元素比较（生产路径）；可判定 dlog 仅用于诊断",
-        "impl": f"sme-counter-v{SME_COUNTER_VERSION}",
-        "is_full_algorithm2": False,
-    }
 
 
 # ==========================================================================

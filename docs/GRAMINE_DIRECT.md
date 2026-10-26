@@ -10,7 +10,7 @@ SGX SDK允许在同一进程中划分可信与不可信组件，并通过业务E
 
 因此，本次保留业务Host在普通Linux进程中，将现有Enclave及协议会话处理放入Gramine Direct。Gramine自身的非可信PAL与受保护应用属于运行时内部边界，不能与论文中保存密文数据库的业务Host角色混为一谈。论文没有公开的同PID实现证据，本次没有将IPC改名为业务ECALL，也没有合并业务角色。
 
-依据：[主论文](../paper/DBShield.pdf)、[Gramine运行模型](https://gramine.readthedocs.io/en/v1.9/devel/features.html)、[Gramine的ECALL/OCALL](https://gramine.readthedocs.io/en/v1.9/performance.html)、[Intel SGX接口说明](https://www.intel.com/content/www/us/en/developer/videos/introduction-to-the-enclave-definition-language-intel-sgx.html)。
+依据：[主论文](../references/DBShield.pdf)、[Gramine运行模型](https://gramine.readthedocs.io/en/v1.9/devel/features.html)、[Gramine的ECALL/OCALL](https://gramine.readthedocs.io/en/v1.9/performance.html)、[Intel SGX接口说明](https://www.intel.com/content/www/us/en/developer/videos/introduction-to-the-enclave-definition-language-intel-sgx.html)。
 
 ## 修改范围
 

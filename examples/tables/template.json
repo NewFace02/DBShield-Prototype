@@ -1,0 +1,13 @@
+{
+  "tables": [
+    {"name": "people", "primary_key": "id", "columns": [
+      {"name": "id", "type": "integer", "min": 0, "max": 4294967295},
+      {"name": "age", "type": "integer", "min": 0, "max": 255}
+    ]},
+    {"name": "orders", "primary_key": "id", "columns": [
+      {"name": "id", "type": "integer", "min": 0, "max": 4294967295},
+      {"name": "amount_cents", "type": "integer", "min": 0, "max": 4294967295}
+    ]}
+  ],
+  "clients": {"A": ["people", "orders"], "B": ["orders"]}
+}

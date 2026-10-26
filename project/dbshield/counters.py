@@ -1,9 +1,7 @@
 """DBShield Phase 4.1 —— 表级计数器 `TableCounter`
 
-【本模块的地位：**整数模拟状态**，不是真实 SME 密文计数器】
-    `c_T` 在这里是一个**普通 Python 整数**。它**不**是 `ct_DB`，**不**是 SME 密文，
-    **不**包含任何随机因子。Phase 4.3 才会把真实 `ct_DB`/`cr` 接进来。
-    **任何文档或报告都不得把本模块的状态称为"真实 SME 计数器"。**
+本模块保存可信侧的整数 `c_T`，与 sme_counter.py 中的 `ct_DB`/`cr` 在 P2
+提交时同步。它是现行协议状态的一部分；SME 模式不允许单独推进整数计数。
 
 【论文依据（Phase 4.0 报告 §1.1 / audit-paper 渲染页核对）】
     Alg 1 l.5   `Set c <- 0, (x,[x]) <- SME.Setup(1^λ);`
@@ -29,8 +27,7 @@
     F2 的计数器域是 `L`（`cprf_adapter.COUNTER_SPACE = 2^32`），
     `F2.constrain_prefix` **拒绝 `c >= L`**（Phase 1 发现 D-05：`c = L` 会交出 F2 根密钥）。
     因此 `c_T <= L - 1`。
-    **注意**：Phase 4.0 报告里出现的 `2^32` 是**未来扩容的设计余量**，
-    **不得**与 F2 的实际上界 `L - 1` 混用（Phase 4.0.1 §1.5 已更正）。
+    当前新库的 L 固定为 2^32，参数来自 protocol_parameters.py。
 """
 
 from __future__ import annotations
@@ -95,20 +92,6 @@ class TableCounter:
         """
         return range(1, self.c_T + 1)
 
-    @property
-    def query_upper_bound(self) -> int:
-        """发放 F2 受限能力时用的 `c` 参数 = `c_T`。
-
-        若 `c_T == 0`，调用方**不应**发放任何能力（空集合）。
-        本属性返回 0；`F2.constrain_prefix(k, 0)` 会**抛错**，
-        因此调用方必须先检查 `has_committed_batches`。
-        """
-        return self.c_T
-
-    @property
-    def has_committed_batches(self) -> bool:
-        """是否存在至少一个已提交批次（决定能否发放 F2 受限能力）。"""
-        return self.c_T >= 1
 
     # ---- 推进（唯一入口） ----
     def commit_batch(self) -> "TableCounter":

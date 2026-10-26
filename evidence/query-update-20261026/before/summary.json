@@ -1,0 +1,41 @@
+{
+  "mode": "timing",
+  "records": 2048,
+  "users": 4,
+  "per_user": 512,
+  "batch": 128,
+  "repeats": 2,
+  "production_source_unchanged": true,
+  "source_observations_sha256": "4fbebd93b44a2d014aeac9268f849e8f72c661254816cd8cc377571f1e01e53d",
+  "hardware_tee": false,
+  "query_concurrency": 4,
+  "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+  "upload_wall_s": {
+    "values": [
+      13.742548595000002,
+      15.368107709999997
+    ],
+    "median": 14.5553281525,
+    "minimum": 13.742548595000002,
+    "maximum": 15.368107709999997
+  },
+  "rows_per_second": {
+    "values": [
+      149.0262148860169,
+      133.26299103612936
+    ],
+    "median": 141.14460296107313,
+    "minimum": 133.26299103612936,
+    "maximum": 149.0262148860169
+  },
+  "queries_wall_s": {
+    "values": [
+      1.3248569380000035,
+      1.4073953240000066
+    ],
+    "median": 1.366126131000005,
+    "minimum": 1.3248569380000035,
+    "maximum": 1.4073953240000066
+  },
+  "validation_passed": null
+}

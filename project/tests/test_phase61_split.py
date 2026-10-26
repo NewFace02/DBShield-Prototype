@@ -9,7 +9,7 @@
     * 数据湖关闭、重新启动后恢复（split 模式）
 
 运行：
-    python scripts/run_all_tests.py -k phase61
+    python scripts/run_tests.py -k phase61
 或  python project/tests/test_phase61_split.py
 """
 

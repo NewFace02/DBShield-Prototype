@@ -1,0 +1,85 @@
+{
+  "data": {
+    "original_valid_observations": 358973,
+    "records": 2048,
+    "eligible_distinct_observations": 358973,
+    "distinct_original_observations_used": 2048,
+    "repeated_observation_rows": 0,
+    "expansion": "none; insufficient distinct input is rejected",
+    "unique_profiles_used": 8,
+    "platforms_used": [
+      "6902740",
+      "6902742"
+    ],
+    "excluded": {},
+    "qc_policy": "Primary profiles; PRES_QC, TEMP_QC and JULD_QC in {1,2}; raw PRES/TEMP; no QC=8",
+    "uniqueness_key": "WMO + cycle + direction + raw PRES; repeated primary profiles skipped across files",
+    "selected_observations_sha256": "4fbebd93b44a2d014aeac9268f849e8f72c661254816cd8cc377571f1e01e53d",
+    "domains": {
+      "record_id": {
+        "lo": 0,
+        "hi": 4294967295
+      },
+      "timestamp_s": {
+        "lo": 0,
+        "hi": 67108863
+      },
+      "depth_cm": {
+        "lo": 0,
+        "hi": 2097151
+      },
+      "temperature_milli_c": {
+        "lo": -5000,
+        "hi": 60535
+      },
+      "station_id": {
+        "lo": 0,
+        "hi": 63
+      }
+    },
+    "timestamp_origin_unix_s": 1476694260,
+    "timestamp_last_unix_s": 1477074347,
+    "pressure_encoding": "PRES dbar * 100, retained legacy depth_cm column; no pressure-to-depth conversion",
+    "temperature_encoding": "TEMP degrees C * 1000; existing fixed() rounding"
+  },
+  "sources": [
+    {
+      "path": "evidence/scale-65536/source/6902740/6902740_prof.nc",
+      "filename": "6902740_prof.nc",
+      "bytes": 8271296,
+      "sha256": "74ee3ebbfba0e13b939596a2756b5191308c20de8115729c5bcd46b4f3754c46",
+      "download": {
+        "bytes": 8271296,
+        "downloaded_utc": "2026-10-23T13:33:18.800022+00:00",
+        "filename": "6902740_prof.nc",
+        "last_modified": "Tue, 08 Sep 2026 15:32:17 GMT",
+        "maximum_levels": 531,
+        "profiles": 326,
+        "response_url": "https://data-argo.ifremer.fr/dac/coriolis/6902740/6902740_prof.nc",
+        "sha256": "74ee3ebbfba0e13b939596a2756b5191308c20de8115729c5bcd46b4f3754c46",
+        "url": "https://data-argo.ifremer.fr/dac/coriolis/6902740/6902740_prof.nc"
+      },
+      "valid": 106832
+    },
+    {
+      "path": "evidence/scale-65536/source/6902742/6902742_prof.nc",
+      "filename": "6902742_prof.nc",
+      "bytes": 7182788,
+      "sha256": "9775e84e61d95713c3b47ab0faa732c6a9fbb6ece4e66152700ceec687dddf1f",
+      "download": {
+        "bytes": 7182788,
+        "downloaded_utc": "2026-10-23T13:31:50.122671+00:00",
+        "filename": "6902742_prof.nc",
+        "last_modified": "Wed, 23 Aug 2023 22:53:15 GMT",
+        "maximum_levels": 1097,
+        "profiles": 146,
+        "response_url": "https://data-argo.ifremer.fr/dac/coriolis/6902742/6902742_prof.nc",
+        "sha256": "9775e84e61d95713c3b47ab0faa732c6a9fbb6ece4e66152700ceec687dddf1f",
+        "url": "https://data-argo.ifremer.fr/dac/coriolis/6902742/6902742_prof.nc"
+      },
+      "valid": 133783
+    }
+  ],
+  "partition": "round-robin rows[i::4], no duplication",
+  "file_payload": "private per-user JSONL export, encrypted before storage"
+}

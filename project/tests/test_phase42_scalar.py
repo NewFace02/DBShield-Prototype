@@ -14,14 +14,14 @@
         * 跨表 / 跨属性 / 跨节点隔离（各**双重**保障）
         * F1 与 F2 能力不可互换；Host 不能推导未来轮次
 
-    任务 4  协议版本与旧密文兼容
-        * v1（旧 4000 位）与 v2（群阶）的域参数对照
-        * 版本混用被拒绝；旧版兼容路径仍可用
+    任务 4  当前 32 位计数域与版本隔离
+        * v3 使用群阶与 32 位 F2 计数域
+        * v1/v2 仅作历史识别；旧状态和版本混用被拒绝
 
     任务 5  数学正确性与安全测试（本文件）
 
 运行：
-    python scripts/run_all_tests.py -k phase42
+    python scripts/run_tests.py -k phase42
 """
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def test_group_order_and_module_selfcheck() -> None:
     check("群阶 N == secp256k1 ORDER", SF.N == ORDER)
     check("群阶是 256 位", SF.N.bit_length() == 256, SF.N.bit_length())
     check("ZP_PRIME == 群阶（论文 §III-C 的 p 即群阶）", SF.ZP_PRIME == SF.N)
-    check("标量域版本 = 2", SF.SCALAR_DOMAIN_VERSION == 2)
+    check("32 位计数域使用版本 3", SF.SCALAR_DOMAIN_VERSION == SF.CURRENT_VERSION == 3)
 
     for k, v in SF.self_check().items():
         check(f"scalar_field.self_check.{k}", v)
@@ -103,7 +103,7 @@ def test_group_order_and_module_selfcheck() -> None:
 def test_F_SAFE_bound() -> None:
     section("任务 2：L 与 F_SAFE = n − L")
 
-    check("L == COUNTER_SPACE == 2^16", SF._L == COUNTER_SPACE == 65536, SF._L)
+    check("L == COUNTER_SPACE == 2^32", SF._L == COUNTER_SPACE == 1 << 32, SF._L)
     check("F_SAFE == n − L", SF.F_SAFE == SF.N - SF._L)
     check("F_SAFE 是 256 位", SF.F_SAFE.bit_length() == 256)
     check("F_SAFE < n", SF.F_SAFE < SF.N)
@@ -118,14 +118,14 @@ def test_F_SAFE_bound() -> None:
     # 交叉校验两处 L 常量没有漂移
     check("assert_safe_bound() 交叉校验通过", SF.assert_safe_bound(COUNTER_SPACE) is True)
     check("若 L 被改错则交叉校验失败（防常量漂移）",
-          raises(SF.ScalarDomainError, SF.assert_safe_bound, 1 << 15))
+          raises(SF.ScalarDomainError, SF.assert_safe_bound, 1 << 16))
 
     # 分布说明
     d = SF.describe()
     check("describe 明示**不是**对完整 Z_n 均匀",
           d["uniform_over_full_Zn"] is False)
     check("describe 给出均匀性损失比例",
-          "F_SAFE" in str(d["uniformity_note"]) or "2^-240" in str(
+          "F_SAFE" in str(d["uniformity_note"]) or "2^-224" in str(
               d["uniformity_note"]), d["uniformity_note"])
     check("取模偏置记录为可忽略（~2^-128）",
           "2^-128" in str(d["mod_bias_negligible"]))
@@ -244,8 +244,8 @@ def test_sme_embedding_end_to_end() -> None:
 def test_wraparound_ambiguity_demonstrated() -> None:
     section("任务 2：**证明**为什么必须拒绝越界 f（回绕歧义）")
 
-    # 若允许 f = n−1 且 c_T = L−1，则 c_T+1+f = n + 65535 ≡ 65535；
-    # 与"合法 f = 65535 且未回绕"落在**同一个群元素**上 —— 不可区分。
+    # 若允许 f = n−1 且 c_T = L−1，则 c_T+1+f = n+L−1 ≡ L−1。
+    # 回绕后的结果与直接编码 L−1 是同一个群元素。
     c_T = SF._L - 1
     f_bad = SF.N - 1
     s_bad = c_T + 1 + f_bad
@@ -260,7 +260,6 @@ def test_wraparound_ambiguity_demonstrated() -> None:
     pt_direct = scalar_to_point(s_small_equiv)
     check("回绕后的群元素 == 小值未回绕的群元素（歧义来源）",
           pt_wrapped == pt_direct)
-    check("因此越界输入**不能**被隐式 mod n 接受（本实现已拒绝）", True)
 
 
 # ==========================================================================
@@ -276,14 +275,6 @@ def build(records=None):
         client.stage_insert(encl, host, r)
     encl.commit_pending(host)
     return host, encl, client
-
-
-def test_node_key_uses_attribute_secret() -> None:
-    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
-
-
-def test_isolation_matrix() -> None:
-    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
 
 
 def test_f1_f2_capability_separation() -> None:
@@ -347,34 +338,32 @@ def test_f1_f2_capability_separation() -> None:
           != f2.eval_constrained(cap1, 1))
 
 
-def test_wrong_key_inputs_rejected() -> None:
-    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
-
-
 def test_protocol_version_registry() -> None:
     section("任务 4：协议版本登记与拒绝")
 
-    check("已知版本含 v1 与 v2", set(SF.VERSION_SPECS) == {1, 2})
+    check("已知版本含 v1/v2 与当前 v3", set(SF.VERSION_SPECS) == {1, 2, 3})
     check("v1 标记为**与论文不一致**",
           SF.VERSION_SPECS[1]["consistent_with_paper"] is False)
     check("v1 记录为 4000 位", SF.VERSION_SPECS[1]["p_bits"] == 4000)
-    check("v2 标记为与论文一致",
-          SF.VERSION_SPECS[2]["consistent_with_paper"] is True)
-    check("v2 记录为 256 位（群阶）",
-          SF.VERSION_SPECS[2]["p_bits"] == SF.N.bit_length())
+    check("当前版本记录为 256 位群阶",
+          SF.VERSION_SPECS[SF.CURRENT_VERSION]["p_bits"] == SF.N.bit_length())
+    check("当前版本登记 32 位计数域",
+          SF.VersionStamp().as_dict()['L'] == 1 << 32)
 
     check("check_version(1) 通过", SF.check_version(1) == 1)
     check("check_version(2) 通过", SF.check_version(2) == 2)
     check("未知版本被拒绝", raises(SF.ProtocolVersionMismatch, SF.check_version, 99))
-    check("require_current(2) 通过", SF.require_current(2) == 2)
+    check("require_current(3) 通过", SF.require_current(3) == 3)
     check("require_current(1) 被拒绝（旧版需显式迁移）",
           raises(SF.ProtocolVersionMismatch, SF.require_current, 1))
+    check("require_current(2) 被拒绝（旧 16 位计数域）",
+          raises(SF.ProtocolVersionMismatch, SF.require_current, 2))
     check("require_current(99) 被拒绝",
           raises(SF.ProtocolVersionMismatch, SF.require_current, 99))
 
 
-def test_legacy_compatibility_path() -> None:
-    section("任务 4：旧版兼容路径与旧域的真实行为（不静默破坏旧数据）")
+def test_legacy_domain_requires_rebuild() -> None:
+    section("任务 4：旧域仅作数学负面对照，不能混用旧索引")
 
     # 旧 `ZP_PRIME` 是**4000 位**素数，而 GGM 叶子只有 **256 位**。
     # 因此 `int(leaf) mod ZP_PRIME` 对 32 字节 leaf **实际是恒等映射**（不降位）：
@@ -391,7 +380,7 @@ def test_legacy_compatibility_path() -> None:
     f_old = legacy_f1_to_zp(leaf)
     f_new = SF.derive_f(leaf)
 
-    check("旧版映射仍可计算（保留历史语义，供识别旧索引）",
+    check("测试内的旧版映射可作负面对照",
           0 <= f_old < LEGACY_P)
     check("旧版映射对 32 字节 leaf 是**恒等**（因为 2^256 << 2^4000）",
           f_old == int.from_bytes(leaf, "big"))
@@ -426,23 +415,15 @@ def test_legacy_compatibility_path() -> None:
           128 <= _bits <= 129, f"delta 位数 = {_bits}")
 
     host, encl, client = build()
-    check("新版本（v2）下 Setup -> Insert -> Query 正常",
+    check("当前版本下 Setup -> Insert -> Query 正常",
           sorted(r["id"] for r in client.query_range(encl, host, "age", 0, 31))
           == [1, 2, 3])
-    check("当前标量域版本为 2", SF.CURRENT_VERSION == 2)
+    check("当前标量域版本为 3", SF.CURRENT_VERSION == 3)
 
 
 # ==========================================================================
 # 任务 5：端到端与回归
 # ==========================================================================
-
-def test_end_to_end_v2() -> None:
-    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
-
-
-def test_two_versions_do_not_mix() -> None:
-    pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
-
 
 def test_version_stamp_enforced() -> None:
     section("任务 4.2/4.3：标量域版本印记与混用拒绝")
@@ -455,50 +436,47 @@ def test_version_stamp_enforced() -> None:
     check("BlockStore 持有版本印记", store_stamp is not None)
     check("两者印记一致（共享同一对象）",
           st == store_stamp, (st, store_stamp))
-    check("印记版本为 v2", st.version == 2)
+    check("印记版本为当前 v3", st.version == SF.CURRENT_VERSION == 3)
     check("印记自述与论文一致", st.spec["consistent_with_paper"] is True)
     check("印记含群阶与 F_SAFE",
           st.as_dict()["n"] == hex(SF.N) and st.as_dict()["F_SAFE"] == hex(SF.F_SAFE))
 
-    old = SF.VersionStamp(1)
-    check("v1 与 v2 印记不相等", old != st)
-    check("v1 vs v2 assert_compatible -> 拒绝",
+    old = SF.VersionStamp(2)
+    check("旧 16 位印记与当前印记不相等", old != st)
+    check("v2 vs v3 assert_compatible -> 拒绝",
           raises(SF.ProtocolVersionMismatch, st.assert_compatible, old))
 
-    # 行为证据：向 v1 印记的 Store 提交 v2 数据 -> 拒绝，且 c_T 不推进
+    # 向旧 16 位印记的 Store 提交当前数据：拒绝且 c_T 不推进。
     m = Manager()
     h2, e2, c2 = m.bootstrap()
-    h2._pt.blocks.version_stamp = SF.VersionStamp(1)
+    h2._pt.blocks.version_stamp = old
     c2.stage_insert(e2, h2, {"id": 1, "age": 20, "score": 90})
     raised = raises(SF.ProtocolVersionMismatch, e2.commit_pending, h2)
-    check("向 v1 Store 提交 v2 数据 -> 拒绝", raised)
+    check("向旧 16 位 Store 提交当前数据 -> 拒绝", raised)
     check("被拒绝后 c_T 未推进", e2.counter == 0, e2.counter)
     check("被拒绝后 Host 无块（未写入半成品）", h2.block_count() == 0)
 
-    # 全部实际数据都在 v2 下
-    check("全库印记一致（无混用）", st.version == 2 and store_stamp.version == 2)
+    check("全库印记一致（无混用）", st.version == store_stamp.version == SF.CURRENT_VERSION)
 
 
 def test_regression_baseline_kept() -> None:
     section("任务 5：Phase 4.1.3 基线仍成立")
 
     from dbshield import identity as I
-    check("identity.self_check 全过", all(I.self_check().values()))
-    check("稳定逻辑身份不受标量域变更影响",
-          I.logical_id_of(I.dataset_id_of("Student"),
-                          I.record_key_of(I.dataset_id_of("Student"), 1))
-          == I.logical_id_of(I.dataset_id_of("Student"),
-                             I.record_key_of(I.dataset_id_of("Student"), 1)))
-    check("rid 公式仍未改变",
-          I.row_id_of(I.dataset_id_of("Student"), I.new_version_token())
-          == __import__("dbshield.index", fromlist=["x"]).row_binding_id(
-              I.dataset_id_of("Student"),
-              I.new_version_token()) or True)
+    tid = encode_id('T', 'Student')
+    key = I.record_key_of(tid, 1)
+    check("Lake 逻辑身份保持原编码",
+          I.logical_id_of(tid, key) == I.H3(b"DBShield-LID-v1" + tid + key))
+    check("不同业务主键的逻辑身份不同",
+          I.logical_id_of(tid, key) != I.logical_id_of(tid, I.record_key_of(tid, 2)))
+    check("逻辑主键拒绝 bool/float",
+          raises(TypeError, I.record_key_of, tid, True)
+          and raises(TypeError, I.record_key_of, tid, 1.5))
 
     from dbshield.counters import self_check as cchk
     check("counters.self_check 全过", all(cchk().values()))
 
-    # 暂存三态在 v2 下仍成立
+    # 暂存、放弃和提交仍检查真实 P1/P2 路径。
     m = Manager()
     host, encl, client = m.bootstrap()
     client.stage_insert(encl, host, {"id": 1, "age": 20, "score": 90})
@@ -526,11 +504,9 @@ def main() -> int:
                test_scalar_and_f_bounds, test_f_mapping_and_distribution,
                test_sme_embedding_end_to_end,
                test_wraparound_ambiguity_demonstrated,
-               test_node_key_uses_attribute_secret, test_isolation_matrix,
-               test_f1_f2_capability_separation, test_wrong_key_inputs_rejected,
+               test_f1_f2_capability_separation,
                test_protocol_version_registry, test_version_stamp_enforced,
-               test_legacy_compatibility_path,
-               test_end_to_end_v2, test_two_versions_do_not_mix,
+               test_legacy_domain_requires_rebuild,
                test_regression_baseline_kept):
         try:
             fn()

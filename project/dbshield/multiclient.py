@@ -10,11 +10,12 @@ object ownership or from using a socket.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import wraps
+import threading
 
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from primitive import crypto
-from . import identity as identity_mod
 from . import roles
 from .cprf_adapter import (F1, F2, TableNotAuthorized, TableRegistry,
                            derive_f1_key, derive_f2_key)
@@ -164,6 +165,17 @@ class Database:
         }
 
 
+def _session_operation(method):
+    """Keep request construction, sequence changes and replies indivisible at stop."""
+    @wraps(method)
+    def guarded(self, *args, **kwargs):
+        with self._operation_lock:
+            if self._stopping.is_set():
+                raise RuntimeError('Client session is stopping; new operations are refused')
+            return method(self, *args, **kwargs)
+    return guarded
+
+
 class MultiClient:
     """Client SDK: own capability, public schema and a bound session only."""
     def __init__(self, client_id, capability, views, seq_holder, channel):
@@ -172,6 +184,8 @@ class MultiClient:
         self._views = views
         self._seq_holder = seq_holder
         self._channel = channel
+        self._operation_lock = threading.RLock()
+        self._stopping = threading.Event()
 
     @property
     def authorized_table_ids(self):
@@ -198,6 +212,7 @@ class MultiClient:
 
     batch_insert = insert
 
+    @_session_operation
     def insert_batch(self, batches):
         from types import SimpleNamespace
         from primitive.sme import SMERecipients
@@ -230,6 +245,7 @@ class MultiClient:
         return UpdateReceipt(updates=result['updates'],tables=tuple(bytes.fromhex(t) for t in result['tables']),
                              committed=result['committed'])
 
+    @_session_operation
     def query_range(self, table, column, lo, hi):
         client = self._resolve(table)
         if client._k_C is None:
@@ -242,6 +258,7 @@ class MultiClient:
     def query_equal(self, table, column, value):
         return self.query_range(table,column,value,value)
 
+    @_session_operation
     def query(self, table, *, where=(), select=None, aggregates=None,
               group_by=(), joins=(), distinct=False):
         """Client-side (F, q1,...,qn) construction; one freshness update."""
@@ -259,6 +276,7 @@ class MultiClient:
     def close(self):
         self._channel.close()
 
+    @_session_operation
     def query_sql(self, sql):
         from .query import parse_sql, attach_f
         schemas=[Schema(c.table_name,c._cs.columns,c._cs.primary_key) for c in self._views.values()]
@@ -299,7 +317,7 @@ def setup_database(schemas: Iterable[Schema], *,
         schemas: `DB = (T1, …, TN)`（论文 Alg 1 l.1）。表 id 必须互不相同。
         clients: `{client_id: [授权表 Schema, ...]}`（论文 Alg 1 l.14-19）。
             默认 `{"default": 全部表}`，保持单客户端兼容。
-        counter_mode: `"sme"`（真实 SME 计数器）或 `"simulated"`。
+        counter_mode: 当前只接受 `"sme"`（真实 SME 计数器）。
         remote: True 时全库共享一个独立 Host 子进程
             （`dbshield.split.RemoteHost`），链路为
             `MultiClient -> Enclave(可信侧) -> RemoteHost(子进程) -> PostgreSQL`。
@@ -314,6 +332,8 @@ def setup_database(schemas: Iterable[Schema], *,
         `F1.Cons`（Alg 1 l.16），随后 `del master` / `del K0`，
         **不进入任何返回对象**，也不进入 Enclave / Host / Client。
     """
+    if counter_mode != 'sme':
+        raise ValueError("only counter_mode='sme' is supported")
     schemas = list(schemas)
     if not schemas:
         raise ValueError("setup_database requires at least one schema")
@@ -355,9 +375,8 @@ def setup_database(schemas: Iterable[Schema], *,
     shared["table_counters"] = CounterStore()
     shared["pending_updates"] = []
     shared["table_names"] = tuple(s.table_name for s in schemas)
-    if counter_mode == "sme":
-        from .sme_counter import setup_counters
-        shared["sme_bundle"] = setup_counters(shared["table_names"])
+    from .sme_counter import setup_counters
+    shared["sme_bundle"] = setup_counters(shared["table_names"])
 
     # ---- Alg 1 l.4-13：逐表 sigma/c_T，共享全库 SME 与 EDB/EMM ----
     tables: Dict[bytes, TableWorld] = {}
@@ -366,7 +385,8 @@ def setup_database(schemas: Iterable[Schema], *,
         public, secret, cs = roles.setup(
             sch, counter_mode=counter_mode, _shared=shared,
             _issue_default_client=False)
-        encl = Enclave(secret, domains=(dict(domains) if domains is not None
+        table_domains = domains.get(sch.table_id, domains) if domains is not None else None
+        encl = Enclave(secret, domains=(dict(table_domains) if table_domains is not None
                                         else None))
         host = next(iter(tables.values())).host if tables else Host(public, f2=f2)
         # ---- Phase 8.1 / A1：把 Host 迁到独立子进程（可选接 PostgreSQL）----

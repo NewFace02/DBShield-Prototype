@@ -1,0 +1,116 @@
+[
+  {
+    "file": "project/dbshield/counters.py",
+    "symbol": "has_committed_batches",
+    "start_line": 105,
+    "removed_lines": 4
+  },
+  {
+    "file": "project/dbshield/counters.py",
+    "symbol": "query_upper_bound",
+    "start_line": 95,
+    "removed_lines": 9
+  },
+  {
+    "file": "project/dbshield/domain.py",
+    "symbol": "from_index",
+    "start_line": 81,
+    "removed_lines": 6
+  },
+  {
+    "file": "project/dbshield/edb_block.py",
+    "symbol": "assert_version",
+    "start_line": 326,
+    "removed_lines": 3
+  },
+  {
+    "file": "project/dbshield/edb_block.py",
+    "symbol": "block_flag",
+    "start_line": 292,
+    "removed_lines": 7
+  },
+  {
+    "file": "project/dbshield/edb_block.py",
+    "symbol": "parse_block",
+    "start_line": 256,
+    "removed_lines": 34
+  },
+  {
+    "file": "project/dbshield/edb_block.py",
+    "symbol": "build_block",
+    "start_line": 243,
+    "removed_lines": 11
+  },
+  {
+    "file": "project/dbshield/roles.py",
+    "symbol": "committed_batches",
+    "start_line": 622,
+    "removed_lines": 4
+  },
+  {
+    "file": "project/dbshield/roles.py",
+    "symbol": "_row_aad",
+    "start_line": 549,
+    "removed_lines": 2
+  },
+  {
+    "file": "project/dbshield/sme_counter.py",
+    "symbol": "sme_capability_probe",
+    "start_line": 818,
+    "removed_lines": 21
+  },
+  {
+    "file": "project/dbshield/sme_counter.py",
+    "symbol": "total_amount",
+    "start_line": 289,
+    "removed_lines": 3
+  },
+  {
+    "file": "project/dbshield/sme_counter.py",
+    "symbol": "KeyMismatchError",
+    "start_line": 119,
+    "removed_lines": 2
+  },
+  {
+    "file": "project/dbshield/sme_counter.py",
+    "symbol": "CounterModeError",
+    "start_line": 107,
+    "removed_lines": 2
+  },
+  {
+    "file": "project/dbshield/updates.py",
+    "symbol": "byte_size",
+    "start_line": 119,
+    "removed_lines": 3
+  },
+  {
+    "file": "project/dbshield/pg_backend.py",
+    "symbol": "get_meta",
+    "start_line": 277,
+    "removed_lines": 3
+  },
+  {
+    "file": "project/dbshield/pg_backend.py",
+    "symbol": "put_meta",
+    "start_line": 271,
+    "removed_lines": 5
+  },
+  {
+    "file": "project/dbshield/p1p2.py",
+    "symbol": "_raises",
+    "start_line": 592,
+    "removed_lines": 8
+  },
+  {
+    "file": "project/dbshield/p1p2.py",
+    "symbol": "trusted_f_for",
+    "start_line": 171,
+    "removed_lines": 2
+  },
+  {
+    "file": "project/dbshield/p1p2.py",
+    "symbol": "init_trusted_f",
+    "start_line": 166,
+    "removed_lines": 2
+  }
+]

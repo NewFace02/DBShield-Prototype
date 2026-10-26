@@ -22,7 +22,7 @@
 测试中明确断言 `is_full_algorithm2 is False`，避免把组件实验说成完整协议。
 
 运行：
-    python scripts/run_all_tests.py -k phase43
+    python scripts/run_tests.py -k phase43
 或  python project/tests/test_phase43_sme_counter.py
 """
 
@@ -622,7 +622,7 @@ def test_tamper_and_version() -> None:
     h3, e3, rep3 = SC.setup_counters(["A"], version_stamp=stamp)
     check("Setup 可绑定标量域版本印记",
           rep3.version_stamp == stamp and h3.version_stamp == stamp)
-    check("版本印记为 v2", stamp.version == 2)
+    check("版本印记为当前 32 位域版本", stamp.version == SF.CURRENT_VERSION == 3)
 
 
 # ==========================================================================
@@ -702,7 +702,7 @@ def test_scalar_field_compatibility() -> None:
 
     check("群阶一致", SF.N == SF.ZP_PRIME)
     check("MAX_C_T <= F_SAFE - 1（永不回绕）", MAX_C_T <= SF.F_SAFE - 1)
-    check("MAX_C_T 是 16 位", MAX_C_T.bit_length() == 16)
+    check("MAX_C_T 是 32 位", MAX_C_T == (1 << 32) - 1)
 
     # 增量使用的群元素都落在合法标量域
     host, encl, _ = build(["A"])
@@ -712,14 +712,14 @@ def test_scalar_field_compatibility() -> None:
           dec(host, encl, sA) == scalar_to_point(5))
     check("5 < F_SAFE", 5 < SF.F_SAFE)
 
-    # 大数量级仍在安全区（必须 <= MAX_C_T = 65535）
-    big = 60000
-    check("大计数器 60000 <= MAX_C_T", big <= MAX_C_T)
+    # 大数量级仍在当前 32 位计数域内（必须 <= MAX_C_T）。
+    big = 78125
+    check("超过旧 16 位上限的计数仍合法", (1 << 16) <= big <= MAX_C_T)
     h2, e2, _ = build(["A"])
     SC.increment(h2, e2, "A", big)
     check("大计数器加密/解密正确",
           e2.recover_small(h2, SC.slot_id("A"), limit=big + 1) == big)
-    check("大计数器的群元素 == scalar_to_point(60000)",
+    check("大计数器的群元素 == scalar_to_point(78125)",
           dec(h2, e2, SC.slot_id("A")) == scalar_to_point(big))
 
     # 标量域自检仍全过

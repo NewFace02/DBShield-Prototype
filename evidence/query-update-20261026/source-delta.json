@@ -1,0 +1,137 @@
+[
+  {
+    "file": "project/dbshield/counters.py",
+    "net_lines": -14,
+    "removed": [
+      "TableCounter.has_committed_batches",
+      "TableCounter.query_upper_bound"
+    ],
+    "removed_classes": [],
+    "added": [],
+    "changed": []
+  },
+  {
+    "file": "project/dbshield/domain.py",
+    "net_lines": -6,
+    "removed": [
+      "AttributeDomain.from_index"
+    ],
+    "removed_classes": [],
+    "added": [],
+    "changed": []
+  },
+  {
+    "file": "project/dbshield/edb_block.py",
+    "net_lines": -56,
+    "removed": [
+      "BlockStore.assert_version",
+      "block_flag",
+      "build_block",
+      "parse_block"
+    ],
+    "removed_classes": [],
+    "added": [
+      "BlockStore.delete_many",
+      "BlockStore.get_many"
+    ],
+    "changed": [
+      "index_entries"
+    ]
+  },
+  {
+    "file": "project/dbshield/p1p2.py",
+    "net_lines": -21,
+    "removed": [
+      "_raises",
+      "init_trusted_f",
+      "trusted_f_for"
+    ],
+    "removed_classes": [],
+    "added": [],
+    "changed": [
+      "_P2Snapshot.__init__"
+    ]
+  },
+  {
+    "file": "project/dbshield/pg_backend.py",
+    "net_lines": 9,
+    "removed": [
+      "PgBackend.get_meta",
+      "PgBackend.put_meta"
+    ],
+    "removed_classes": [],
+    "added": [
+      "PgBlockStore.delete_many"
+    ],
+    "changed": [
+      "PgBlockStore.put_many"
+    ]
+  },
+  {
+    "file": "project/dbshield/roles.py",
+    "net_lines": -4,
+    "removed": [
+      "Enclave._row_aad",
+      "Enclave.committed_batches"
+    ],
+    "removed_classes": [],
+    "added": [],
+    "changed": [
+      "Host._search_steps"
+    ]
+  },
+  {
+    "file": "project/dbshield/sme_counter.py",
+    "net_lines": -34,
+    "removed": [
+      "CounterCandidate.total_amount",
+      "sme_capability_probe"
+    ],
+    "removed_classes": [
+      "CounterModeError",
+      "KeyMismatchError"
+    ],
+    "added": [],
+    "changed": []
+  },
+  {
+    "file": "project/dbshield/updates.py",
+    "net_lines": -4,
+    "removed": [
+      "TrustedRow.byte_size"
+    ],
+    "removed_classes": [],
+    "added": [],
+    "changed": []
+  },
+  {
+    "file": "project/tests/test_phase44_p1p2.py",
+    "net_lines": -2,
+    "removed": [],
+    "removed_classes": [],
+    "added": [],
+    "changed": []
+  },
+  {
+    "file": "project/tests/test_protocol_insert_20261021.py",
+    "net_lines": 21,
+    "removed": [],
+    "removed_classes": [],
+    "added": [
+      "InsertProtocolTests.test_missing_later_entry_page_preserves_index_and_recovers_full_result"
+    ],
+    "changed": []
+  },
+  {
+    "file": "tests/integration/test_batch_pg.py",
+    "net_lines": 28,
+    "removed": [],
+    "removed_classes": [],
+    "added": [
+      "PgBatchTests.test_consumed_block_deletes_roll_back_after_partial_pages"
+    ],
+    "changed": [
+      "PgBatchTests.test_block_pages_preserve_bytes_overwrites_and_atomic_rollback"
+    ]
+  }
+]

@@ -1,0 +1,31 @@
+{
+ "environment": {
+  "ok": true,
+  "backend": "coincurve 21.0.0 (native, 2 个扩展文件, 符号探测=OK)",
+  "python": "3.9.25",
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+ },
+ "suites": [
+  {
+   "name": "phase43-sme-counter",
+   "path": "project/tests/test_phase43_sme_counter.py",
+   "phase": "Phase 4.3",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 202,
+   "failed": 0,
+   "min_checks": 0,
+   "duration_s": 2.311,
+   "log": "evidence/checkpoint32-20261025/phase43-final/phase43-sme-counter.log",
+   "reasons": []
+  }
+ ],
+ "totals": {
+  "suites_passed": 1,
+  "suites_failed": 0,
+  "checks_passed": 202,
+  "checks_failed": 0,
+  "duration_s": 2.311
+ }
+}

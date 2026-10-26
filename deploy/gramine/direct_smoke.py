@@ -22,6 +22,7 @@ import time
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = Path(__file__).resolve()
 sys.path[:0] = [str(ROOT / 'project'), str(ROOT)]
 
 
@@ -153,6 +154,47 @@ def trusted_dependencies():
     return sorted({str(p) + ('/' if p.is_dir() else '') for p in paths})
 
 
+def run_queries(client, schema):
+    rows = [{'id': 13, 'value': 42}, {'id': 14, 'value': 55}]
+    receipt = client.insert(schema, rows)
+    assert receipt.committed and receipt.updates == len(rows)
+    assert sorted(client.query_range(schema, 'value', 40, 60),
+                  key=lambda row: row['id']) == rows
+    aggregate = client.query_sql(
+        'SELECT count(*) AS n, sum(value) AS total '
+        'FROM direct_observations WHERE value BETWEEN 40 AND 60')
+    assert aggregate == {'n': 2, 'total': 97}
+    client.insert(schema, [{'id': 15, 'value': 42}])
+    assert {row['id'] for row in client.query_equal(schema, 'value', 42)} == {13, 15}
+    return aggregate
+
+
+def worker_command(native, port, folder):
+    if native:
+        return [sys.executable, '-B', str(SCRIPT), '--worker', str(port)]
+
+    base = Path(folder) / 'dbshield'
+    args = ['gramine-manifest', '-Dhost_port=' + str(port),
+            '-Dpython_executable=' + str(Path(sys.executable).resolve()),
+            '-Dpython_stdlib=' + sysconfig.get_path('stdlib'),
+            '-Dsite_packages=' + sysconfig.get_path('purelib'),
+            '-Dproject_root=' + str(ROOT),
+            '-Dtrusted_files=' + '|'.join(trusted_dependencies()),
+            str(SCRIPT.with_name('direct.manifest.template')), str(base) + '.manifest']
+    return subprocess.run(args, capture_output=True, text=True, timeout=120), base
+
+
+def stop_process(process):
+    if process is None or process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
 def launch(native, output):
     if sys.version_info[:2] != (3, 9):
         raise RuntimeError('This deployment manifest currently targets the verified Python 3.9 runtime')
@@ -174,24 +216,18 @@ def launch(native, output):
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1')
     host_log = (output / 'host.stderr').open('w', encoding='utf-8')
     worker_log = (output / 'worker.stderr').open('w', encoding='utf-8')
-    host_process = subprocess.Popen([sys.executable, '-B', str(Path(__file__).resolve()), '--host'],
+    host_process = subprocess.Popen([sys.executable, '-B', str(SCRIPT), '--host'],
         stdout=subprocess.PIPE, stderr=host_log, env=env)
     process = None
     started = time.monotonic()
     try:
         address = json.loads(host_process.stdout.readline())
         with tempfile.TemporaryDirectory(prefix='dbshield-direct-', dir='/tmp') as folder:
+            command = worker_command(native, address['port'], folder)
             if native:
-                argv = [sys.executable, '-B', str(Path(__file__).resolve()), '--worker', str(address['port'])]
+                argv = command
             else:
-                base = Path(folder) / 'dbshield'
-                args = ['gramine-manifest', '-Dhost_port=' + str(address['port']),
-                    '-Dpython_executable=' + str(Path(sys.executable).resolve()),
-                    '-Dpython_stdlib=' + sysconfig.get_path('stdlib'),
-                    '-Dsite_packages=' + sysconfig.get_path('purelib'), '-Dproject_root=' + str(ROOT),
-                    '-Dtrusted_files=' + '|'.join(trusted_dependencies()),
-                    str(Path(__file__).with_name('direct.manifest.template')), str(base) + '.manifest']
-                rendered = subprocess.run(args, capture_output=True, text=True, timeout=120)
+                rendered, base = command
                 (output / 'manifest-generation.log').write_text(rendered.stdout + rendered.stderr, encoding='utf-8')
                 if rendered.returncode:
                     raise RuntimeError('Manifest generation failed; inspect manifest-generation.log')
@@ -204,15 +240,7 @@ def launch(native, output):
             connection.send_bytes(json.dumps(bootstrap).encode())
             del bootstrap
             client._channel = ClientChannel(connection)
-            rows = [{'id': 13, 'value': 42}, {'id': 14, 'value': 55}]
-            receipt = client.insert(schema, rows)
-            assert receipt.committed and receipt.updates == 2
-            found = client.query_range(schema, 'value', 40, 60)
-            assert sorted(found, key=lambda r: r['id']) == rows
-            aggregate = client.query_sql('SELECT count(*) AS n, sum(value) AS total FROM direct_observations WHERE value BETWEEN 40 AND 60')
-            assert aggregate == {'n': 2, 'total': 97}
-            client.insert(schema, [{'id': 15, 'value': 42}])
-            assert {r['id'] for r in client.query_equal(schema, 'value', 42)} == {13, 15}
+            aggregate = run_queries(client, schema)
             worker_maps = Path('/proc/' + str(process.pid) + '/maps').read_text()
             host_maps = Path('/proc/' + str(host_process.pid) + '/maps').read_text()
             worker_image = os.readlink('/proc/' + str(process.pid) + '/exe')
@@ -244,13 +272,7 @@ def launch(native, output):
         except (BrokenPipeError, OSError):
             pass
         for p in (process, host_process):
-            if p is not None and p.poll() is None:
-                p.terminate()
-                try:
-                    p.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    p.kill()
-                    p.wait()
+            stop_process(p)
         host_log.close()
         worker_log.close()
     return 0

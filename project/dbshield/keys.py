@@ -20,8 +20,6 @@ from typing import Dict
 
 from primitive import crypto
 
-from .codec import encode_id
-
 # 域标记：一旦发布不可更改（改了会导致既存索引与密文全部失效）
 _DOMAIN_F1 = b"DBShield-F1"
 _DOMAIN_F2 = b"DBShield-F2"
@@ -74,28 +72,6 @@ def derive_column_key(K1: bytes, col_id: bytes) -> bytes:
     if not isinstance(col_id, bytes):
         raise TypeError("col_id must be bytes")
     return crypto.prf(K1, col_id, out_len=KEY_LEN)
-
-
-def derive_node_key(K1: bytes, table_id: bytes, col_id: bytes, node_id: bytes) -> bytes:
-    """派生 per-(表,属性,节点) 的 F2 密钥 `k^eta`。
-
-    论文 Alg 2 line 32 / Alg 3 line 16（经 Phase 1 audit-paper 渲染页面核对）：
-
-        k^eta <- F(K1, f_T || eta)      其中 f_T = F1(K0, T.id)
-        st^eta_c <- F2(k^eta, c)
-
-    注意 `f_T` 是**由 F1 在表标识上求值得到**（`f_T = F1(K0, T.id)`），
-    不是对表名做 Hash。本原型的 `table_id` 即由表名经 `encode_id` 构造的标识，
-    因此这里以 `table_id` 承担论文 `f_T` 的角色。
-
-    【来源标注】论文要求 `k^eta = F(K1, f_T || eta)`；本函数采用
-    `prf(K1, table_id, col_id, node_id)` 作为**工程实现**，因为 Phase 2 的等值
-    查询不经过 BRC 节点（见 index.py），`eta` 退化为列与值的组合。等值语义正确，
-    但不是论文的完整节点关键词派生。
-    """
-    if not isinstance(K1, bytes) or len(K1) != KEY_LEN:
-        raise ValueError("K1 must be 32 bytes")
-    return crypto.prf(K1, table_id, col_id, node_id, out_len=KEY_LEN)
 
 
 def public_state() -> dict:

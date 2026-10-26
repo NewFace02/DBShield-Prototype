@@ -178,8 +178,8 @@ class BatchTests(unittest.TestCase):
     def midbatch_change(self, change, exception):
         app, db, client, handle, key, _ = self.application()
         before = set(app.blobs.list_keys()); put = app.rows.put
-        def modify(*args):
-            number = put(*args)
+        def modify(*args, **kwargs):
+            number = put(*args, **kwargs)
             change(app, key)
             return number
         with patch.object(app.rows, 'put', side_effect=modify), patch.object(client, 'insert', side_effect=AssertionError('must not reach P1')):

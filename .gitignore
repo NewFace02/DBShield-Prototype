@@ -30,3 +30,8 @@ Thumbs.db
 Desktop.ini
 
 # evidence/ contains intentional, reviewed verification records.
+# Generated execution state and reproducible CSV exports stay local.
+evidence/**/checkpoint/
+evidence/**/restart/
+evidence/**/*.manifest
+evidence/csv-shared-65536/**/*.csv

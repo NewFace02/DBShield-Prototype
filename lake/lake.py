@@ -21,7 +21,6 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, BinaryIO, Dict, Iterable, List, Mapping, Optional, Tuple
 
-from dbshield import identity as identity_mod
 from dbshield import p1p2
 from dbshield.codec import H3
 from dbshield.domain import AttributeDomain, OutOfDomainError
@@ -70,65 +69,15 @@ class ObjectAccessDenied(LakeError):
 # 对象标识
 # ==========================================================================
 
-#: 对象标识方案标识（写入持久化状态，便于将来演进与审计）
-#:   "random-v1"      —— Phase 5 收尾起：**随机 32 字节**（不可预测、不可枚举）
-#:   "deterministic"  —— Phase 5 初版：H3(dataset_id‖record_key‖index)，**可被枚举**
-#:
-#: 【为什么必须是随机】
-#: 初版用 `H3("OBJID"‖dataset_id‖record_key‖index)`。`dataset_id` 是公开的
-#: （`encode_id("T", 表名)`），`record_key` 来自**低熵主键**（如 1001），
-#: `index` 是 0,1,2…，因此 Host 可以**穷举**出所有 `object_id`，
-#: 把"某记录有几个对象""对象是否存在"等关联关系枚举出来 —— 这是可避免的泄漏。
-#:
-#: 改成**随机**后：`object_id` 与主键、序号无任何函数关系；
-#: 关联只存在于可信侧（`assoc` 表，`trusted.bin` 内），Host 无法枚举。
-#: 对象标识的**稳定性**由持久化的可信关联表保证（不是由派生公式保证）。
+# Random object IDs are referenced by encrypted Lake rows, not an assoc cache.
 OBJECT_ID_SCHEME = "random-v1"
-
-#: 上一代（可枚举）方案名，仅用于读取旧数据时的版本识别
-OBJECT_ID_SCHEME_LEGACY = "deterministic"
-
-
-def plaintext_sha256(item: Any) -> bytes:
-    """计算**明文**对象内容的 SHA-256（用于跨表文件归属判定）。
-
-    支持：bytes / bytearray / memoryview / str 或 os.PathLike 路径。
-    其它形态（如已打开的流）返回 `b""` —— 归属未知，多客户端读取时按
-    **fail-closed** 拒绝，绝不猜测授权。
-    """
-    if isinstance(item, (bytes, bytearray, memoryview)):
-        return hashlib.sha256(bytes(item)).digest()
-    if isinstance(item, (str, os.PathLike)):
-        h = hashlib.sha256()
-        with open(item, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                h.update(chunk)
-        return h.digest()
-    return b""
 
 
 def new_object_id() -> bytes:
-    """生成**随机、不可预测**的 `object_id`（32 字节）。
-
-    **不再**由 `(dataset_id, record_key, index)` 派生 —— 那些输入都是低熵或公开的，
-    派生式 ID 可被 Host 穷举（见 `OBJECT_ID_SCHEME` 的说明）。
-    稳定性由持久化的可信关联表提供，而不是由派生公式提供。
-    """
+    """Random 32-byte file ID, outside the reserved Lake row namespace."""
     while True:
         value = os.urandom(32)
         if not value.startswith(ROW_PREFIX): return value
-
-
-def legacy_object_id(dataset_id: bytes, record_key: bytes, index: int) -> bytes:
-    """**旧版**（Phase 5 初版）确定性对象标识 —— 仅用于**读取历史数据**。
-
-    新写入**不得**使用本函数。保留它是为了能解开已有持久化数据，
-    并可被测试用来验证"旧 ID 可被枚举、新 ID 不可"。
-    """
-    if isinstance(index, bool) or not isinstance(index, int) or index < 0:
-        raise LakeError("object index must be a non-negative int")
-    return H3(b"DBShield-OBJID-v1" + dataset_id + record_key
-              + index.to_bytes(4, "big"))
 
 
 @dataclass(frozen=True)
@@ -294,7 +243,8 @@ class Lake(ReferenceFlow):
     def _load_or_create_blob_master(self) -> bytes:
         p = self._master_key_path()
         if os.path.isfile(p):
-            data = open(p, "rb").read()
+            with open(p, "rb") as source:
+                data = source.read()
             if len(data) < persist._SALT_LEN + 20:
                 raise LakeError("lake master key file corrupted (too short)")
             salt = data[:persist._SALT_LEN]
@@ -326,7 +276,8 @@ class Lake(ReferenceFlow):
         rp = self._registry_path()
         if not os.path.isfile(rp):
             return
-        reg = json.loads(open(rp, "rb").read().decode("utf-8"))
+        with open(rp, "rb") as source:
+            reg = json.loads(source.read().decode("utf-8"))
         if reg.get("format_version") != LAKE_REGISTRY_VERSION:
             raise persist.StateCorrupted(
                 f"lake registry version {reg.get('format_version')!r} "

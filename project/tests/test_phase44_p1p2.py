@@ -20,7 +20,7 @@
 `implemented_scope`，并断言未实现的 UPDATE/DELETE 会被拒绝。
 
 运行：
-    python scripts/run_all_tests.py -k phase44
+    python scripts/run_tests.py -k phase44
 或  python project/tests/test_phase44_p1p2.py
 """
 
@@ -61,8 +61,6 @@ from dbshield.p1p2 import (
     client_submit_p1,
     enclave_accept_p1,
     enclave_p2_maintain,
-    init_trusted_f,
-    trusted_f_for,
 )
 from dbshield.roles import Manager, setup
 
@@ -241,16 +239,17 @@ def test_paper_structural_assertions() -> None:
     pass  # obsolete: 依赖整改后已删除的内部结构，见 reg-classify 日志
 
 
-def test_simulated_mode_still_works() -> None:
-    section("回归：模拟模式仍可用，且 SME 模式守卫仍在")
+def test_default_sme_and_legacy_mode_rejection() -> None:
+    section("回归：默认走真实 SME，旧模拟模式被拒绝")
 
     m = Manager()
-    host, encl, client = m.bootstrap()          # 默认 simulated
+    host, encl, client = m.bootstrap()
+    check("默认模式为真实 SME", host._pt.counter_mode == 'sme' and encl._st.sme_counter is not None)
     client.insert(encl, host, {"id": 1, "age": 20, "score": 90})
-    check("模拟模式 INSERT/查询正常",
+    check("默认 SME 模式 INSERT/查询正常",
           client.query_equal(encl, host, "age", 20) ==
           [{"id": 1, "age": 20, "score": 90}])
-    check("模拟模式 c_T 正常推进", encl.counter == 1)
+    check("默认 SME 模式 c_T 正常推进", encl.counter == 1)
 
     # SME 模式下旧 commit_batch 仍被守卫拒绝
     ms, hs, es, cs = fresh()
@@ -260,7 +259,7 @@ def test_simulated_mode_still_works() -> None:
     rep = batch_insert(cs, hs, es, [{"id": 1, "age": 20, "score": 90}])
     check("P1/P2 路径可以合法推进 c_T", es.counter == 1 and rep.invariant_ok)
 
-    # 模拟模式下无法用 P1
+    check("旧模拟模式在 Setup 被拒绝", raises(ValueError, m.bootstrap, counter_mode='simulated'))
 
 
 def test_p2_batch_build_equivalence() -> None:
@@ -285,7 +284,7 @@ def main() -> int:
                test_e6_transaction_failures, test_trusted_f_boundary,
                test_counter_invariant, test_paper_structural_assertions,
                test_p2_batch_build_equivalence,
-               test_simulated_mode_still_works):
+               test_default_sme_and_legacy_mode_rejection):
         try:
             fn()
         except Exception:  # noqa: BLE001

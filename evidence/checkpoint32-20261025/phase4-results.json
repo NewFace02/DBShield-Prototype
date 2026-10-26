@@ -1,0 +1,62 @@
+{
+ "environment": {
+  "ok": true,
+  "backend": "coincurve 21.0.0 (native, 2 个扩展文件, 符号探测=OK)",
+  "python": "3.9.25",
+  "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+ },
+ "suites": [
+  {
+   "name": "phase42-scalar",
+   "path": "project/tests/test_phase42_scalar.py",
+   "phase": "Phase 4.2",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 145,
+   "failed": 0,
+   "min_checks": 0,
+   "duration_s": 0.576,
+   "log": "evidence/checkpoint32-20261025/phase4/phase42-scalar.log",
+   "reasons": []
+  },
+  {
+   "name": "phase43-sme-counter",
+   "path": "project/tests/test_phase43_sme_counter.py",
+   "phase": "Phase 4.3",
+   "kind": "assert",
+   "ok": false,
+   "exit_code": 1,
+   "passed": 201,
+   "failed": 1,
+   "min_checks": 0,
+   "duration_s": 1.721,
+   "log": "evidence/checkpoint32-20261025/phase4/phase43-sme-counter.log",
+   "reasons": [
+    "退出码 1 != 0",
+    "内部检查有 1 项失败"
+   ]
+  },
+  {
+   "name": "phase44-p1p2",
+   "path": "project/tests/test_phase44_p1p2.py",
+   "phase": "Phase 4.4",
+   "kind": "assert",
+   "ok": true,
+   "exit_code": 0,
+   "passed": 27,
+   "failed": 0,
+   "min_checks": 0,
+   "duration_s": 0.566,
+   "log": "evidence/checkpoint32-20261025/phase4/phase44-p1p2.log",
+   "reasons": []
+  }
+ ],
+ "totals": {
+  "suites_passed": 2,
+  "suites_failed": 1,
+  "checks_passed": 373,
+  "checks_failed": 1,
+  "duration_s": 2.863
+ }
+}

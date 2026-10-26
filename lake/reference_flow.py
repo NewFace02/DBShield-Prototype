@@ -98,7 +98,7 @@ class ReferenceFlow:
             for clean,(_,files),ver in zip(cleaned,records,versions):
                 objects=self._write_files(ds,files,ver,written,verified_objects)
                 self.file_permissions.register(ds.name,objects)
-                number=self.rows.put(ds.dataset_id,objects)
+                number=self.rows.put(ds.dataset_id,objects,record=clean)
                 written.append(self.rows.key(ds.dataset_id,number))
                 planned.append((number,objects))
                 rows.append(dict(clean,**{ROW_COLUMN:number}))
@@ -137,8 +137,11 @@ class ReferenceFlow:
         from .lake import AssociationError
         if ROW_COLUMN not in row: raise AssociationError('DBShield row has no Lake locator')
         number=row[ROW_COLUMN]
-        objects=self.rows.get(ds.dataset_id,number)
+        stored=self.rows.read(ds.dataset_id,number)
+        objects=stored['objects']
         metadata={c:v for c,v in row.items() if c!=ROW_COLUMN}
+        if 'record' in stored and stored['record'] != metadata:
+            raise AssociationError('Lake original record differs from DBShield row')
         rk=identity_mod.record_key_of(ds.dataset_id,metadata[ds.schema.primary_key])
         return dict(metadata=metadata,logical_id=identity_mod.logical_id_of(ds.dataset_id,rk).hex(),
                     lake_row_id=number,objects=objects)
@@ -215,11 +218,15 @@ class ReferenceFlow:
         if self._db is not None or self.datasets:
             raise LakeError('attach_session requires an unattached Lake')
         schemas=list(schemas)
+        declared = {}
         for schema in schemas:
-            if ROW_COLUMN not in schema.columns or reference_domains(domains)!=domains:
+            table_domains = domains.get(schema.table_id, domains)
+            if (ROW_COLUMN not in schema.columns or reference_domains(table_domains)!=table_domains
+                    or set(table_domains) != set(schema.columns)):
                 raise LakeError('declare reference_schema/reference_domains before Setup')
             client._resolve(schema)
-        self.datasets={s.table_name:Dataset(s.table_name,s,dict(domains),None,None,client)
+            declared[schema.table_id] = dict(table_domains)
+        self.datasets={s.table_name:Dataset(s.table_name,s,declared[s.table_id],None,None,client)
                        for s in schemas}
         return dict(tables=len(self.datasets),external_session=True)
 

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT),str(ROOT/'project')]
 from dbshield import scalar_field as sf
 from dbshield.cprf_adapter import F2, COUNTER_SPACE
+from dbshield.cprf_adapter import TableNotAuthorized
 from dbshield.counters import TableCounter, CounterBoundError
 from dbshield.domain import AttributeDomain
 from dbshield.multiclient import setup_database
@@ -102,15 +103,48 @@ class DomainTests(unittest.TestCase):
     def test_direct_32bit_query_and_restart(self):
         from deploy.gramine.runtime import DirectRuntime
         schema=Schema('wide_direct',('id',),'id'); domains={'id':AttributeDomain('id',0,(1<<32)-1)}
+        other=Schema('private_direct',('id',),'id')
         with tempfile.TemporaryDirectory(dir='/tmp') as folder:
             root=Path(folder); password=os.urandom(32)
-            with DirectRuntime(output=root/'first',passphrase=password,schemas=[schema],
-                               clients={'A':[schema]},domains=domains) as runtime:
-                client=runtime.client('A'); client.insert(schema,[dict(id=(1<<32)-1)])
-                self.assertEqual(client.query_equal(schema,'id',(1<<32)-1),[dict(id=(1<<32)-1)])
-                runtime.checkpoint(root/'saved')
-            with DirectRuntime(output=root/'second',passphrase=password,checkpoint=root/'saved') as runtime:
-                self.assertEqual(runtime.client('A').query_equal(schema,'id',(1<<32)-1),[dict(id=(1<<32)-1)])
+            values, sequence, observations = [], 0, []
+            # Each context starts new Host/Gramine processes; the prior ones
+            # must have exited. Only the on-disk checkpoint carries state.
+            for generation in range(3):
+                options = (dict(schemas=[schema,other],clients={'A':[schema],'B':[other]},domains=domains)
+                           if generation == 0 else dict(checkpoint=root/'saved'))
+                with DirectRuntime(output=root/str(generation),passphrase=password,**options) as runtime:
+                    processes=runtime.process_info()
+                    self.assertTrue(processes['enclave']['gramine_pal'])
+                    self.assertFalse(processes['host']['gramine_pal'])
+                    client=runtime.client('A')
+                    self.assertEqual(client.seq_u,sequence)
+                    self.assertEqual(runtime.initial_status['counters'][schema.table_name],len(values))
+                    for value in values:
+                        self.assertEqual(client.query_equal(schema,'id',value),[dict(id=value)])
+                    b=runtime.client('B')
+                    with self.assertRaises(TableNotAuthorized):
+                        b.query_equal(schema,'id',1)
+                    with self.assertRaises(TableNotAuthorized):
+                        b._channel.call('query',table_id=schema.table_id.hex(),seq_u=b.seq_u+1,
+                                        column='id',lo=1,hi=1,f=1)
+                    self.assertEqual(b.query_equal(other,'id',1),[])
+                    if generation < 2:
+                        value = (1<<32)-1 if generation == 0 else 65536
+                        client.insert(schema,[dict(id=value)])
+                        values.append(value)
+                    self.assertEqual(sorted(r['id'] for r in client.query_range(schema,'id',0,(1<<32)-1)),sorted(values))
+                    sequence=client.seq_u
+                    status=runtime.checkpoint(root/'saved')
+                    self.assertEqual(status['pending_updates'],0)
+                    self.assertEqual(status['counter_invariant_errors'],[])
+                    for name in ('enclave.bin','clients.bin','public.json','runtime.json'):
+                        self.assertGreater((root/'saved'/name).stat().st_size,0)
+                self.assertEqual(runtime.process.returncode,0)
+                self.assertEqual(runtime.host_process.returncode,0)
+                observations.append(dict(generation=generation,processes=processes,
+                                         counters=status['counters'],client_sequence=sequence,
+                                         rows=sorted(values),exit_codes=dict(host=0,enclave=0)))
+            print('DIRECT_RESTART ' + json.dumps(observations),flush=True)
             with self.assertRaisesRegex(ValueError,'checkpoint configuration'):
                 DirectRuntime(output=root/'bad',passphrase=password,checkpoint=root/'saved',domains=domains)
 

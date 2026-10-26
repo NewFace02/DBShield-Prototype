@@ -116,10 +116,6 @@ class TrustedRow:
         if not isinstance(self.row_token, bytes) or not self.row_token:
             raise ValueError("row_token must be non-empty bytes")
 
-    def byte_size(self) -> int:
-        """该状态占用的字节数（用于量化可信侧内存规模）。"""
-        return len(self.record_id) + len(self.row_token)
-
 
 @dataclass(frozen=True)
 class TrustedUpdate:

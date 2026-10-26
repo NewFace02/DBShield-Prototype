@@ -1,0 +1,273 @@
+{
+  "completed": true,
+  "mode": "timing",
+  "native": false,
+  "hardware_tee": false,
+  "client_layout": "four separate processes, four distinct table capabilities",
+  "batch": 128,
+  "query_concurrency": 4,
+  "state_directory": "/tmp/dbshield-multi-6lg2rl_d",
+  "clients": [
+    {
+      "ready": true,
+      "pid": 635,
+      "records": 512,
+      "private_file_bytes": 54976
+    },
+    {
+      "ready": true,
+      "pid": 636,
+      "records": 512,
+      "private_file_bytes": 54976
+    },
+    {
+      "ready": true,
+      "pid": 637,
+      "records": 512,
+      "private_file_bytes": 54978
+    },
+    {
+      "ready": true,
+      "pid": 638,
+      "records": 512,
+      "private_file_bytes": 54975
+    }
+  ],
+  "upload": [
+    {
+      "started": 29.487966089,
+      "finished": 41.695196474,
+      "batches": [
+        {
+          "records": 128,
+          "seconds": 2.6814492649999977
+        },
+        {
+          "records": 128,
+          "seconds": 1.6365460869999993
+        },
+        {
+          "records": 128,
+          "seconds": 4.854039290999999
+        },
+        {
+          "records": 128,
+          "seconds": 3.0292903359999954
+        }
+      ],
+      "raw_file_write_s": 0.005875409999998027,
+      "records": 512
+    },
+    {
+      "started": 29.487768791,
+      "finished": 43.230302948,
+      "batches": [
+        {
+          "records": 128,
+          "seconds": 3.477367176999998
+        },
+        {
+          "records": 128,
+          "seconds": 4.949077460000005
+        },
+        {
+          "records": 128,
+          "seconds": 2.256711134999996
+        },
+        {
+          "records": 128,
+          "seconds": 3.0492316890000026
+        }
+      ],
+      "raw_file_write_s": 0.010118910999999287,
+      "records": 512
+    },
+    {
+      "started": 29.487754353,
+      "finished": 42.481745188,
+      "batches": [
+        {
+          "records": 128,
+          "seconds": 1.9315765320000011
+        },
+        {
+          "records": 128,
+          "seconds": 3.211913807000002
+        },
+        {
+          "records": 128,
+          "seconds": 1.706303835
+        },
+        {
+          "records": 128,
+          "seconds": 6.134009512000006
+        }
+      ],
+      "raw_file_write_s": 0.010158860000000658,
+      "records": 512
+    },
+    {
+      "started": 29.487918764,
+      "finished": 40.957045399,
+      "batches": [
+        {
+          "records": 128,
+          "seconds": 5.9531196139999984
+        },
+        {
+          "records": 128,
+          "seconds": 1.707966030999998
+        },
+        {
+          "records": 128,
+          "seconds": 2.2426715329999993
+        },
+        {
+          "records": 128,
+          "seconds": 1.5552902019999948
+        }
+      ],
+      "raw_file_write_s": 0.010050001999999836,
+      "records": 512
+    }
+  ],
+  "upload_wall_s": 13.742548595000002,
+  "upload_start_spread_s": 0.00021173600000068404,
+  "queries": [
+    {
+      "started": 43.231171171,
+      "finished": 44.555994775,
+      "samples": [
+        {
+          "name": "equal",
+          "seconds": 0.029716758000006394,
+          "seq_u": 1409,
+          "result_rows": 1
+        },
+        {
+          "name": "range",
+          "seconds": 0.08706925700000312,
+          "seq_u": 1410,
+          "result_rows": 25
+        },
+        {
+          "name": "all_rows",
+          "seconds": 0.6712332079999968,
+          "seq_u": 1411,
+          "result_rows": 512
+        },
+        {
+          "name": "aggregate",
+          "seconds": 0.5367717920000032,
+          "seq_u": 1412,
+          "result_rows": 1
+        }
+      ],
+      "answers": {}
+    },
+    {
+      "started": 43.231320981,
+      "finished": 44.423313559,
+      "samples": [
+        {
+          "name": "equal",
+          "seconds": 0.025048900999998125,
+          "seq_u": 1665,
+          "result_rows": 1
+        },
+        {
+          "name": "range",
+          "seconds": 0.07629070800000193,
+          "seq_u": 1666,
+          "result_rows": 25
+        },
+        {
+          "name": "all_rows",
+          "seconds": 0.5226470540000037,
+          "seq_u": 1667,
+          "result_rows": 512
+        },
+        {
+          "name": "aggregate",
+          "seconds": 0.5679717540000055,
+          "seq_u": 1668,
+          "result_rows": 1
+        }
+      ],
+      "answers": {}
+    },
+    {
+      "started": 43.231399828,
+      "finished": 44.284395707,
+      "samples": [
+        {
+          "name": "equal",
+          "seconds": 0.02043542799999898,
+          "seq_u": 1537,
+          "result_rows": 1
+        },
+        {
+          "name": "range",
+          "seconds": 0.05250957300000181,
+          "seq_u": 1538,
+          "result_rows": 25
+        },
+        {
+          "name": "all_rows",
+          "seconds": 0.3842020909999988,
+          "seq_u": 1539,
+          "result_rows": 512
+        },
+        {
+          "name": "aggregate",
+          "seconds": 0.5958170160000051,
+          "seq_u": 1540,
+          "result_rows": 1
+        }
+      ],
+      "answers": {}
+    },
+    {
+      "started": 43.231137837,
+      "finished": 44.147620306,
+      "samples": [
+        {
+          "name": "equal",
+          "seconds": 0.015605699999994727,
+          "seq_u": 1281,
+          "result_rows": 1
+        },
+        {
+          "name": "range",
+          "seconds": 0.03179167800000471,
+          "seq_u": 1282,
+          "result_rows": 25
+        },
+        {
+          "name": "all_rows",
+          "seconds": 0.24359777099999746,
+          "seq_u": 1283,
+          "result_rows": 512
+        },
+        {
+          "name": "aggregate",
+          "seconds": 0.6254510750000009,
+          "seq_u": 1284,
+          "result_rows": 1
+        }
+      ],
+      "answers": {}
+    }
+  ],
+  "queries_wall_s": 1.3248569380000035,
+  "queries_start_spread_s": 0.0002619910000021264,
+  "client_profiles": [
+    null,
+    null,
+    null,
+    null
+  ],
+  "rows_per_second": 149.0262148860169,
+  "host_exit_code": 0,
+  "worker_exit_code": 0
+}

@@ -310,15 +310,6 @@ def decrypt_bytes(path: str, *, master_blob_key: bytes, dataset_id: bytes,
     return buf.getvalue()
 
 
-def blob_digest(path: str) -> str:
-    """密文文件的 SHA-256（用于完整性核对/测试，**不是**密码学认证）。"""
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 # ==========================================================================
 # 存储后端抽象
 # ==========================================================================
@@ -442,10 +433,6 @@ class LocalFileBlobStore(BlobStore):
                 if key.startswith(prefix):
                     out.append(key)
         return out
-
-    def ciphertext_size(self, key: str) -> int:
-        p = self._path(key)
-        return os.path.getsize(p) if os.path.isfile(p) else 0
 
     def describe(self) -> Dict[str, object]:
         return {

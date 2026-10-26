@@ -1,0 +1,13 @@
+test_cli_file_roundtrip (__main__.TableInputTests) ... ok
+test_csv_boundary (__main__.TableInputTests) ... ok
+test_direct_different_schemas_permissions_and_restart (__main__.TableInputTests) ... /mnt/g/Encrypted_database/publish/DBShield-Prototype/lake/lake.py:246: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpso9gi949/lake/lake_master.bin'>
+  data = open(p, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_file_manifest_boundary (__main__.TableInputTests) ... ok
+test_invalid_templates (__main__.TableInputTests) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 63.935s
+
+OK

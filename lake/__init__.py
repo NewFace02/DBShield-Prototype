@@ -47,9 +47,7 @@ from .lake import (
     LakeError,
     ObjectAccessDenied,
     ObjectHandle,
-    legacy_object_id,
     new_object_id,
-    plaintext_sha256,
 )
 from .persist import (
     LoadedLake,
@@ -71,7 +69,7 @@ from .rows import ROW_COLUMN, reference_schema, reference_domains
 
 __all__ = [
     # 高级接口
-    "Lake", "Dataset", "ObjectHandle", "make_object_id",
+    "Lake", "Dataset", "ObjectHandle", "new_object_id",
     # 异常
     "LakeError", "DatasetNotFound", "DatasetExists", "AssociationError",
     "MetadataError",

@@ -1,13 +1,18 @@
-# 集成测试代码
+# 集成测试
 
-这里存放测试驱动和观察器；项目运行时代码位于 `project/`、`lake/` 和 `deploy/gramine/runtime.py`。
+运行时代码位于 `project/`、`lake/` 和 `deploy/gramine/runtime.py`；此目录只负责测试。
 
-- `test_direct_runtime.py`：小规模多表、会话授权、加密恢复及篡改拒绝。
-- `gramine_scale.py`：Argo 数据准备、独立明文预期、10,000 条工作负载、查询核对和存储扫描。
-- `argo_real_data.py`：从官方 GDAC 下载原始文件、筛选和去重真实采样点，数量不足时拒绝；逐条来源清单仅供外部测试使用。
-- `test_argo_real_data.py`：核对 10,000 条记录均对应原始采样值，并检查不足输入、复制文件、重复剖面版本及来源摘要不匹配的拒绝行为。
-- `gramine_perf.py`：纯计时入口；无对拍、测试断言、Host 观察器、状态轮询或逐批日志。数据仅准备一次，计时存在内存，结束后写一份结果；保留真实密码运算、存储和重启所需状态保存。
-- `analyze_batch_nodes.py`：离线复用真实输入和BRC路径函数，统计本批共享节点的重复派生次数；它不进入性能运行，不修改协议或缓存密码结果。
-- `host_observer.py`：只观察真实 HostService 的操作计数和消息字段；没有预期答案，不替换密码运算或查询结果。
+| 文件 | 用途 |
+|---|---|
+| `test_direct_runtime.py` | Gramine 启停、会话权限、checkpoint 恢复及篡改拒绝 |
+| `test_table_input.py` | 模板、CSV、文件输入与授权读取 |
+| `test_batch_pg.py` | 真实 PostgreSQL 批量写入、覆盖、失败回滚 |
+| `test_domains32.py` | 32 位编号/计数及兼容边界 |
+| `test_argo_real_data.py` | 真实观测来源、去重和不足输入拒绝 |
+| `multiuser_perf.py` | 四用户独立表：计时、验收、诊断 |
+| `shared_tables_perf.py` | 四用户共享表授权与性能 |
+| `argo_real_data.py` | 下载、筛选真实 Argo 观测 |
+| `benchmark_support.py` | 隔离 PostgreSQL 等公共支持 |
+| `profile_runtime.py` / `host_observer.py` | 独立诊断和验收观察器；正式计时不加载 |
 
-数据文件、临时数据库和运行结果不放入项目源码目录。命令及测试边界见 [运行说明](../../docs/GRAMINE_RUNTIME.md)。
+命令见 [运行说明](../../docs/GRAMINE_RUNTIME.md)，已移除文件见 [清理说明](../../docs/TEST_CLEANUP.md)。

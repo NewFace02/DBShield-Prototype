@@ -1,0 +1,29 @@
+# Optional development runtime. Direct does not provide hardware isolation.
+libos.entrypoint = "/python/bin/python3.9"
+loader.log_level = "error"
+loader.argv = ["/python/bin/python3.9", "-S", "-B", "/app/examples/demo_images.py", "--worker"]
+loader.env.PYTHONHOME = "/python"
+loader.env.PYTHONPATH = "/deps:/app/project:/app"
+loader.env.PYTHONNOUSERSITE = "1"
+loader.env.PYTHONDONTWRITEBYTECODE = "1"
+loader.env.PYTHONUNBUFFERED = "1"
+loader.env.LD_LIBRARY_PATH = "/lib:/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu"
+fs.start_dir = "/app"
+fs.mounts = [
+  { path = "/lib", uri = "file:{{ gramine.runtimedir() }}" },
+  { path = "/lib/x86_64-linux-gnu", uri = "file:/lib/x86_64-linux-gnu" },
+  { path = "/usr/lib/x86_64-linux-gnu", uri = "file:/usr/lib/x86_64-linux-gnu" },
+  { path = "/python/bin/python3.9", uri = "file:{{ python_executable }}" },
+  { path = "/python/lib/python3.9", uri = "file:{{ python_stdlib }}" },
+  { path = "/deps", uri = "file:{{ site_packages }}" },
+  { path = "/app", uri = "file:{{ project_root }}" },
+  { type = "tmpfs", path = "/tmp" },
+]
+sys.stack.size = "8M"
+sys.disallow_subprocesses = true
+sgx.trusted_files = [
+  "file:{{ gramine.runtimedir() }}/",
+{% for path in trusted_files.split('|') %}
+  "file:{{ path }}",
+{% endfor %}
+]

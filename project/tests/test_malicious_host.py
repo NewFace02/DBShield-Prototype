@@ -167,10 +167,8 @@ def test_counter_semantics() -> None:
     client2.stage_insert(encl2, host2, RECORDS[0])
     check("stage 后 c_T 仍为 0（未提交）", encl2.counter == 0)
 
-    # 【Phase 4.1.3 语义变更】`stage_insert` 现在**完全不触达 Host**：
-    # 数据只在 Enclave 侧 `PendingBatch` 里。这比 Phase 4.1 的
-    # "写进 Host 但被计数器挡住"**更好** —— 未提交数据不再提前泄露
-    # 下一轮的块与索引结构给 Host。
+    # P1 暂存在真实 pending_updates 中，P2 提交前不写 Host。
+    check("P1 已进入真实待处理队列", len(encl2._st.pending_updates) == 1)
     check("[Phase 4.1.3] stage 后 Host 块数仍为 0（未提交数据不触达 Host）",
           host2.block_count() == 0, host2.block_count())
     check("[Phase 4.1.3] stage 后 Host EMM 仍为空",
@@ -196,7 +194,7 @@ def test_counter_semantics() -> None:
     check("abort 返回 True", encl3.abort_pending() is True)
     check("[abort] Host 块数零变化", host3.block_count() == n_blk, host3.block_count())
     check("[abort] c_T 零变化", encl3.counter == n_ct, encl3.counter)
-    check("[abort] 暂存区已清空", encl3.pending_batch is None)
+    check("[abort] 暂存区已清空", encl3._st.pending_updates == [])
     check("[abort] 被放弃的记录查不到", client3.query_equal(encl3, host3, "id", 2) == [])
     check("[abort] 无暂存批次时 abort 返回 False", encl3.abort_pending() is False)
 

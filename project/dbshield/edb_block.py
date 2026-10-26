@@ -34,11 +34,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, Optional, Tuple
 
 from primitive import crypto
 
-from .codec import H1, H2, H3, encode_id, encode_int
+from .codec import H1, H2, H3, encode_id
 
 # --------------------------------------------------------------------------
 # 长度常量（与论文 nu/lambda 对应；一旦发布不可更改）
@@ -231,71 +231,12 @@ def index_entries(st: bytes, entries: Iterable[EdbEntry], flag: int = 1) -> Dict
     """Algorithm 2 l.34-40: independent hashed KV entries, numbered 1..t.
 
     No physical grouping of header and entries is exposed by this encoding.
-    build_block/parse_block below are legacy packed-format utilities only.
     """
     items = list(entries)
     result = {block_address(st): encrypt_header(st, len(items), flag)}
     for number, item in enumerate(items, 1):
         result[entry_address(st, number)] = item.masked(st, number)
     return result
-
-
-def build_block(st: bytes, entries: Iterable[EdbEntry], flag: int = 1) -> bytes:
-    """构建一个完整块：`header || entry_0 || entry_1 || ...`（Alg 2 l.34-39）。
-
-    条目按插入顺序排列，第 `t` 条用 `t` 参与掩码与地址派生。
-    `flag`（Phase 4.1）：1 = 普通 P2 块；0 = Rebuilding 融合块（Alg 4 l.35）。
-    """
-    items: List[EdbEntry] = list(entries)
-    parts = [encrypt_header(st, len(items), flag)]
-    for t, item in enumerate(items):
-        parts.append(item.masked(st, t))
-    return b"".join(parts)
-
-
-def parse_block(st: bytes, block: bytes, *, verify_addresses: bool = False
-                ) -> Tuple[List[EdbEntry], Dict[int, bytes]]:
-    """解析块：解密块头 -> 逐条解除掩码 -> 返回条目与条目地址。
-
-    Args:
-        verify_addresses: 为 True 时同时返回 `u_t` 表（Host 侧定位用）。
-
-    Returns:
-        (entries, {t: u_t})。`entries` 顺序与写入一致。
-
-    Raises:
-        ValueError: 格式/长度/块头不合法。**调用方必须 fail-closed**，
-                    不得把解析失败当作空结果。
-    """
-    if len(block) < len(BLOCK_MAGIC):
-        raise ValueError("block too short")
-    # 块头密文长度 = 明文(5) + AG1 帧开销(3 magic + 12 nonce + 16 tag) = 36
-    header_ct_len = BLOCK_HEADER_PLAIN_LEN + 3 + 12 + 16
-    header = block[:len(BLOCK_MAGIC) + header_ct_len]
-    t_count, _flag = decrypt_header(st, header)
-    entries: List[EdbEntry] = []
-    addrs: Dict[int, bytes] = {}
-    offset = len(BLOCK_MAGIC) + header_ct_len
-    for t in range(t_count):
-        chunk = block[offset:offset + ENTRY_PLAIN_LEN]
-        if len(chunk) != ENTRY_PLAIN_LEN:
-            raise ValueError(f"block truncated at entry t={t}")
-        entries.append(EdbEntry.unmask(chunk, st, t))
-        if verify_addresses:
-            addrs[t] = entry_address(st, t)
-        offset += ENTRY_PLAIN_LEN
-    if offset != len(block):
-        raise ValueError("block has trailing bytes")
-    return entries, addrs
-
-
-def block_flag(st: bytes, block: bytes) -> int:
-    """只解出块头标志位（0 = 融合块，可停止向更早轮次搜索）。"""
-    header_ct_len = BLOCK_HEADER_PLAIN_LEN + 3 + 12 + 16
-    if len(block) < len(BLOCK_MAGIC) + header_ct_len:
-        raise ValueError("block too short")
-    _t, flag = decrypt_header(st, block[:len(BLOCK_MAGIC) + header_ct_len])
-    return flag
 
 
 # --------------------------------------------------------------------------
@@ -323,9 +264,6 @@ class BlockStore:
             version_stamp = VersionStamp()
         self.version_stamp = version_stamp
 
-    def assert_version(self, other: "object", *, where: str = "BlockStore") -> None:
-        """写入/读取前校验版本一致；不一致 -> `ProtocolVersionMismatch`。"""
-        self.version_stamp.assert_compatible(other, where=where)
 
     def put(self, address: bytes, block: bytes) -> None:
         if not isinstance(address, bytes) or not address:
@@ -335,8 +273,14 @@ class BlockStore:
     def get(self, address: bytes) -> Optional[bytes]:
         return self._blocks.get(address)
 
+    def get_many(self, addresses: Iterable[bytes]) -> Dict[bytes, bytes]:
+        return {a: value for a in addresses if (value := self.get(a)) is not None}
+
     def delete(self, address: bytes) -> bool:
         return self._blocks.pop(address, None) is not None
+
+    def delete_many(self, addresses: Iterable[bytes]) -> int:
+        return sum(self.delete(a) for a in addresses)
 
     def has(self, address: bytes) -> bool:
         return address in self._blocks

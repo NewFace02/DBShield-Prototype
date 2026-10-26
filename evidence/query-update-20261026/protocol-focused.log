@@ -1,0 +1,11 @@
+.........../mnt/g/Encrypted_database/publish/DBShield-Prototype/project/dbshield/split.py:907: ResourceWarning: unclosed file <_io.FileIO name=6 mode='rb' closefd=True>
+  self._proc = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/g/Encrypted_database/publish/DBShield-Prototype/project/dbshield/split.py:907: ResourceWarning: unclosed file <_io.FileIO name=8 mode='rb' closefd=True>
+  self._proc = None
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.
+----------------------------------------------------------------------
+Ran 12 tests in 1.496s
+
+OK

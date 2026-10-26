@@ -1,0 +1,3 @@
+{"stage": "upload", "seconds": 385.346107759}
+{"stage": "queries", "seconds": 88.17370329799996}
+{"completed": true, "upload_wall_s": 385.346107759, "queries_wall_s": 88.17370329799996, "rows_per_second": 170.07048645470422, "validation_passed": true}

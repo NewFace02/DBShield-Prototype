@@ -10,9 +10,8 @@ DELETE is explicitly deferred. Random r.id is an approved input convention.
 
 from __future__ import annotations
 
-import os
-from dataclasses import dataclass, field, fields as dataclass_fields
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from dataclasses import dataclass, fields as dataclass_fields
+from typing import Any, Dict, Iterable, List, Mapping, Tuple
 
 from primitive.sme import (
     SME,
@@ -160,17 +159,8 @@ class P2Report:
 
 
 # ==========================================================================
-# Manager：可信 f_T 初始化（论文 l.2 的 f 由 Client 算，Enclave 需可信参照）
+# Client computes f_T; Enclave recovers [f_T] from SME, without an expected-f table.
 # ==========================================================================
-
-def init_trusted_f(*args, **kwargs):
-    raise NotImplementedError("Enclave-side scalar F1 tables have been removed")
-
-
-
-def trusted_f_for(*args, **kwargs):
-    raise NotImplementedError("Enclave-side scalar F1 tables have been removed")
-
 
 
 # ==========================================================================
@@ -292,7 +282,6 @@ class _P2Snapshot:
     """
 
     def __init__(self, enclave: Enclave, host: Host, block_addresses=(), row_addresses=()) -> None:
-        import copy as _copy
         st = enclave._st
         self._st = st
         self._host = host
@@ -587,13 +576,3 @@ def self_check() -> Dict[str, bool]:
         "trusted_f_map_absent_from_state": "trusted_f_by_table" not in {
             f.name for f in dataclass_fields(SecretState)},
     }
-
-
-def _raises(exc, fn, *a, **kw) -> bool:
-    try:
-        fn(*a, **kw)
-    except exc:
-        return True
-    except Exception:
-        return False
-    return False

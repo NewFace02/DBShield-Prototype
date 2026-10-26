@@ -421,8 +421,10 @@ def load_lake(root: str, passphrase: bytes,
     tru_path = os.path.join(root, "trusted.bin")
     if not os.path.isfile(pub_path) or not os.path.isfile(tru_path):
         raise StateCorrupted("manifest committed but state files are missing")
-    pub_bytes = open(pub_path, "rb").read()
-    tru_bytes = open(tru_path, "rb").read()
+    with open(pub_path, "rb") as source:
+        pub_bytes = source.read()
+    with open(tru_path, "rb") as source:
+        tru_bytes = source.read()
     if _sha256(pub_bytes) != manifest["public_sha256"]:
         raise StateCorrupted("public.json checksum mismatch (tampered/truncated)")
     if _sha256(tru_bytes) != manifest["trusted_sha256"]:
