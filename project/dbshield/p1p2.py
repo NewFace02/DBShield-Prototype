@@ -37,12 +37,9 @@ from .sme_counter import (
     slot_id,
 )
 
-#: `dec_slot_point_from_parts` 是 `SME` 的静态方法（不是模块级函数）
 _dec_slot_point_from_parts = SME.dec_slot_point_from_parts
 
-# ==========================================================================
 # 异常
-# ==========================================================================
 
 class P1P2Error(RuntimeError):
     """P1/P2 协议错误的基类。"""
@@ -75,9 +72,7 @@ class P2CommitError(P1P2Error):
         self.outcome_unknown = outcome_unknown
 
 
-# ==========================================================================
 # 数据结构
-# ==========================================================================
 
 @dataclass
 class P1Request:
@@ -122,7 +117,7 @@ class PendingUpdate:
             "table_id": self.table_id.hex(),
             "op": self.op,
             "f_point_bytes": len(self.f_point),
-            "has_plaintext": True,     # 在 Enclave 内是正确的
+            "has_plaintext": True,
         }
 
 
@@ -158,14 +153,10 @@ class P2Report:
         }
 
 
-# ==========================================================================
 # Client computes f_T; Enclave recovers [f_T] from SME, without an expected-f table.
-# ==========================================================================
 
 
-# ==========================================================================
 # P1：Client 侧（论文 Alg 2 l.1–5）
-# ==========================================================================
 
 def _counter_host(host: Host) -> SmeCounterHost:
     """取出 Phase 4.3 的 **计数器宿主**（`ct_DB` 与 `pk|DB` 的唯一真源）。
@@ -237,9 +228,7 @@ def client_submit_p1(client, host, record: Mapping[str, int],
     )
 
 
-# ==========================================================================
 # P1：Enclave 侧（论文 Alg 2 l.7–14）
-# ==========================================================================
 
 def enclave_accept_p1(enclave, host, req, *, client_id="default"):
     """Algorithm 2 l.8-12: recover [f], create SCEMM update, queue ut."""
@@ -249,6 +238,8 @@ def enclave_accept_p1(enclave, host, req, *, client_id="default"):
     sme = st.sme_counter
     if sme is None or req.table_id not in sme.secret_keys:
         raise P1P2Error("unknown SME table slot")
+    if sme.halted:
+        raise P2CommitError("database halted; P2 recovery is required", outcome_unknown=True)
     if req.table_id != st.schema.table_id:
         raise P1P2Error("P1 table does not match the target Enclave schema")
     if set(req.ct_shifted.slots) != set(sme.secret_keys):
@@ -271,9 +262,7 @@ def enclave_accept_p1(enclave, host, req, *, client_id="default"):
     return upd
 
 
-# ==========================================================================
 # P2：Enclave Maintenance（论文 Alg 2 l.15–47）+ 统一提交
-# ==========================================================================
 
 class _P2Snapshot:
     """P2 的进程内事务快照（失败即整体回滚）。
@@ -285,7 +274,6 @@ class _P2Snapshot:
         st = enclave._st
         self._st = st
         self._host = host
-        # ---- Phase 6.1：跨进程 Host ----
         # 若 Host 在另一个进程（`RemoteHost`），它的密文状态无法在本进程快照，
         # 必须请 Host **自己**做快照（`snapshot()/restore()` RPC）。
         # 本进程只快照**可信状态**（Enclave 侧）。
@@ -293,7 +281,6 @@ class _P2Snapshot:
         self._remote = hasattr(host, "snapshot") and hasattr(host, "restore")
         if self._remote:
             self._remote_token = host.snapshot()
-        # ---- Phase 6.2：PostgreSQL 后端 ----
         # 密文状态在 PostgreSQL 里，内存中没有可拷贝的字典。
         # 用 **SAVEPOINT** 作为 P2 的事务边界：失败 ROLLBACK、成功 RELEASE+COMMIT。
         # 这样 P2 的批量写入是**一个数据库事务**，不会留下半提交。
@@ -308,11 +295,13 @@ class _P2Snapshot:
         self.last_p1_seq = st.last_p1_seq
         peers = getattr(enclave, "_table_enclaves", {st.schema.table_id: enclave})
         self.diagnostic_counts = [(peer._st, peer._st.update_counter) for peer in peers.values()]
-        self.uc_snapshot = dict(st.uc)          # Phase 8：多客户端 uc 快照
+        self.uc_snapshot = dict(st.uc)
+        if not self._remote:
+            self.host_ct_db = host.ct_db
+            self.host_shifts = host._pt.sme_counter_host._shifts
         if not self._remote and self._pg is None:
             self.host_blocks = {a:host._pt.blocks.get(a) for a in block_addresses}
             self.host_emm = {a:host._pt.emm.entries.get(a) for a in row_addresses}
-            self.host_ct_db = host.ct_db
         self.sme_cr = st.sme_counter.cr
         self.sme_committed = dict(st.sme_counter.committed)
         self.sme_pending = dict(st.sme_counter._pending)
@@ -327,7 +316,6 @@ class _P2Snapshot:
             self._remote_token = None
 
     def restore(self) -> None:
-        import copy as _copy
         st, host = self._st, self._host
         if self._pg_token is not None:
             # PG 侧由数据库自己回滚（密文状态不在本进程内存）
@@ -340,7 +328,7 @@ class _P2Snapshot:
         for peer_state, count in self.diagnostic_counts:
             peer_state.update_counter = count
         st.uc.clear()
-        st.uc.update(self.uc_snapshot)          # Phase 8：回滚多客户端 uc
+        st.uc.update(self.uc_snapshot)
         if self._remote:
             # 密文状态由 Host 进程自己回滚
             self._host.restore(self._remote_token)
@@ -356,7 +344,9 @@ class _P2Snapshot:
                     host._pt.emm.entries.pop(a,None)
                 else:
                     host._pt.emm.put(a,value)
+        if not self._remote:
             host._pt.sme_counter_host.adopt(self.host_ct_db)
+            host._pt.sme_counter_host._shifts = self.host_shifts
         # PG 模式：密文已在 restore() 开头由 ROLLBACK TO SAVEPOINT 回滚
         st.sme_counter.cr = self.sme_cr
         st.sme_counter.committed.clear()
@@ -382,6 +372,8 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
     st = enclave._st
     if st.sme_counter is None:
         raise P1P2Error("P2 requires counter_mode='sme'")
+    if st.sme_counter.halted:
+        raise P2CommitError("database halted; P2 recovery is required", outcome_unknown=True)
     if not st.pending_updates:
         raise NoPendingUpdatesError("no pending P1 updates to maintain")
     host._pt.blocks.version_stamp.assert_compatible(st.stamp, where="P2 EDB")
@@ -453,21 +445,23 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
         # `Host.ct_db` 是 `sme_counter_host.ct_db` 的属性代理（单一真源），
         # 无需再同步镜像。
 
-        # ---- 统一不变量校验 ----
         problems = check_counter_invariant(enclave, host)
         if problems:
             raise CounterDivergenceError(
                 "post-commit invariant violated: " + "; ".join(problems))
-        snap.release()                     # 成功：释放 Host 侧快照
+        snap.release()
 
-        # ---- 清空已消费的 P1 队列 ----
         del st.pending_updates[:len(batch)]
 
     except Exception as exc:                       # noqa: BLE001
         if snap is not None:
             try:
                 snap.restore()
+                problems = check_counter_invariant(enclave, host)
+                if problems:
+                    raise CounterDivergenceError("rollback counter mismatch: " + "; ".join(problems))
             except Exception as recovery_error:
+                sme.halted = True
                 raise P2CommitError("Host outcome could not be confirmed; do not assume rollback or retry this batch blindly", outcome_unknown=True) from recovery_error
         if isinstance(exc, (P1P2Error, SMECounterError)):
             raise
@@ -488,9 +482,7 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
     )
 
 
-# ==========================================================================
 # 统一计数不变量（任务 D）
-# ==========================================================================
 
 def check_counter_invariant(enclave: Enclave, host: Host) -> List[str]:
     """校验三类计数状态完全一致（任务 D 的提交不变量）。
@@ -506,19 +498,19 @@ def check_counter_invariant(enclave: Enclave, host: Host) -> List[str]:
     if st.sme_counter is None:
         return ["no SME counter state"]
     sme = st.sme_counter
+    if sme.halted:
+        return ["database halted after an unconfirmed P2 outcome"]
     host_ct = getattr(host, "ct_db", None)
     if host_ct is None:
         return ["host.ct_db is None"]
 
     for tid in st.table_counters.table_ids():
         c_T = st.table_counters.get(tid).c_T
-        # ①
         if sme.committed.get(tid) != c_T:
             problems.append(
                 f"table {tid.hex()}: TableCounter.c_T={c_T} != "
                 f"SmeCounter.committed={sme.committed.get(tid)}"
             )
-        # ②
         if tid not in sme.secret_keys:
             problems.append(f"table {tid.hex()}: missing SME secret key")
             continue
@@ -536,9 +528,7 @@ def check_counter_invariant(enclave: Enclave, host: Host) -> List[str]:
     return problems
 
 
-# ==========================================================================
 # 便捷：一步提交一批 INSERT（测试/调用方用）
-# ==========================================================================
 
 def batch_insert(client, host: Enclave, enclave: Enclave,
                  records: Iterable[Mapping[str, int]]) -> P2Report:
@@ -554,9 +544,7 @@ def batch_insert(client, host: Enclave, enclave: Enclave,
     return enclave_p2_maintain(enclave, host)
 
 
-# ==========================================================================
 # 自检
-# ==========================================================================
 
 def self_check() -> Dict[str, bool]:
     """本模块的核心不变式（不依赖 roles.setup，便于快速验证）。"""

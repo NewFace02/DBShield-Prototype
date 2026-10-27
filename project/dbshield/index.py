@@ -6,7 +6,7 @@ node_keyword/state_keyword remain only for historical comparison tests.
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, List, Mapping, Set
+from typing import Dict, Iterable, List, Set
 
 from primitive import crypto
 
@@ -116,14 +116,13 @@ def row_binding_id(table_id: bytes, r: bytes) -> bytes:
     论文把行的 id 改写为二元组 `(rid, rtk)`：
         rid = H3(T.id || r.id)   —— 确定性、绑定到表，用于索引-行绑定（IRBP）
         rtk                      —— 新鲜随机的行 Token
-    Phase 1 报告 03:§4 指出原实现只有"Replace r.id = t"，把 rid 丢掉了，而
-    H3 在整个实现里都不存在。本原型同时携带两者：`rid` 参与行密文的 AAD 绑定，
-    `rtk` 参与 SCEMM 掩码与标签派生。
+    r.id 随认证加密行保存；解密后重新计算 rid，与候选索引条目核对。
+    原始 r.id 不作为公开 AAD。rtk 参与 SCEMM 掩码与标签派生。
     """
     if not isinstance(table_id, bytes):
         raise TypeError("table_id must be bytes")
     if not isinstance(r, bytes):
-        raise TypeError("row token must be bytes")
+        raise TypeError("record identifier must be bytes")
     return H3(table_id + r)
 
 
@@ -142,29 +141,9 @@ class ColumnIndex:
     def __init__(self) -> None:
         self._index: Dict[bytes, Set[bytes]] = {}
 
-    # ---- Host 侧操作 ----
     def add(self, keyword: bytes, label: bytes) -> None:
         self._index.setdefault(keyword, set()).add(label)
 
-    def lookup(self, keyword: bytes) -> Set[bytes]:
-        """按关键词检索，返回匹配的行标签集合（可能为空）。"""
-        return set(self._index.get(keyword, ()))
-
-    def lookup_many(self, keywords) -> Set[bytes]:
-        """按**多个**关键词检索并取并集（范围查询用）。
-
-        **去重是必须的**：一条记录的 BRC 路径包含多个节点，而查询区间的 Cover
-        可能同时命中同一记录的多个祖先节点（例如记录 age=22 挂在 N[16,31] 与
-        N[20,23] 等节点上，而区间 [20,23] 的 Cover 是 [20,21]+[22,23]，两个分支
-        都可能包含该记录）。若不去重，同一条记录会被返回多次。
-        题目 3.4 明确要求"同一行因索引路径关系被多次访问时不得重复返回"。
-        """
-        out: Set[bytes] = set()
-        for kw in keywords:
-            out |= self._index.get(kw, set())
-        return out
-
-    # ---- 自省/调试 ----
     def __len__(self) -> int:
         return len(self._index)
 
@@ -178,12 +157,6 @@ class ColumnIndex:
         生产代码不应调用。
         """
         return self._index.keys()
-
-    def clone(self) -> "ColumnIndex":
-        out = ColumnIndex()
-        for k, v in self._index.items():
-            out._index[k] = set(v)
-        return out
 
     def to_dict(self) -> Dict[bytes, List[bytes]]:
         return {k: sorted(v) for k, v in self._index.items()}

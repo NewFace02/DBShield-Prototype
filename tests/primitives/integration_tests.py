@@ -12,7 +12,7 @@ Run（从仓库根，统一入口会自动注入 PYTHONPATH）:
     python scripts/run_tests.py -k cross-module
 或直接:
     $env:PYTHONPATH="G:\\Encrypted_database\\.vendor;G:\\Encrypted_database\\project"
-    python tests/phase1/integration_tests.py
+    python tests/primitives/integration_tests.py
 """
 
 import itertools

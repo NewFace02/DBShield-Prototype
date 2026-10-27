@@ -1,0 +1,15 @@
+test_cli_file_roundtrip (__main__.TableInputTests) ... ok
+test_cli_signal_stop_and_failed_save (__main__.TableInputTests) ... CLI_STOP {"signal": 15, "save_failure_injected": false, "returncode": 143, "committed_before_stop": 2, "restored_rows": 2}
+CLI_STOP {"signal": 2, "save_failure_injected": false, "returncode": 130, "committed_before_stop": 2, "restored_rows": 4}
+CLI_STOP {"signal": 15, "save_failure_injected": true, "returncode": 1, "committed_before_stop": 2, "restored_rows": 4}
+ok
+test_csv_boundary (__main__.TableInputTests) ... ok
+test_direct_different_schemas_permissions_and_restart (__main__.TableInputTests) ... ok
+test_file_manifest_boundary (__main__.TableInputTests) ... ok
+test_invalid_templates (__main__.TableInputTests) ... ok
+test_short_commands_keep_explicit_identity_and_stable_root (__main__.TableInputTests) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 110.584s
+
+OK

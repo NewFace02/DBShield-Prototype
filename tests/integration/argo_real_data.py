@@ -61,8 +61,8 @@ def _string(value):
 
 def benchmark_domains(count):
     """New runs use the explicit 32-bit ID configuration; old evidence is retained."""
-    if not 20 <= count <= 65536:
-        raise ValueError('Benchmark supports 20..65536 distinct observations')
+    if not 20 <= count <= 1 << 32:
+        raise ValueError('Observation count must fit the configured 32-bit record IDs')
     return ocean_domains(0, record_id_bits=32)
 
 

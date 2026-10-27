@@ -72,7 +72,6 @@ class TableCounter:
                 "size, NOT the 2^32 design margin mentioned in the Phase 4.0 report."
             )
 
-    # ---- 写入 ----
     @property
     def next_write_state(self) -> int:
         """第 `r` 批构建 EDB 时要用的**状态号** `r = c_T + 1`（论文 Alg 2 l.32）。
@@ -81,7 +80,6 @@ class TableCounter:
         """
         return self.c_T + 1
 
-    # ---- 查询 ----
     @property
     def query_states(self) -> range:
         """查询可授权/可扫描的状态集合 `{1, ..., c_T}`（论文 Alg 3 l.17 / Alg 4 l.6）。
@@ -107,7 +105,6 @@ class TableCounter:
             )
         return TableCounter(c_T=nxt)
 
-    # ---- 自省 ----
     def describe(self) -> Dict[str, object]:
         return {
             "kind": "INTEGER SIMULATION (NOT a real SME ciphertext counter)",
@@ -123,9 +120,7 @@ class TableCounter:
         return f"TableCounter(c_T={self.c_T}, simulation=True)"
 
 
-# ==========================================================================
 # 计数器集合：每张表一个独立计数器
-# ==========================================================================
 
 class CounterStore:
     """表级计数器集合：`table_id -> TableCounter`。

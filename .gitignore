@@ -18,6 +18,7 @@ dist/
 *.bin
 logs/
 runtime/
+state/
 lake-data/
 blobs/
 lake_registry.json

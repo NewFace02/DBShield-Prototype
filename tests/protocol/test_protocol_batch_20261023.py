@@ -20,6 +20,7 @@ from dbshield.multiclient import setup_database
 from dbshield.roles import Schema
 from dbshield.split import HostService
 from dbshield.updates import HostUpdate, SCEMMAddress, MaskedPayload
+from primitive import crypto
 
 SCHEMAS = [Schema(n, ('id', 'value', 'equal'), 'id') for n in ('batch_a', 'batch_b')]
 DOMAINS = {c: AttributeDomain(c, 0, 255, indexed=c != 'equal') for c in SCHEMAS[0].columns}
@@ -27,6 +28,23 @@ ROWS = [dict(id=i, value=7, equal=9) for i in range(1, 5)]
 
 
 class BatchTests(unittest.TestCase):
+    def test_xor_preserves_bytewise_mask_and_unmask(self):
+        for size in (0, 1, 16, 31, 32, 49, 64, 128, 257, 4096):
+            pattern = hashlib.shake_256(b'xor-equivalence').digest(size)
+            for a in (bytes(size), b'\xff' * size, pattern):
+                for b in (bytes(size), b'\xff' * size, pattern):
+                    expected = bytes(x ^ y for x, y in zip(a, b))
+                    self.assertEqual(crypto.xor_bytes(a, b), expected)
+                    self.assertEqual(crypto.xor_bytes(expected, b), a)
+        with self.assertRaises(ValueError):
+            crypto.xor_bytes(b'one', b'four')
+        entry = edb_block.EdbEntry('add', bytes(32), bytes(16))
+        state = b's' * 32
+        for number in (1, 128, (1 << 32) - 1):
+            masked = bytes(x ^ y for x, y in zip(entry.encode(), edb_block.entry_mask(state, number)))
+            self.assertEqual(entry.masked(state, number), masked)
+            self.assertEqual(edb_block.EdbEntry.unmask(masked, state, number), entry)
+
     def database(self, remote=False, refs=False):
         schemas = [lake.reference_schema(s) for s in SCHEMAS] if refs else SCHEMAS
         domains = lake.reference_domains(DOMAINS) if refs else DOMAINS
@@ -123,6 +141,31 @@ class BatchTests(unittest.TestCase):
             with self.assertRaises(p1p2.P2CommitError) as error:
                 p1p2.enclave_p2_maintain(w.enclave, w.host)
         self.assertTrue(error.exception.outcome_unknown)
+        self.assertTrue(w.secret.sme_counter.halted)
+        self.assertTrue(db.table(SCHEMAS[1]).secret.sme_counter.halted)
+        before = dict(w.secret.uc), len(w.secret.pending_updates)
+        with self.assertRaises(p1p2.P2CommitError) as blocked:
+            db.client('A').insert(SCHEMAS[1], ROWS)
+        self.assertTrue(blocked.exception.outcome_unknown)
+        self.assertEqual((dict(w.secret.uc), len(w.secret.pending_updates)), before)
+        with self.assertRaises(p1p2.P2CommitError):
+            p1p2.enclave_p2_maintain(w.enclave, w.host)
+        from lake.persist import _serialize_trusted, PersistError
+        w.secret.pending_updates.clear()  # Isolate the halt guard from the pending-work guard.
+        with self.assertRaisesRegex(PersistError, 'unconfirmed P2 outcome'):
+            _serialize_trusted(w.secret)
+
+    def test_rollback_verification_failure_halts_database(self):
+        db = self.database()
+        w = self.pending(db, SCHEMAS[0])
+        with patch.object(w.host, 'apply_updates', side_effect=OSError('write failed')), \
+                patch.object(p1p2, 'check_counter_invariant', return_value=['bad restored counter']):
+            with self.assertRaises(p1p2.P2CommitError) as error:
+                p1p2.enclave_p2_maintain(w.enclave, w.host)
+        self.assertTrue(error.exception.outcome_unknown)
+        self.assertTrue(w.secret.sme_counter.halted)
+        with self.assertRaises(p1p2.P2CommitError):
+            db.client('A').query_equal(SCHEMAS[0], 'value', 7)
 
     def test_duplicate_addresses_and_empty_batch_keep_sequential_semantics(self):
         db = self.database(); w = db.table(SCHEMAS[0])

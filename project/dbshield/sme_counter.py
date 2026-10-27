@@ -79,14 +79,11 @@ from primitive.sme import (
     scalar_to_point,
 )
 
-#: `dec_slot_point_from_parts` 是 `SME` 的静态方法（不是模块级函数）
 _dec_slot_point_from_parts = SME.dec_slot_point_from_parts
 
 from .codec import encode_id
 
-# ==========================================================================
 # 常量与异常
-# ==========================================================================
 
 MODE_SME = "sme"
 
@@ -124,9 +121,7 @@ class CandidateStateError(SMECounterError):
     """候选状态机的非法转移（重复提交、已放弃后再用等）。"""
 
 
-# ==========================================================================
 # 槽位标识
-# ==========================================================================
 
 def slot_id(table_name: str) -> bytes:
     """表的 SME 槽位标识 = `Schema.table_id` = `encode_id("T", table_name)`。
@@ -137,9 +132,7 @@ def slot_id(table_name: str) -> bytes:
     return encode_id("T", table_name)
 
 
-# ==========================================================================
 # Host 侧状态
-# ==========================================================================
 
 class SmeCounterHost:
     """**Host 侧**的密文计数器状态。
@@ -233,9 +226,7 @@ class SmeCounterHost:
                 f"epoch={self.key_epoch})")
 
 
-# ==========================================================================
-# 候选状态（题目任务 4.2 / 6.2）
-# ==========================================================================
+# 候选状态
 
 CAND_PENDING = "PENDING"        # 增量已生成，Host 尚未计算
 CAND_APPLIED = "APPLIED"        # Host 已算出候选密文，尚未验证
@@ -291,9 +282,7 @@ class CounterCandidate:
         }
 
 
-# ==========================================================================
 # Enclave 侧状态
-# ==========================================================================
 
 class SmeCounterEnclave:
     """**Enclave 侧**的可信计数器状态。
@@ -309,7 +298,7 @@ class SmeCounterEnclave:
     """
 
     __slots__ = ("cr", "secret_keys", "committed", "key_epoch",
-                 "version_stamp", "_pending", "_history")
+                 "version_stamp", "_pending", "halted")
 
     def __init__(self, cr: bytes, secret_keys: Mapping[bytes, bytes],
                  committed: Mapping[bytes, int], key_epoch: int = 0,
@@ -322,7 +311,7 @@ class SmeCounterEnclave:
         self.key_epoch = key_epoch
         self.version_stamp = version_stamp
         self._pending: Dict[bytes, CounterCandidate] = {}
-        self._history: List[CounterCandidate] = []
+        self.halted = False  # Volatile stop latch after an unconfirmed P2 outcome.
 
         if set(self.secret_keys) != set(self.committed):
             raise SlotMismatchError(
@@ -486,7 +475,7 @@ class SmeCounterEnclave:
         for s, n in incs.items():
             expected[s] = expected[s] + n
 
-        # 0) 过期候选防护（Phase 4.4 风险 C2）：
+        # 0) 拒绝过期候选：
         #    候选必须基于**当前**的 cr 与 committed 生成，否则会覆盖新状态。
         if cand.cr_before != self.cr:
             cand.state, cand.failure = CAND_REJECTED, "stale candidate: cr has advanced"
@@ -538,7 +527,7 @@ class SmeCounterEnclave:
             raise CounterDivergenceError(
                 f"commit refused: verification failed ({cand.failure})"
             )
-        # 【Phase 4.4 风险 C1 修复】先**保存全部旧值**，再一次性写入；
+        # 先保存全部旧值再写入；
         # `host.adopt` 若抛异常则回滚，避免"cr 已推进但 Host 未采纳"的半更新。
         old_cr = self.cr
         old_committed = dict(self.committed)
@@ -553,14 +542,13 @@ class SmeCounterEnclave:
             self.cr = old_cr
             self.committed.clear()
             self.committed.update(old_committed)
-            host.ct_db = old_ct_db
+            host.adopt(old_ct_db)
             cand.state = CAND_REJECTED
             cand.failure = "commit failed while adopting; state rolled back"
             raise
         host._shifts += 1
         cand.state = CAND_COMMITTED
         self._pending.pop(cand.request_id, None)
-        self._history.append(cand)
         return dict(self.committed)
 
     def abort_candidate(self, cand: CounterCandidate) -> bool:
@@ -569,14 +557,10 @@ class SmeCounterEnclave:
             return False
         cand.state = CAND_ABORTED
         self._pending.pop(cand.request_id, None)
-        self._history.append(cand)
         return True
 
     def pending_candidates(self) -> Tuple[CounterCandidate, ...]:
         return tuple(self._pending.values())
-
-    def history(self) -> Tuple[CounterCandidate, ...]:
-        return tuple(self._history)
 
     # ---- 诊断：把密文恢复成小整数（**仅测试/诊断**） ----
     def recover_small(self, host: SmeCounterHost, slot: bytes,
@@ -606,7 +590,7 @@ class SmeCounterEnclave:
             "committed_counters": {s.hex(): v for s, v in self.committed.items()},
             "pending": len(self._pending),
             "holds_secret_keys": True,
-            "holds_plaintext_counters": True,   # 在 Enclave 内，这是**正确**的
+            "holds_plaintext_counters": True,
             "impl": f"sme-counter-v{SME_COUNTER_VERSION}",
         }
 
@@ -615,9 +599,7 @@ class SmeCounterEnclave:
                 f"epoch={self.key_epoch}, c_T={sorted(self.committed.values())})")
 
 
-# ==========================================================================
 # Setup（论文 Alg 1 l.5 / l.12 / l.20）
-# ==========================================================================
 
 @dataclass
 class SmeSetupReport:
@@ -722,9 +704,7 @@ def setup_counters(table_names: Sequence[str],
     return host, enclave, report
 
 
-# ==========================================================================
-# 动态新增表（题目任务 5）
-# ==========================================================================
+# 动态新增表
 
 def add_table(host: SmeCounterHost, enclave: SmeCounterEnclave,
               table_name: str) -> Dict[str, object]:
@@ -783,9 +763,7 @@ def add_table(host: SmeCounterHost, enclave: SmeCounterEnclave,
     }
 
 
-# ==========================================================================
 # 一步完成的增量（便捷封装，仍走完整的候选流程）
-# ==========================================================================
 
 def increment(host: SmeCounterHost, enclave: SmeCounterEnclave,
               table_name: str, amount: int = 1,
@@ -804,9 +782,7 @@ def increment(host: SmeCounterHost, enclave: SmeCounterEnclave,
     return cand
 
 
-# ==========================================================================
-# 性能基线（题目任务 7）
-# ==========================================================================
+# 性能基线
 
 def benchmark(table_counts: Sequence[int] = (1, 3, 10),
               repeats: int = 5) -> List[Dict[str, object]]:
@@ -865,9 +841,7 @@ def benchmark(table_counts: Sequence[int] = (1, 3, 10),
     return out
 
 
-# ==========================================================================
 # 自检
-# ==========================================================================
 
 def self_check() -> Dict[str, bool]:
     """本模块的核心不变式（真实密码运算）。"""

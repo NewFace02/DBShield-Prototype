@@ -1,0 +1,27 @@
+{
+  "mode": "native Python microbenchmark, not Gramine or end-to-end",
+  "leaf_derivations_per_repeat": 10000,
+  "depth": 32,
+  "repeats": 5,
+  "bytes_equivalent": true,
+  "samples_s": {
+    "original": [
+      0.791935548000005,
+      0.7535171009999999,
+      0.7561897669999951,
+      0.7837980419999937,
+      0.7856562880000055
+    ],
+    "openssl_name": [
+      0.796688623999998,
+      0.7887747030000014,
+      0.7821492019999994,
+      0.7952932390000029,
+      0.7998229089999995
+    ]
+  },
+  "medians_s": {
+    "original": 0.7837980419999937,
+    "openssl_name": 0.7952932390000029
+  }
+}

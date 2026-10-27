@@ -40,9 +40,7 @@ from primitive import crypto
 
 from .codec import H1, H2, H3, encode_id
 
-# --------------------------------------------------------------------------
 # 长度常量（与论文 nu/lambda 对应；一旦发布不可更改）
-# --------------------------------------------------------------------------
 OP_ADD_BIT = b"\x01"
 OP_DEL_BIT = b"\x00"
 
@@ -59,9 +57,7 @@ BLOCK_HEADER_PLAIN_LEN = 5
 BLOCK_MAGIC = b"EB3"      # 块密文封装前缀（版本标记）
 
 
-# --------------------------------------------------------------------------
 # 地址与密钥派生（论文 Alg 2 l.34-39）
-# --------------------------------------------------------------------------
 
 def block_address(st: bytes) -> bytes:
     """块头地址 `u = H1(st^eta_c || 0)`（Alg 2 l.34）。"""
@@ -103,9 +99,7 @@ def _check_t(t: int) -> None:
         raise ValueError(f"entry index t={t} outside [0, 2^32)")
 
 
-# --------------------------------------------------------------------------
 # 条目编码：op || rid || rtk（无歧义）
-# --------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class EdbEntry:
@@ -164,9 +158,7 @@ class EdbEntry:
         return cls.decode(crypto.xor_bytes(masked, entry_mask(st, t)))
 
 
-# --------------------------------------------------------------------------
 # 块头：Sym.Enc(K2, t || 1)
-# --------------------------------------------------------------------------
 
 def header_plaintext(entry_count: int, flag: int = 1) -> bytes:
     """块头明文 = `count || flag`：4 字节大端条目数 + 1 字节标志（论文 Alg 2 l.39 / Alg 4 l.30）。
@@ -223,9 +215,7 @@ def _header_aad(st: bytes) -> bytes:
     return encode_id("H", st)
 
 
-# --------------------------------------------------------------------------
 # 块构建 / 解析（纯函数，不持有存储）
-# --------------------------------------------------------------------------
 
 def index_entries(st: bytes, entries: Iterable[EdbEntry], flag: int = 1) -> Dict[bytes, bytes]:
     """Algorithm 2 l.34-40: independent hashed KV entries, numbered 1..t.
@@ -239,9 +229,7 @@ def index_entries(st: bytes, entries: Iterable[EdbEntry], flag: int = 1) -> Dict
     return result
 
 
-# --------------------------------------------------------------------------
 # Host 侧块存储（纯存储，不做任何密码派生判断）
-# --------------------------------------------------------------------------
 
 class BlockStore:
     """Host 侧的块存储：`块地址 u -> 块密文`。
@@ -282,16 +270,8 @@ class BlockStore:
     def delete_many(self, addresses: Iterable[bytes]) -> int:
         return sum(self.delete(a) for a in addresses)
 
-    def has(self, address: bytes) -> bool:
-        return address in self._blocks
-
     def __len__(self) -> int:
         return len(self._blocks)
 
     def addresses(self) -> Tuple[bytes, ...]:
         return tuple(self._blocks.keys())
-
-    def clone(self) -> "BlockStore":
-        out = BlockStore()
-        out._blocks = dict(self._blocks)
-        return out

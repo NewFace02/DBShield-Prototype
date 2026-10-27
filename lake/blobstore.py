@@ -94,9 +94,7 @@ class BlobKeyError(BlobStoreError):
     """文件密钥错误或与对象身份不匹配。"""
 
 
-# ==========================================================================
 # 文件密钥派生（**与 DBShield 密钥完全分离**）
-# ==========================================================================
 
 def derive_file_key(master_blob_key: bytes, dataset_id: bytes,
                     object_id: bytes, object_version: int) -> bytes:
@@ -120,9 +118,7 @@ def derive_file_key(master_blob_key: bytes, dataset_id: bytes,
                       struct.pack(">I", object_version), out_len=32)
 
 
-# ==========================================================================
 # 分块 AEAD
-# ==========================================================================
 
 def _header(total_len: int, chunk_size: int, n_chunks: int) -> bytes:
     return (BLOB_MAGIC + bytes([BLOB_VERSION])
@@ -310,9 +306,7 @@ def decrypt_bytes(path: str, *, master_blob_key: bytes, dataset_id: bytes,
     return buf.getvalue()
 
 
-# ==========================================================================
 # 存储后端抽象
-# ==========================================================================
 
 class BlobStore(ABC):
     """存储后端抽象：未来可换成 S3/MinIO，**不改上层语义**。"""

@@ -57,9 +57,7 @@ class StateAuthError(PersistError):
     """可信状态口令错误或密文被篡改（GCM 认证失败）。"""
 
 
-# ==========================================================================
 # 低层 I/O
-# ==========================================================================
 
 def _atomic_write(path: str, data: bytes) -> None:
     """原子写：tmp -> fsync -> rename，并 fsync 目录（尽力）。"""
@@ -95,9 +93,7 @@ def derive_trusted_key(passphrase: bytes, salt: bytes) -> bytes:
     return kdf.derive(passphrase)
 
 
-# ==========================================================================
 # 编码器：dbshield 对象 <-> JSON-safe
-# ==========================================================================
 
 def _b2h(b: bytes) -> str:
     return b.hex()
@@ -254,6 +250,8 @@ def _serialize_trusted(st):
     if st.pending_updates:
         raise PersistError("checkpoint requires a quiescent P1/P2 boundary")
     sme = st.sme_counter
+    if sme is not None and sme.halted:
+        raise PersistError("checkpoint refused: database has an unconfirmed P2 outcome")
     return dict(magic=TRUSTED_MAGIC.decode(), format_version=FORMAT_VERSION,
         schema_table_id=_b2h(st.schema.table_id),
         keys=dict(sk_db=_b2h(st.keys.sk_db),
@@ -319,9 +317,7 @@ def _deserialize_trusted(d, schema, domains):
     return st
 
 
-# ==========================================================================
 # 顶层：save / load
-# ==========================================================================
 
 def save_lake(root: str, public: PublicState, secret: SecretState,
               passphrase: bytes, *, generation: int = 1,

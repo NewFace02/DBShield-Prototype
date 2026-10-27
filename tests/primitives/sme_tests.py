@@ -8,7 +8,7 @@ Run（从仓库根，统一入口会自动注入 PYTHONPATH）:
     python scripts/run_tests.py -k sme-behavior
 或直接:
     $env:PYTHONPATH="G:\\Encrypted_database\\.vendor;G:\\Encrypted_database\\project"
-    python tests/phase1/sme_tests.py
+    python tests/primitives/sme_tests.py
 """
 
 import sys

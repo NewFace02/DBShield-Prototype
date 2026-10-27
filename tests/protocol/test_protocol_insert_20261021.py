@@ -157,6 +157,8 @@ class InsertProtocolTests(unittest.TestCase):
         self.assertFalse(FORBIDDEN.intersection(document));self.assertNotIn('ledger',document)
         self.assertLess(w.secret.trusted_bytes()-initial,256)
         self.assertEqual(w.secret.pending_updates,[])
+        self.assertEqual(w.secret.sme_counter.pending_candidates(), ())
+        self.assertFalse(hasattr(w.secret.sme_counter, '_history'))
 
     def test_row_payload_has_no_plaintext_pk_aad(self):
         db=self.database();a=db.client('A');a.insert(SCHEMAS[0],[{'id':5,'v':3}]);w=db.table(SCHEMAS[0])

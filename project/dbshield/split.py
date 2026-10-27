@@ -66,9 +66,7 @@ IPC_MAGIC = b"DBIPC001"
 _HEADER = len(IPC_MAGIC) + 4          # magic + 4 字节长度
 
 
-# ==========================================================================
 # ★ 信任边界：PublicState 的跨进程序列化
-# ==========================================================================
 # 这段是"Manager/Enclave -> Host"传的唯一内容。**必须**只包含密文与公开信息：
 #   EDB 块密文 / EMM 掩码载荷 / 字典索引 / ct_DB 槽位 / SME 公钥 / Schema。
 # **不得**包含 K0 / K1 / sk_DB / SME 私钥 / cr / c_T / f_T / 行状态 / 关联表。
@@ -153,9 +151,7 @@ class HostProcessError(IpcError):
     """Host 进程内抛出的业务异常（已跨进程翻译）。"""
 
 
-# ==========================================================================
 # 帧编解码（4 字节大端长度 + JSON UTF-8）
-# ==========================================================================
 
 def _enc(obj: Any) -> bytes:
     data = json.dumps(obj, sort_keys=True, ensure_ascii=False).encode("utf-8")
@@ -272,9 +268,7 @@ def _token_from_wire(d: Mapping[str, Any], *,
     )
 
 
-# ==========================================================================
 # Host 侧服务（在 **Host 子进程** 中运行）
-# ==========================================================================
 
 class HostService:
     """Host 进程的主循环：持有 `PublicState`（密文），响应可信侧的 RPC。
@@ -530,9 +524,12 @@ class HostService:
         """
         h = self._require_host()
         token = os.urandom(8).hex()
+        counter = h._pt.sme_counter_host
+        saved_counter = dict(ct_db=None if counter is None else counter.ct_db,
+                             shifts=0 if counter is None else counter._shifts)
         if self.backend is not None:
             tok = self.backend.begin_snapshot()
-            self._snapshots[token] = {"kind": "pg", "pg_token": tok}
+            self._snapshots[token] = dict(kind="pg", pg_token=tok, **saved_counter)
             return {"token": token, "kind": "pg"}
         import copy as _copy
         self._snapshots[token] = {
@@ -541,10 +538,7 @@ class HostService:
             "emm": dict(h._pt.emm.entries),
             "edb": dict(h._pt.edb.rows),
             "index": _copy.deepcopy(h._pt.index._index),
-            "ct_db": (None if h._pt.sme_counter_host is None
-                      else h._pt.sme_counter_host.ct_db),
-            "shifts": (0 if h._pt.sme_counter_host is None
-                       else h._pt.sme_counter_host._shifts),
+            **saved_counter,
         }
         return {"token": token, "kind": "memory"}
 
@@ -556,21 +550,21 @@ class HostService:
             raise IpcError("unknown/expired snapshot token")
         if s["kind"] == "pg":
             self.backend.rollback_snapshot(s["pg_token"])
-            return {"restored": True, "kind": "pg"}
-        import copy as _copy
-        h._pt.blocks._blocks.clear()
-        h._pt.blocks._blocks.update(s["blocks"])
-        h._pt.emm.entries.clear()
-        h._pt.emm.entries.update(s["emm"])
-        h._pt.edb.rows.clear()
-        h._pt.edb.rows.update(s["edb"])
-        h._pt.index._index.clear()
-        h._pt.index._index.update(_copy.deepcopy(s["index"]))
+        else:
+            import copy as _copy
+            h._pt.blocks._blocks.clear()
+            h._pt.blocks._blocks.update(s["blocks"])
+            h._pt.emm.entries.clear()
+            h._pt.emm.entries.update(s["emm"])
+            h._pt.edb.rows.clear()
+            h._pt.edb.rows.update(s["edb"])
+            h._pt.index._index.clear()
+            h._pt.index._index.update(_copy.deepcopy(s["index"]))
         if h._pt.sme_counter_host is not None and s["ct_db"] is not None:
             h._pt.sme_counter_host.ct_db = s["ct_db"]
             h._pt.sme_counter_host._shifts = s["shifts"]
             h._pt.ct_db = s["ct_db"]
-        return {"restored": True, "kind": "memory"}
+        return {"restored": True, "kind": s["kind"]}
 
     def rpc_release(self, req) -> Dict[str, Any]:
         """P2 成功：释放快照；PG 模式 `RELEASE SAVEPOINT` + **COMMIT**。"""
@@ -616,9 +610,7 @@ def serve_host(stdin=None, stdout=None) -> int:
             return 3
 
 
-# ==========================================================================
 # 可信侧代理
-# ==========================================================================
 
 class _PubStateShadow:
     """`RemoteHost._pt` 的只读影子：只暴露 Enclave 侧真正需要的公开字段。"""
@@ -831,9 +823,7 @@ class RemoteHost:
         self._transport.close()
 
 
-# ==========================================================================
 # 子进程传输
-# ==========================================================================
 
 class SubprocessTransport:
     """用 `subprocess` 的 stdin/stdout 管道承载 IPC。
@@ -902,9 +892,13 @@ class SubprocessTransport:
             pass
         try:
             self._proc.wait(timeout=10)
-        except Exception:                              # noqa: BLE001
+        except subprocess.TimeoutExpired:
             self._proc.kill()
-        self._proc = None
+            self._proc.wait()
+        finally:
+            self._proc.stdout.close()
+            self._proc.stderr.close()
+            self._proc = None
 
     @property
     def returncode(self) -> Optional[int]:

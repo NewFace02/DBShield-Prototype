@@ -9,7 +9,7 @@
 
 运行：
     python scripts/run_tests.py -k phase5
-或  python project/tests/test_phase5_lake.py
+或  python tests/protocol/test_phase5_lake.py
 """
 
 from __future__ import annotations

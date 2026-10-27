@@ -1,0 +1,163 @@
+{
+  "initial_rows": 128,
+  "append_rows": 128,
+  "batch": 128,
+  "users": 1,
+  "tables": 1,
+  "hardware_tee": false,
+  "lake_payload": "authenticated encrypted original rows; no attached file",
+  "queries_before_append": false,
+  "processes": {
+    "manager_pid": 519,
+    "host": {
+      "pid": 599,
+      "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+      "gramine_pal": false
+    },
+    "enclave": {
+      "pid": 664,
+      "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+      "gramine_pal": true
+    },
+    "mode": "gramine-direct",
+    "hardware_tee": false,
+    "remote_attestation": false,
+    "trusted_os_transport": true
+  },
+  "preload_s": 1.2195494059999987,
+  "dbshield_insert_s": 0.6514930750000048,
+  "lake_and_dbshield_s": 1.3801601480000016,
+  "before": {
+    "counters": {
+      "append_observations": 1
+    },
+    "pending_updates": 0,
+    "host": {
+      "blocks": 15107,
+      "counter_mode": "sme",
+      "edb_rows": 0,
+      "emm": 128,
+      "index_keys": 0,
+      "pg": {
+        "blocks": 15107,
+        "blocks_bytes": 2703360,
+        "edb_rows": 0,
+        "emm": 128,
+        "index_rows": 0
+      },
+      "pg_namespace": "append_benchmark",
+      "storage": "postgresql"
+    },
+    "counter_invariant_errors": [],
+    "trusted_state_bytes": 1429,
+    "trusted_fields": [
+      "K0",
+      "commit_round",
+      "f1",
+      "f2",
+      "keys",
+      "last_p1_seq",
+      "pending_updates",
+      "registry",
+      "schema",
+      "schemas",
+      "sigma",
+      "sme_counter",
+      "stamp",
+      "table_counters",
+      "uc",
+      "update_counter"
+    ],
+    "enclave_fields": [
+      "_domains",
+      "_sc_emm",
+      "_st",
+      "_table_enclaves",
+      "search_count"
+    ],
+    "checkpoint_fields": [
+      "f2_L",
+      "format_version",
+      "keys",
+      "magic",
+      "schema_table_id",
+      "schemas",
+      "sigma",
+      "sme",
+      "table_counters",
+      "table_order",
+      "uc",
+      "update_counter"
+    ]
+  },
+  "after": {
+    "counters": {
+      "append_observations": 2
+    },
+    "pending_updates": 0,
+    "host": {
+      "blocks": 31133,
+      "counter_mode": "sme",
+      "edb_rows": 0,
+      "emm": 256,
+      "index_keys": 0,
+      "pg": {
+        "blocks": 31133,
+        "blocks_bytes": 6045696,
+        "edb_rows": 0,
+        "emm": 256,
+        "index_rows": 0
+      },
+      "pg_namespace": "append_benchmark",
+      "storage": "postgresql"
+    },
+    "counter_invariant_errors": [],
+    "trusted_state_bytes": 1429,
+    "trusted_fields": [
+      "K0",
+      "commit_round",
+      "f1",
+      "f2",
+      "keys",
+      "last_p1_seq",
+      "pending_updates",
+      "registry",
+      "schema",
+      "schemas",
+      "sigma",
+      "sme_counter",
+      "stamp",
+      "table_counters",
+      "uc",
+      "update_counter"
+    ],
+    "enclave_fields": [
+      "_domains",
+      "_sc_emm",
+      "_st",
+      "_table_enclaves",
+      "search_count"
+    ],
+    "checkpoint_fields": [
+      "f2_L",
+      "format_version",
+      "keys",
+      "magic",
+      "schema_table_id",
+      "schemas",
+      "sigma",
+      "sme",
+      "table_counters",
+      "table_order",
+      "uc",
+      "update_counter"
+    ]
+  },
+  "validation_passed": true,
+  "checkpoint_saved": true,
+  "exit_codes": [
+    0,
+    0
+  ],
+  "production_source_unchanged": true
+}

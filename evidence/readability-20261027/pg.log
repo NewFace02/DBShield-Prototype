@@ -1,0 +1,10 @@
+test_block_pages_preserve_bytes_overwrites_and_atomic_rollback (__main__.PgBatchTests) ... ok
+test_bulk_pages_roll_back_without_committing_earlier_writes (__main__.PgBatchTests) ... ok
+test_consumed_block_deletes_roll_back_after_partial_pages (__main__.PgBatchTests) ... ok
+test_remote_duplicate_addresses_preserve_last_write (__main__.PgBatchTests) ... ok
+test_remote_p2_lost_write_ack_rolls_back_rows_blocks_and_counters (__main__.PgBatchTests) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.695s
+
+OK

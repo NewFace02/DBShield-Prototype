@@ -108,7 +108,10 @@ def _serve(connection, tables, protocol_lock, client_id):
                     raise ValueError("session identity is not request data")
                 with protocol_lock:
                     operation = message["operation"]
-                    host = next(iter(tables.values())).host
+                    first = next(iter(tables.values()))
+                    host = first.host
+                    if first.secret.sme_counter.halted:
+                        raise p1p2.P2CommitError("database halted; P2 recovery is required", outcome_unknown=True)
                     if operation == "counter_state":
                         result = _counter_state(host)
                     elif operation == "insert_batch":

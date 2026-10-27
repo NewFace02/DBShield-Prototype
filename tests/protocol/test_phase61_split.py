@@ -10,7 +10,7 @@
 
 运行：
     python scripts/run_tests.py -k phase61
-或  python project/tests/test_phase61_split.py
+或  python tests/protocol/test_phase61_split.py
 """
 
 from __future__ import annotations

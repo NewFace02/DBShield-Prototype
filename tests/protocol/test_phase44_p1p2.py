@@ -21,7 +21,7 @@
 
 运行：
     python scripts/run_tests.py -k phase44
-或  python project/tests/test_phase44_p1p2.py
+或  python tests/protocol/test_phase44_p1p2.py
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ import traceback
 from typing import Dict, List, Tuple
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_PROJECT = os.path.dirname(_HERE)
+_PROJECT = os.path.join(os.path.dirname(os.path.dirname(_HERE)), "project")
 if _PROJECT not in sys.path:
     sys.path.insert(0, _PROJECT)
 

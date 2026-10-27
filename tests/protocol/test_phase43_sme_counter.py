@@ -23,7 +23,7 @@
 
 运行：
     python scripts/run_tests.py -k phase43
-或  python project/tests/test_phase43_sme_counter.py
+或  python tests/protocol/test_phase43_sme_counter.py
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ import traceback
 from typing import List, Tuple
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_PROJECT = os.path.dirname(_HERE)
+_PROJECT = os.path.join(os.path.dirname(os.path.dirname(_HERE)), "project")
 if _PROJECT not in sys.path:
     sys.path.insert(0, _PROJECT)
 
@@ -646,9 +646,12 @@ def test_failure_injection_and_abort() -> None:
     check("[abort] c_T 零变化", encl.committed[sA] == c0)
     check("[abort] Host 密文零变化", dict(host.ct_db.slots) == ct0)
     check("[abort] 待处理列表已清空", len(encl.pending_candidates()) == 0)
-    check("[abort] 已提交候选不可 abort（历史里若有 COMMITTED）",
-          all(encl.abort_candidate(c) is False
-              for c in encl.history() if c.state == SC.CAND_COMMITTED))
+    committed_host, committed_enclave, _ = build(["A"])
+    committed = committed_enclave.begin_increment(sA, 1)
+    committed.candidate_slots = committed_host.apply_shift(committed.delta_slots)
+    committed.state = SC.CAND_APPLIED
+    committed_enclave.commit_candidate(committed, committed_host)
+    check("[abort] 已提交候选不可 abort", committed_enclave.abort_candidate(committed) is False)
 
     # 失败注入：Host 拒绝更新（模拟 apply_shift 抛异常）
     # 注意：`SmeCounterHost` 有 `__slots__`，无法在实例上打补丁 ->

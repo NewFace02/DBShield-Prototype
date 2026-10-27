@@ -1,6 +1,6 @@
 # 自定义模板、文件与 CSV 输入
 
-这是可信 Manager 的命令行入口，使用已有 Gramine Direct worker 和普通 Host 进程。
+`manage.py` 是可信 Manager 的命令行入口，使用已有 Gramine Direct worker 和普通 Host 进程。
 `--client` 选择 Manager 已持有的客户端能力，不是面向不可信用户的登录认证接口。
 不要把 Manager 口令、整个状态目录或本命令的执行权限分发给普通用户。
 
@@ -33,14 +33,18 @@ Lake 接收原始字节，不限制扩展名，不解析或转换图片、PDF、
 使用已安装项目依赖和 Gramine 的 Python 3.9 环境，在项目目录执行：
 
 ```bash
-python -B scripts/table_input.py --root /tmp/my-db init --template examples/tables/template.json
-python -B scripts/table_input.py --root /tmp/my-db import --client A --table people --csv examples/tables/people.csv
-python -B scripts/table_input.py --root /tmp/my-db import --client A --table orders --csv examples/tables/orders.csv
-python -B scripts/table_input.py --root /tmp/my-db query --client A --sql 'SELECT * FROM people'
-python -B scripts/table_input.py --root /tmp/my-db query --client B --sql 'SELECT * FROM people'
+python manage.py init examples/tables/template.json
+python manage.py import people --client A --csv examples/tables/people.csv
+python manage.py import orders --client A --csv examples/tables/orders.csv
+python manage.py query 'SELECT * FROM people' --client A
+python manage.py query 'SELECT * FROM people' --client B
 ```
 
-最后一条应拒绝。每次输入同一个 Manager 口令；自动化可通过 `DBSHIELD_INPUT_PASSWORD` 环境变量提供，
+最后一条应拒绝。默认数据目录是项目的 `state/`，不随当前工作目录改变。
+也可先设置 `export DBSHIELD_HOME="$HOME/my-db"`；临时指定其他库时，在子命令前加 `--root 路径`。
+旧命令入口已合并到 `manage.py`，原有库使用原数据目录与口令即可恢复，不需要重新建库。
+
+每次输入同一个 Manager 口令；自动化可通过 `DBSHIELD_INPUT_PASSWORD` 环境变量提供，
 口令不放在命令行参数。默认 Host 使用内存存储并在命令结束保存已有加密检查点。
 PostgreSQL 模式在初始化指定 `--pg-namespace`，并在每次操作设置 `DBSHIELD_PG_DSN`。
 Direct 不提供硬件 SGX 隔离；这个入口没有改变此限制。
@@ -51,7 +55,7 @@ Direct 不提供硬件 SGX 隔离；这个入口没有改变此限制。
 它可以关联一张图片、文档或任意二进制文件；`--file` 可重复：
 
 ```bash
-python -B scripts/table_input.py --root /tmp/my-db import --client A --table people \
+python manage.py import people --client A \
   --metadata examples/tables/file-metadata.json --file /data/photo.png --file /data/report.pdf
 ```
 
@@ -69,7 +73,7 @@ python -B scripts/table_input.py --root /tmp/my-db import --client A --table peo
 JSONL 仅用于描述元数据和路径，不限制被引用文件的内容：
 
 ```bash
-python -B scripts/table_input.py --root /tmp/my-db import --client A --table people \
+python manage.py import people --client A \
   --records /data/uploads.jsonl --batch 128
 ```
 
@@ -77,7 +81,7 @@ python -B scripts/table_input.py --root /tmp/my-db import --client A --table peo
 `objects[].object_id` 是文件对象标识。按返回值下载（替换下方占位符）：
 
 ```bash
-python -B scripts/table_input.py --root /tmp/my-db download --client A --table people \
+python manage.py download people --client A \
   --lake-row-id <行号> --object-id <对象标识> --output /data/recovered.png
 ```
 

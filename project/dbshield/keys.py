@@ -1,4 +1,4 @@
-"""Key containers and legacy derivation helpers.
+"""Key containers and Manager key derivation.
 
 Current protocol Setup samples each Sigma_T[attribute] independently. F uses
 that attribute key and the request's scalar f (or the equivalent recovered [f]);
@@ -9,8 +9,6 @@ slot is empty). There is no global K1 in runtime state; Sigma is the sole source
 of attribute index keys. sk_db is the existing
 symmetric row key; reference [23] encrypts rows before passing them to SCEMM.
 
-The derivation helpers below remain for historical utilities. Their existence
-does not make the old dictionary-index or version-ledger path the default.
 """
 
 from __future__ import annotations
@@ -23,7 +21,6 @@ from primitive import crypto
 # 域标记：一旦发布不可更改（改了会导致既存索引与密文全部失效）
 _DOMAIN_F1 = b"DBShield-F1"
 _DOMAIN_F2 = b"DBShield-F2"
-_DOMAIN_COL = b"DBShield-COL"
 _DOMAIN_REC = b"DBShield-REC"
 
 KEY_LEN = 32
@@ -34,8 +31,7 @@ KEY_LEN = 32
 class EnclaveKeys:
     """仅存在于 Enclave 的秘密密钥集合（任务二：状态隔离）。
 
-    本对象**不得**被交给 Host 或 Client。Host 侧只需要 SME 的公开注册表
-    （见 keys.public_state），那不是秘密。
+    本对象不得交给 Host 或 Client。Host 只持有 SME 的公开注册表。
     """
     K0: bytes                 # Empty compatibility slot; Manager's K0 is never passed here
     sk_db: bytes              # 行记录加密密钥（AES-256-GCM）
@@ -63,22 +59,3 @@ def derive_role_keys(master: bytes) -> Dict[str, bytes]:
         "K1": crypto.prf(master, _DOMAIN_F2, out_len=KEY_LEN),
         "sk_db": crypto.prf(master, _DOMAIN_REC, out_len=KEY_LEN),
     }
-
-
-def derive_column_key(K1: bytes, col_id: bytes) -> bytes:
-    """Legacy deterministic KDF; current Setup samples Sigma keys independently."""
-    if not isinstance(K1, bytes) or len(K1) != KEY_LEN:
-        raise ValueError("K1 must be 32 bytes")
-    if not isinstance(col_id, bytes):
-        raise TypeError("col_id must be bytes")
-    return crypto.prf(K1, col_id, out_len=KEY_LEN)
-
-
-def public_state() -> dict:
-    """Host / Client 可见的公开参数。
-
-    Phase 2 没有启用 SME 计数器协议，因此这里**如实返回空**，而不是伪造一个
-    已经完成的 SME Setup 结果（任务三明确禁止伪造协议执行结果）。
-    """
-    from . import sme_counter
-    return sme_counter.public_state()

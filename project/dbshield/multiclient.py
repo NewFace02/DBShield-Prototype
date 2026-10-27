@@ -300,9 +300,7 @@ class MultiClient:
 
 
 
-# ==========================================================================
 # Setup
-# ==========================================================================
 
 def setup_database(schemas: Iterable[Schema], *,
                    clients: Optional[Mapping[str, Iterable[Schema]]] = None,

@@ -30,9 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
-# --------------------------------------------------------------------------
 # 仓库布局（scripts/ 的上一级 = 仓库根）
-# --------------------------------------------------------------------------
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PROJECT_DIR = REPO_ROOT / "project"
 VENDOR_DIR = REPO_ROOT / ".vendor"

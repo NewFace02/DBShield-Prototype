@@ -1,0 +1,22 @@
+
+==========================================================================
+任务 8.12：失败注入与候选状态丢弃
+==========================================================================
+  PASS  abort 返回 True
+  PASS  abort 后状态 ABORTED
+  PASS  [abort] cr 零变化
+  PASS  [abort] c_T 零变化
+  PASS  [abort] Host 密文零变化
+  PASS  [abort] 待处理列表已清空
+  PASS  [abort] 已提交候选不可 abort
+  PASS  Host 拒绝更新 -> 异常被捕获
+  PASS  Host 拒绝后 cr 未推进
+  PASS  Host 拒绝后 c_T 未推进
+  PASS  Host 拒绝后可安全放弃
+  PASS  PENDING 候选不能直接 commit
+  PASS  COMMITTED 候选不能再次 verify
+  PASS  失败注入后可恢复：A == 1
+  PASS  恢复后一致
+  PASS  候选携带 request_id（为 ACK/幂等预留）
+  PASS  候选 describe 不声称是完整 P1/P2
+TARGETED_SUMMARY 17 0

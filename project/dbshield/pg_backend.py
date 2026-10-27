@@ -1,40 +1,12 @@
-"""Phase 6.2 —— PostgreSQL 密文存储后端
+"""PostgreSQL storage for opaque index KV and SCEMM row payloads.
 
-================================================================================
-【设计原则】
-================================================================================
-1. **只替换存储层**，不改任何密码学构造（EDB Block / EMM / SCEMM / BRC / F1/F2
-   / SME 全部原样）。
-2. **按标签查询**：`edb_blocks` / `emm` / `edb_rows` / `idx_keywords` 四张表，
-   各自以密文标签为主键并建索引，`get()` 是单行 PK 查找 —— **不把整个库 load
-   进 Python 字典再过滤**（任务书明确禁止）。
-3. **不把 public.json 存成一行**。
-4. **不执行任何业务明文条件筛选**：查询仍走原有
-   `Host.search_blocks(token)` → 块地址查找 → `EMM` 取载荷 →
-   Enclave 明文复验的完整路径。PostgreSQL 只按**密文标签**存取。
-5. **批量写 + 事务**：P2 的一次批量更新在**一个 PostgreSQL 事务**内提交；
-   失败即 `ROLLBACK`，不留半提交。
+Current P2 and query rebuilds write edb_blocks and emm. edb_rows and
+idx_keywords remain compatibility facades, not a second query path.
+dbshield_meta records storage/protocol versions and the database binding.
 
-================================================================================
-【表结构（与现有数据结构一一对应，不自行发明）】
-================================================================================
-| 表 | 主键 | 值 | 对应现有结构 |
-|---|---|---|---|
-| `edb_blocks` | `addr` (块地址 u) | `block` (块密文) | `BlockStore._blocks` |
-| `emm` | `u` (掩码地址) | `e` (掩码载荷) | `EMM.entries` |
-| `edb_rows` | `label` (行标签) | `e` (密态信封) | `EDB.rows` |
-| `idx_keywords` | `(kw, label)` | — | `ColumnIndex._index`（多对多） |
-| `dbshield_meta` | `key` (TEXT) | `val` (BYTEA) | Schema / `counter_mode` / `ct_DB` |
-
-`idx_keywords` 额外对 `label` 建索引，支撑 `lookup_many` 反向查找。
-
-================================================================================
-【明确的安全边界】
-================================================================================
-* 本后端只存**密文**。Host 进程本就只持密文与公钥，PostgreSQL 亦然。
-* **不是** SGX 密封存储；数据库 DBA 能看到全部密文（这是威胁模型允许的）。
-* PostgreSQL 事务**不等于**全局事务：它与 S3 对象存储、可信侧 `trusted.bin`
-  之间**没有**跨系统原子性（见 `lake/persist.py` 与 Phase 6.2 报告）。
+All facades share one explicit transaction. SQL only looks up opaque addresses;
+plaintext filtering stays in Enclave. PostgreSQL rollback does not make Lake
+objects and checkpoint files part of one atomic, power-loss-safe transaction.
 """
 
 from __future__ import annotations
@@ -45,9 +17,8 @@ from itertools import islice
 import os
 import re
 import struct
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
-#: 表名常量（便于审计与迁移）
 T_BLOCKS = "edb_blocks"
 T_EMM = "emm"
 T_EDB = "edb_rows"
@@ -101,16 +72,14 @@ class PgBackend:
         self.dsn = dsn
         self._conn = None
         self._depth = 0                  # 事务嵌套深度
-        #: Phase 6.2：多数据集隔离用**独立 PostgreSQL schema**（不改表结构）。
-        #: 为空时用 `public`。每个数据集一个 schema，互不覆盖/串库。
+        # 每个数据集使用独立 PostgreSQL schema；默认 public。
         self.namespace = namespace or "public"
         self._snapshots: Dict[str, bool] = {}
-        #: Phase 6.3：SQL 调用计数（用于证明批量优化效果；不影响任何语义）
+        # SQL 调用次数，仅作诊断。
         self.sql_calls: int = 0
         if connect:
             self.connect()
 
-    # ---- 连接 ----
     def connect(self) -> None:
         try:
             import psycopg2
@@ -172,7 +141,6 @@ class PgBackend:
                 (struct.pack(">I", SCHEMA_VERSION),))
         self.conn.commit()
 
-    # ---- 事务 ----
     @contextlib.contextmanager
     def transaction(self):
         """显式事务（可嵌套，内层用 SAVEPOINT）。
@@ -202,7 +170,6 @@ class PgBackend:
         finally:
             self._depth -= 1
 
-    # ---- 原始 SQL 辅助 ----
     def commit(self) -> None:
         """显式提交当前事务。
 
@@ -269,7 +236,6 @@ class PgBackend:
         if self._depth == 0:
             self.conn.commit()
 
-    # ---- 统计（供报告/测试）----
     def stats(self) -> Dict[str, int]:
         out = {}
         for name, table in (("blocks", T_BLOCKS), ("emm", T_EMM),
@@ -294,11 +260,7 @@ class PgBackend:
         }
 
 
-# ==========================================================================
 # 存储 facade —— 与 roles.py 的 BlockStore / EMM / EDB / ColumnIndex 同接口
-# ==========================================================================
-# 关键：**只实现现有代码真正调用的方法**（见 Phase 6.2 任务 A 的审计结果），
-# 不发明新接口，也不把全表读进内存。
 
 class PgBlockStore:
     """`BlockStore` 的 PostgreSQL 实现：`addr -> block`。"""
@@ -306,7 +268,7 @@ class PgBlockStore:
     def __init__(self, backend: PgBackend, version_stamp=None) -> None:
         self._b = backend
         self.pg_backend = backend      # 供 _P2Snapshot 检测 PG 事务模式
-        # 复用 Phase 4.2 的版本印记语义（只存内存，不是密文数据）
+        # 版本印记仅存内存，不是密文数据。
         if version_stamp is None:
             from dbshield.scalar_field import VersionStamp
             version_stamp = VersionStamp()
@@ -355,10 +317,6 @@ class PgBlockStore:
             for addr, blk in rows:
                 out[bytes(addr)] = bytes(blk)
         return out
-
-    def has(self, address: bytes) -> bool:
-        return self._b.fetchone(
-            f"SELECT 1 FROM {T_BLOCKS} WHERE addr = %s", (address,)) is not None
 
     def delete(self, address: bytes) -> bool:
         return self._b.execute(
@@ -521,31 +479,6 @@ class PgColumnIndex:
             f"INSERT INTO {T_INDEX}(kw, label) VALUES (%s, %s) "
             "ON CONFLICT (kw, label) DO NOTHING", (keyword, label))
 
-    def add_many(self, pairs: Iterable[Tuple[bytes, bytes]]) -> int:
-        import psycopg2.extras
-        items = list(pairs)
-        if not items:
-            return 0
-        with self._b.conn.cursor() as cur:
-            psycopg2.extras.execute_batch(
-                cur,
-                f"INSERT INTO {T_INDEX}(kw, label) VALUES (%s, %s) "
-                "ON CONFLICT (kw, label) DO NOTHING", items, page_size=500)
-        return len(items)
-
-    def lookup(self, keyword: bytes) -> Set[bytes]:
-        rows = self._b.fetchmany(
-            f"SELECT label FROM {T_INDEX} WHERE kw = %s", (keyword,))
-        return {bytes(r[0]) for r in rows}
-
-    def lookup_many(self, keywords: Iterable[bytes]) -> Set[bytes]:
-        kws = list(keywords)
-        if not kws:
-            return set()
-        rows = self._b.fetchmany(
-            f"SELECT DISTINCT label FROM {T_INDEX} WHERE kw = ANY(%s)", (kws,))
-        return {bytes(r[0]) for r in rows}
-
     def keyword_count(self) -> int:
         row = self._b.fetchone(f"SELECT count(DISTINCT kw) FROM {T_INDEX}")
         return int(row[0])
@@ -558,9 +491,7 @@ class PgColumnIndex:
         return f"PgColumnIndex(<pg>, keywords={self.keyword_count()})"
 
 
-# ==========================================================================
 # 装配：用 PG facade 构造一个 `PublicState`
-# ==========================================================================
 
 def build_public_state(backend: PgBackend, schema, *, counter_mode: str,
                        sme_recipients=None, ct_db=None):

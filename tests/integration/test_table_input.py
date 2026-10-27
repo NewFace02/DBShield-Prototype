@@ -25,12 +25,27 @@ class TableInputTests(unittest.TestCase):
     def setUp(self):
         self.document = json.loads((ROOT / 'examples/tables/template.json').read_text())
 
+    def test_short_commands_keep_explicit_identity_and_stable_root(self):
+        from manage import parse_args
+        with patch.dict(os.environ, {}, clear=True):
+            args = parse_args(['query', 'SELECT * FROM people', '--client', 'A'])
+        self.assertEqual(args.root, ROOT / 'state')
+        self.assertEqual(args.sql, 'SELECT * FROM people')
+        self.assertEqual(args.client, 'A')
+        with patch.dict(os.environ, DBSHIELD_HOME='/tmp/env-db'):
+            self.assertEqual(parse_args(['init', 'template.json']).root, Path('/tmp/env-db'))
+            args = parse_args(['--root', '/tmp/explicit-db', 'init', 'template.json'])
+            self.assertEqual(args.root, Path('/tmp/explicit-db'))
+        with patch('sys.stderr', io.StringIO()), self.assertRaises(SystemExit) as rejected:
+            parse_args(['query', 'SELECT * FROM people'])
+        self.assertEqual(rejected.exception.code, 2)
+
     @unittest.skipUnless(os.environ.get('DBSHIELD_TEST_DIRECT') == '1', 'explicit real Direct run')
     def test_cli_signal_stop_and_failed_save(self):
         with tempfile.TemporaryDirectory(prefix='cli-stop-') as folder:
             root = Path(folder)
             env = dict(os.environ, DBSHIELD_INPUT_PASSWORD='cli-stop-test-password')
-            command = [sys.executable, '-B', str(ROOT/'scripts/table_input.py'), '--root', str(root/'db')]
+            command = [sys.executable, '-B', str(ROOT/'manage.py'), '--root', str(root/'db')]
 
             def run(*args):
                 result = subprocess.run(command + list(args), env=env, capture_output=True, text=True, timeout=120)
@@ -38,14 +53,14 @@ class TableInputTests(unittest.TestCase):
                 self.assertIn('Checkpoint saved; runtime stopped.', result.stderr)
                 return json.loads(result.stdout)
 
-            run('init', '--template', str(ROOT/'examples/tables/template.json'))
+            run('init', str(ROOT/'examples/tables/template.json'))
             recovered = []
             for signum, fail_save in ((signal.SIGTERM, False), (signal.SIGINT, False), (signal.SIGTERM, True)):
                 csv = root/'input.csv'
                 base = 1000 if fail_save else len(recovered)
                 csv.write_text('id,age\n' + ''.join('%s,22\n' % i for i in range(base, base + 32)))
                 checkpoint = root/'db/checkpoint'
-                with subprocess.Popen(command + ['import', '--client', 'A', '--table', 'people',
+                with subprocess.Popen(command + ['import', 'people', '--client', 'A',
                                       '--csv', str(csv), '--batch', '1'], env=env,
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                       start_new_session=True) as process:
@@ -76,7 +91,7 @@ class TableInputTests(unittest.TestCase):
                     self.assertIn('Checkpoint saved; runtime stopped.', errors)
                     self.assertLess(progress[-1]['completed'], 32)
                     recovered.extend(range(base, base + progress[-1]['completed']))
-                rows = run('query', '--client', 'A', '--sql', 'SELECT * FROM people')
+                rows = run('query', 'SELECT * FROM people', '--client', 'A')
                 self.assertEqual(sorted(row['id'] for row in rows), recovered)
                 print('CLI_STOP ' + json.dumps(dict(signal=signum, save_failure_injected=fail_save,
                       returncode=process.returncode, committed_before_stop=progress[-1]['completed'],
@@ -207,26 +222,26 @@ class TableInputTests(unittest.TestCase):
             (root/'metadata.json').write_text(json.dumps(dict(id=1, age=22)))
             (root/'records.jsonl').write_text(json.dumps(dict(metadata=dict(id=2, age=23), files=['original.anything'])))
             (root/'rows.csv').write_text('id,age\n3,24\n')
-            env = dict(os.environ, DBSHIELD_INPUT_PASSWORD='cli-file-test-password')
+            env = dict(os.environ, DBSHIELD_INPUT_PASSWORD='cli-file-test-password', DBSHIELD_HOME=str(root/'db'))
             def run(*args, success=True):
-                result = subprocess.run([sys.executable, '-B', str(ROOT/'scripts/table_input.py'),
-                                         '--root', str(root/'db'), *map(str, args)],
+                result = subprocess.run([sys.executable, '-B', str(ROOT/'manage.py'),
+                                         *map(str, args)],
                                         cwd=root, env=env, capture_output=True, text=True, timeout=120)
                 if success:
                     self.assertEqual(result.returncode, 0, result.stderr)
                     return json.loads(result.stdout)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('TableNotAuthorized', result.stderr)
-            run('init', '--template', ROOT/'examples/tables/template.json')
-            receipt = run('import', '--client', 'A', '--table', 'people', '--metadata', root/'metadata.json',
+            run('init', ROOT/'examples/tables/template.json')
+            receipt = run('import', 'people', '--client', 'A', '--metadata', root/'metadata.json',
                           '--file', 'original.anything')['items'][0]
-            second = run('import', '--client', 'A', '--table', 'people', '--records', root/'records.jsonl')['items'][0]
+            second = run('import', 'people', '--client', 'A', '--records', root/'records.jsonl')['items'][0]
             self.assertNotEqual(receipt['lake_row_id'], second['lake_row_id'])
-            self.assertEqual(run('import', '--client', 'A', '--table', 'people', '--csv', root/'rows.csv')['completed'], 1)
-            rows = run('query', '--client', 'A', '--sql', 'SELECT * FROM people')
+            self.assertEqual(run('import', 'people', '--client', 'A', '--csv', root/'rows.csv')['completed'], 1)
+            rows = run('query', 'SELECT * FROM people', '--client', 'A')
             self.assertEqual(sorted((r['id'], r['age']) for r in rows), [(1, 22), (2, 23), (3, 24)])
             self.assertIn(receipt['lake_row_id'], [r['lake_row_id'] for r in rows])
-            arguments = ['--table', 'people', '--lake-row-id', receipt['lake_row_id'],
+            arguments = ['people', '--lake-row-id', receipt['lake_row_id'],
                          '--object-id', receipt['objects'][0]['object_id']]
             run('download', '--client', 'A', *arguments, '--output', root/'recovered')
             self.assertEqual((root/'recovered').read_bytes(), payload)

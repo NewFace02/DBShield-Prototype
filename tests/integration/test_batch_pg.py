@@ -158,6 +158,31 @@ class PgBatchTests(unittest.TestCase):
                     sql.Identifier(stats['pg_namespace'])), (b'a',))
                 self.assertEqual(bytes(cur.fetchone()[0]), b'2')
 
+    def test_late_p2_failure_restores_adopted_counter(self):
+        db, schema = self.database(); client = db.client('A'); w = db.table(schema)
+        client.insert(schema, [dict(id=0, value=5)])
+        req = p1p2.client_submit_p1(client._views[w.table_id], w.host, dict(id=1,value=7))
+        p1p2.enclave_accept_p1(w.enclave,w.host,req,client_id='A')
+        before = dict(w.host.ct_db.slots), w.secret.sme_counter.cr, dict(w.secret.sme_counter.committed)
+        pending = list(w.secret.pending_updates)
+        check = p1p2.check_counter_invariant
+        def fail_after_adopt(enclave, host):
+            if enclave.counter == 2:
+                return ['injected failure after Host adopted the new counter']
+            return check(enclave, host)
+        with patch.object(p1p2, 'check_counter_invariant', side_effect=fail_after_adopt):
+            with self.assertRaises(p1p2.CounterDivergenceError):
+                p1p2.enclave_p2_maintain(w.enclave, w.host)
+        w.host.refresh_counter_state()
+        self.assertEqual((dict(w.host.ct_db.slots), w.secret.sme_counter.cr,
+                          dict(w.secret.sme_counter.committed)), before)
+        self.assertEqual(w.secret.pending_updates, pending)
+        self.assertEqual(check(w.enclave,w.host), [])
+        self.assertEqual(w.host.call('stats')['emm'], 1)
+        p1p2.enclave_p2_maintain(w.enclave,w.host)
+        self.assertEqual(client.query_equal(schema,'id',0), [dict(id=0,value=5)])
+        self.assertEqual(client.query_equal(schema,'id',1), [dict(id=1,value=7)])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

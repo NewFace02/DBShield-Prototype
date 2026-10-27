@@ -164,7 +164,7 @@ def run(args, rows):
                           equal=digest(data[:1]), range=digest(data[:25]), all_rows=digest(data),
                           aggregate=dict(n=len(data),total=sum(r['temperature_milli_c'] for r in data)))
     paths = [p for folder in ('project/dbshield','project/primitive','lake','deploy/gramine')
-             for p in (ROOT/folder).glob('*.py')]+[Path(__file__),ROOT/'scripts/table_input.py']
+             for p in (ROOT/folder).glob('*.py')]+[Path(__file__),ROOT/'manage.py']
     hashes = {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     save(output/'source-hashes.json', hashes)
     result = dict(completed=False, mode=args.mode, records=len(rows), batch=args.batch,

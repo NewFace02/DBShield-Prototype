@@ -80,15 +80,11 @@ PASS = os.environ.get("DBSHIELD_LAKE_PASS", "argo-lake-pass-2026")
 
 #: 每个 P2 批次最多多少条（沿用既有 batch_ingest 批量语义）
 BATCH = int(os.environ.get("DBSHIELD_ARGO_BATCH", "32"))
-#: RECORD_ID_BITS = 14
 MAX_RECORD_ID = (1 << 14) - 1
-#: TS_WINDOW_BITS = 26
 TS_WINDOW = (1 << 26) - 1
 
 
-# ==========================================================================
 # 定点编码（导入/查询共用，保证单调且无边界漏检）
-# ==========================================================================
 
 def fixed(value: float, scale: int) -> int:
     """浮点 -> 定点整数。**导入与查询共用此函数**。
@@ -109,9 +105,7 @@ def enc_range(lo: float, hi: float, scale: int) -> Tuple[int, int]:
     return (int(math.floor(lo * scale)), int(math.ceil(hi * scale)))
 
 
-# ==========================================================================
 # NetCDF 解析
-# ==========================================================================
 
 def parse_nc(path: str, file_idx: int) -> Dict[str, object]:
     """解析一个 Argo profile NetCDF，返回观测列表与统计。"""
@@ -203,9 +197,7 @@ def sha256_of(path: str) -> str:
     return h.hexdigest()
 
 
-# ==========================================================================
 # 主流程
-# ==========================================================================
 
 def main() -> int:
     ap = argparse.ArgumentParser()
@@ -284,11 +276,7 @@ def main() -> int:
     print(f"数据集: {DS_NAME} | PG namespace={ds.pg_namespace} | "
           f"host={type(ds.host).__name__} | c_T={ds.enclave.counter}")
 
-    # ---- 4. 先把每个原始文件**只加密存一次**，得到共享 ObjectHandle ----
-    # 【Phase 7 一文件多记录】每个 NetCDF 文件只加密上传 1 份，
-    # 之后该文件的**所有**观测记录都引用**同一个** object_id
-    # （各记录的 binding_tag 仍按自己的 record_key+rtk 独立计算）。
-    # 因此：对象数 = 文件数，而不是记录数；且**每条记录都能定位到原始文件**。
+    # 每个原始文件只加密一次，观测记录共享 object_id。
     file_handles: Dict[int, ObjectHandle] = {}
     t_store = time.perf_counter()
     for fi in sorted({int(o["file_idx"]) for o in chosen}):

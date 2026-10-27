@@ -1,6 +1,7 @@
 # DBShield：加密数据库与数据湖原型
 
-基于 DBShield 论文的研究原型。Linux 下 Enclave 运行于 Gramine Direct，Host 使用普通进程，密文存储使用 PostgreSQL；Direct 尚不提供 SGX 硬件隔离。
+基于 DBShield 论文的研究原型。Linux 下 Enclave 运行于 Gramine Direct，Host 使用普通进程。
+命令入口默认使用内存密文后端并保存 checkpoint，也支持 PostgreSQL；Direct 不提供 SGX 硬件隔离。
 
 ## 协议
 
@@ -14,14 +15,32 @@
 ## 运行
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -B examples/demo_prototype.py
-python -B scripts/run_tests.py --filter protocol-
+python manage.py init examples/tables/template.json
+python manage.py import people --client A --csv examples/tables/people.csv
+python manage.py query 'SELECT * FROM people' --client A
 ```
 
-Gramine、PostgreSQL 安装要求和启停调用见 [运行说明](docs/GRAMINE_RUNTIME.md)。输入使用 JSON 表模板，支持 CSV、JSONL、元数据和任意格式文件，见 [模板与文件输入](docs/TABLE_INPUT.md)。四图演示见 [examples](examples/README.md)。
+在已安装 Gramine、项目依赖的 Linux Python 3.9 环境执行。每次输入同一 Manager 口令。
+数据默认保存在项目的 `state/`；命令自动启动、恢复、保存并停止。`init` 只运行一次。
+更换数据目录可设置 `DBSHIELD_HOME`，也可在子命令前传 `--root 路径`。
+
+模板、文件上传、查询与 PostgreSQL 配置见 [输入说明](docs/TABLE_INPUT.md)；
+进程和恢复细节见 [运行说明](docs/GRAMINE_RUNTIME.md)。四图演示：`python -B examples/demo_images.py`。
+
+## 代码阅读
+
+| 位置 | 职责 |
+|---|---|
+| `manage.py` | 建库、导入、查询、下载的唯一日常命令入口 |
+| `lake/` | 模板、原始数据加密、Lake 行号关联 |
+| `project/dbshield/` | 角色、授权、P1/P2、查询、密文存储 |
+| `project/primitive/` | 密码原语及 BRC |
+| `deploy/gramine/` | Gramine 进程装配和生命周期 |
+| `tests/` | 原语、协议、集成与性能测试 |
+| `examples/`、`scripts/` | 独立演示、测试与数据工具 |
+| `docs/`、`references/`、`evidence/`、`data/` | 设计说明、论文、实验记录、真实样例 |
+
+建议按 [架构与阅读顺序](docs/ARCHITECTURE.md) 查看。正常入口不加载测试和演示观察器。
 
 ## 支持与边界
 
@@ -33,12 +52,13 @@ Gramine、PostgreSQL 安装要求和启停调用见 [运行说明](docs/GRAMINE_
 
 | 场景 | 实测 |
 |---|---|
-| 四用户独立表，65,536 条，32 位，两轮 | 上传中位 431.63 秒；完整性、越权拒绝与重启验收通过 |
-| 最新优化，2,048 条，两轮 | 上传中位 14.56 → 13.02 秒；四人共 16 个查询 1.37 → 0.42 秒 |
-| 最新优化的独立验证 | 12 项关键协议、5 项 PostgreSQL 测试通过；每人全部 512 条、跨表拒绝及 Gramine 重启恢复正确 |
+| 四用户独立表，65,516 条，32 位，两轮 | 上传中位 379.50 秒，172.66 行/秒；四人共 16 个查询 13.95 秒 |
+| 计时后的验收 | 每人 16,379 条完整记录、跨表拒绝及 Gramine 重启恢复均正确 |
+| 4,096 张不同真实图片，164.6 MiB，一轮 | 图片及关联元数据上传 113.05 秒；重启后逐张授权下载累计 37.52 秒，全部哈希一致 |
 
-数据为不同的真实 Argo 观测，batch=128。计时与正确性验收分开；本轮优化未重跑 65,536 条，不能直接外推大规模性能。详见 [优化方法与证据](evidence/query-update-20261026/README.md)、[32 位规模基线](evidence/baseline32-65536/README.md)。
+数据为不同的真实 Argo 观测，batch=128。完整性、权限及重启检查在计时后执行。
+本轮同时修复 P2 失败时 Host 内存计数器的恢复；无法确认恢复结果时停止服务并拒绝新 checkpoint。
+详见 [当前复测与修改](evidence/release-20261028/README.md)、[历史 65,536 行基线](evidence/baseline32-65536/README.md)。
 
-测试集中在 `project/tests` 和 `tests/integration`。一次性诊断和重复入口已精简，关键安全与恢复验证保留；见 [删除清单](docs/TEST_CLEANUP.md)。历史证据保留，旧脚本可从 Git 历史恢复。
-
-清理后复验：插入协议 27/27、会话权限 8/8、真实 PostgreSQL 5/5、Gramine 启停恢复 2/2。
+测试统一放在 `tests/`；运行 `python -B scripts/run_tests.py --filter protocol-insert` 可检查主要插入协议。
+入口、目录与无用函数清理见 [清理说明](docs/CLEANUP.md)；历史实验结果保留，不能视为当前版本已重跑。

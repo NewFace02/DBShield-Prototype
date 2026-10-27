@@ -15,9 +15,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 from primitive import crypto
 from primitive.SCEMM import (
     SCEMM,
-    OP_ADD as SCEMM_OP_ADD,
     _decode_payload,
-    _encode_payload,
     _xor_stream,
 )
 
@@ -26,26 +24,19 @@ from . import edb_block as block_mod
 from . import scalar_field
 from .sme_counter import CounterDivergenceError
 from .counters import CounterError, CounterStore, TableCounter
-from .codec import H1, H3, encode_id, encode_int
+from .codec import H1, encode_id, encode_int
 from .cprf_adapter import (
     F1,
     F2,
-    F1Capability,
     F2PrefixCapability,
-    MAX_COUNTER,
     TableNotAuthorized,
     TableRegistry,
-    ZP_PRIME,
     derive_f1_key,
-    derive_f2_key,
-    f1_to_zp,
 )
-from .domain import AttributeDomain, OutOfDomainError, student_domains
-from .index import row_binding_id
+from .domain import AttributeDomain, student_domains
 from .keys import (
     EnclaveKeys,
     KEY_LEN,
-    derive_column_key,
     derive_role_keys,
 )
 from .record_identity import RECORD_ID_BYTES, validate_record_id
@@ -55,11 +46,8 @@ from .updates import (
     ENVELOPE_MAGIC,
     HostUpdate,
     MaskedPayload,
-    OP_ADD,
-    OP_DEL,
     RowContent,
     SCEMMAddress,
-    TrustedRow,
     TrustedUpdate,
 )
 
@@ -80,9 +68,7 @@ class DuplicatePrimaryKeyError(ValueError):
     """
 
 
-# ==========================================================================
 # Setup（任务三 / 论文 Algorithm 1）
-# ==========================================================================
 
 @dataclass
 class Schema:
@@ -141,18 +127,16 @@ class PublicState:
     counter_slots: tuple = ()               # 公开的 slot 名（表名），不含计数值
     # Current databases always use SME; the field remains in checkpoint metadata.
     counter_mode: str = "sme"
-    # Phase 4.3：真实模式下的 SME 公钥注册表与 Setup 报告（模拟模式下均为 None）
+    # SME 公钥注册表与 Setup 报告。
     sme_recipients: Any = None
     sme_setup_report: Any = None
-    # Phase 4.4：F1 实例与表编号注册表（供 Client 受限求值 f_T；均不含主密钥）
+    # F1 实例与表编号注册表供 Client 受限求值 f_T，不含主密钥。
     f1_instance: Any = None
     table_registry: Any = None
     # Phase 4.4：SME 计数器宿主（`SmeCounterHost`：ct_db + 公钥注册表）。
     # 这是 ct_DB 与 pk|DB 的**唯一真源**；`ct_db` 字段是它的镜像。
     sme_counter_host: Any = None
-    # Phase 4.1 **重命名**：原 `table_counters` 与 SecretState 的表级计数器同名，
-    # 会在读取公共状态时造成歧义。这里改为 `public_counter_initial`：
-    # 它只是 Setup 时**公开的初始值**（Phase 4.1 恒为 0），**不是**可信侧的 c_T。
+    # Setup 时公开的初始值，不是可信侧的当前 c_T。
     public_counter_initial: Mapping = field(default_factory=dict)
 
 
@@ -198,7 +182,6 @@ class SecretState:
         tid = table_id if table_id is not None else self.schema.table_id
         return self.sigma.get(tid, {})
 
-    # ---- 表级计数器 ----
     @property
     def table_counter(self) -> TableCounter:
         """本表的 `TableCounter`（**整数模拟**，见 counters.py）。
@@ -207,7 +190,6 @@ class SecretState:
         """
         return self.table_counters.get(self.schema.table_id)
 
-    # ---- 兼容层（deprecated，Phase 4.2 后移除） ----
     def column_round(self, column_or_cid) -> int:
         """**DEPRECATED**：返回本表的 `c_T`（已提交批次数）。
 
@@ -217,7 +199,6 @@ class SecretState:
         """
         return self.table_counter.c_T
 
-    # ---- 任务 3.0.2：量化/自检可信侧内存 ----
     def trusted_bytes(self):
         """Logical serialized state size, excluding Python/native overhead."""
         import json
@@ -280,15 +261,11 @@ def setup(schema: Optional[Schema] = None, *,
     # 论文 Alg 1 line 8：每个属性一把独立秘密 Sigma_T[att] = K1。
     col_keys = {cid: crypto.random_key(KEY_LEN) for cid in schema.all_column_ids}
 
-    # 【2026-10-20 协议整改 S4】论文 Alg 1 l.21 把 `st = (uc, Σ, cr, sk|DB)` 交给
-    # Enclave —— **K0 不在其中**。此前这里把 `role["K0"]` 嵌套进 `EnclaveKeys.K0`，
-    # 导致"外层 `secret.K0` 已清空、内层仍持有真实 32 字节 K0"的残留
-    # （2026-10-19 审计 nested_master_key.nested_K0_length = 32 实测）。
+    # 论文 Alg 1 l.21：Enclave 状态 st = (uc, Σ, cr, sk|DB) 不含 K0。
     # K0 只在 Manager 的 F1 能力签发步骤使用，不进入 Enclave 运行时状态。
     enclave_keys = EnclaveKeys(K0=b"", sk_db=role["sk_db"],
                                col_keys=dict(col_keys))
 
-    # ---- 任务 3.2：F1 / F2 与表编号注册表 ----
     # 论文 Alg 1 l.2 / l.8：K0 用于 F1、K1 用于 F2，是**两把独立密钥**。
     # 【Phase 8】多表 Setup：同一个 K0/f1/f2/registry 由调用方注入并共享，
     # 这样 `k_C = F1.Cons(K0, {多表 id})` 才能用**一把** K0 覆盖整个表集合
@@ -303,7 +280,6 @@ def setup(schema: Optional[Schema] = None, *,
     # 因此多表 Setup 时重复注册同一张表是安全的。
     registry.register(schema.table_id)
 
-    # ---- Phase 4.1 任务三：sigma 两级结构 + 表级计数器 ----
     counters = sh.get("table_counters")
     if counters is None:
         counters = CounterStore()
@@ -333,7 +309,6 @@ def setup(schema: Optional[Schema] = None, *,
     from . import sme_counter
     public.counter_mode = counter_mode
 
-    # ---- Phase 4.3：**真实** SME 密文计数器 Setup ----
     # 真实执行 SME.init / SME.keygen / SME.expand_slots，并验证全零。
     # Host 只拿 ct_db(SMESlots) + 公钥；Enclave 只拿 cr + 私钥。
     bundle = sh.get("sme_bundle")
@@ -375,9 +350,6 @@ def setup(schema: Optional[Schema] = None, *,
     return public, secret, client
 
 
-# ==========================================================================
-# Enclave
-# ==========================================================================
 
 @dataclass
 class SearchToken:
@@ -431,8 +403,6 @@ class Enclave:
         # 默认按 Student 表的固定域构造；表名/列名变化时必须显式传入，
         # 不允许静默套用别的属性的域。
         self._domains: Dict[str, AttributeDomain] = domains or student_domains()
-        # Phase 4.1.3：Enclave 侧**待提交批次**缓冲区。
-        # 未提交的数据**只在这里**，Host 完全看不到（题目任务 3）。
         missing = [c for c in secret.schema.columns if c not in self._domains]
         if missing:
             raise ValueError(
@@ -441,7 +411,6 @@ class Enclave:
             )
         self.search_count = 0
 
-    # ---- 只读属性，供测试检查状态 ----
     @property
     def update_counter(self) -> int:
         return self._st.update_counter
@@ -454,9 +423,7 @@ class Enclave:
     def schema(self) -> Schema:
         return self._st.schema
 
-    # ------------------------------------------------------------------
     # 插入路径
-    # ------------------------------------------------------------------
     def prepare_insert(self, record: Mapping[str, int], *, record_id: bytes) -> TrustedUpdate:
         """P1: validate, Sym.Enc(row), then call the actual SCEMM.UpdToken.
 
@@ -473,13 +440,6 @@ class Enclave:
                                  index_mod.make_label(row_token))
         return TrustedUpdate(RowContent(row_token, dict(fields), record_id), host_update)
 
-    def _selftest_against_sc_emm(self) -> bool:
-        """Check the actual SCEMM token's address and payload encoding."""
-        env = ENVELOPE_MAGIC + b"diagnostic payload"
-        utk = self._sc_emm.update_token(b"probe", env, OP_ADD)
-        return (utk["u"] == H1(utk["r"]) and
-                _xor_stream(utk["e"], utk["r"]) == _encode_payload(env, OP_ADD))
-
     def _validate_record(self, record: Mapping[str, int]) -> Dict[str, int]:
         if not isinstance(record, Mapping):
             raise TypeError("record must be a mapping of column -> int")
@@ -493,16 +453,13 @@ class Enclave:
         out: Dict[str, int] = {}
         for c in schema.columns:
             v = record[c]
-            # 严格拒绝 bool 与 float —— Phase 1 报告 §3.2 的静默取整问题
+            # 拒绝 bool 与 float，避免静默取整。
             if isinstance(v, bool) or not isinstance(v, int):
                 raise TypeError(
                     f"column {c!r} must be int (not bool/float), got "
                     f"{type(v).__name__}={v!r}; float would be silently truncated"
                 )
-            # 任务 3.1.2：值必须落在**该属性自己**声明的域内。
-            # 这一步刻意放在类型检查之后、编码之前：越域要优先于 int64 编码错误
-            # 报告出来，否则用户看到的是 "int too big to convert" 而不是
-            # "score 超出域 [0,127]"。
+            # 先检查该属性的值域，再编码，避免越域被报成 int64 编码溢出。
             self._domain(c).check_value(v)
             out[c] = v
         return out
@@ -567,17 +524,11 @@ class Enclave:
                 raise ValueError("candidate rid does not match the decrypted record")
         return fields
 
-    # ------------------------------------------------------------------
-    # Host 更新结果的落地（把 Host 写入后的东西登记到可信状态）
-    # ------------------------------------------------------------------
     def commit_insert(self, trusted):
         """No row/rtk/rid map or version ledger survives the current batch."""
         self._st.update_counter += 1
         return trusted.host_update.label
 
-    # ------------------------------------------------------------------
-    # 属性域（任务 3.1.2）
-    # ------------------------------------------------------------------
     def _domain(self, column: str) -> AttributeDomain:
         try:
             return self._domains[column]
@@ -590,9 +541,7 @@ class Enclave:
         """每个属性各自的域（分别保存，禁止混淆）。"""
         return dict(self._domains)
 
-    # ------------------------------------------------------------------
     # 任务 3.2：节点密钥与批次状态
-    # ------------------------------------------------------------------
     @property
     def batch(self):
         """**DEPRECATED（Phase 4.1）**：Phase 3 的 `SimulationBatchState` 已移除。
@@ -715,9 +664,7 @@ class Enclave:
     def node_state(self, col_id, node, c, f=None):
         return self._st.f2.state(self.node_key(col_id, node, f), c)
 
-    # ------------------------------------------------------------------
     # 任务 3.3：论文式 EDB Block
-    # ------------------------------------------------------------------
     def _index_nodes(self, fields):
         """Algorithm 2 l.21–30: column-qualified BRC/equality nodes."""
         for col in self._st.schema.columns:
@@ -742,9 +689,7 @@ class Enclave:
         return canonical_capabilities(self._st.f2.constrain_prefix(self.node_key(cid,node,f),self.counter,b"")
                                       for node in nodes)
 
-    # ------------------------------------------------------------------
     # 查询路径
-    # ------------------------------------------------------------------
     def issue_range_token(self, column, lo, hi, include_keywords=False, *, f=None):
         if f is None:
             raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
@@ -774,9 +719,7 @@ class Enclave:
             raise ValueError(f"payload is not a live row (op={op!r})")
         return value
 
-    # ------------------------------------------------------------------
     # 任务 3.3：从 EDB Block 条目还原查询结果
-    # ------------------------------------------------------------------
     def process_block_entries(self, column, lo, hi, entries, payloads):
         self._domain(column).check_range(lo, hi)
         by_address = dict(payloads)
@@ -800,16 +743,13 @@ class Enclave:
                 results.append(fields)
         return results
 
-    # ------------------------------------------------------------------
     # 测试/审计辅助
-    # ------------------------------------------------------------------
     def secret_material(self) -> Dict[str, Any]:
         """**仅供测试**检查状态隔离；返回秘密材料的类型与长度，不返回其值。"""
         return {
             "K0": (type(self._st.keys.K0).__name__, len(self._st.keys.K0)),
             "sk_db": (type(self._st.keys.sk_db).__name__, len(self._st.keys.sk_db)),
-            # Phase 4.1：sigma 改为两级 `{表: {列: K1}}`，
-            # 因此"列数"必须**跨表求和**，不能再取 len(sigma)（那会得到表数）。
+            # sigma 为 {表: {列: K1}}，列数须跨表求和。
             "sigma_cols": sum(len(cols) for cols in self._st.sigma.values()),
             "sigma_tables": len(self._st.sigma),
             "trusted_rows": 0,
@@ -818,9 +758,6 @@ class Enclave:
         }
 
 
-# ==========================================================================
-# Host
-# ==========================================================================
 
 class Host:
     """不可信侧：持有 pt = (EDB, EMM, ctDB) 与索引，执行密态检索。
@@ -861,7 +798,6 @@ class Host:
             return ch.ct_db
         return self._pt.ct_db
 
-    # ---- 写入 ----
     def apply_update(self, host_update, keywords=None):
         """SCEMM.Update: EMM only. No duplicate row or keyword-row edges."""
         if keywords:
@@ -1024,8 +960,6 @@ class Host:
                 out.append((u, e))
         return out
 
-    # ---- 检索 ----
-    # ---- 审计辅助 ----
     def as_visible_state(self) -> Dict[str, Any]:
         """Host 自以为可见的全部数据，用于测试断言"没有意外拿到明文/密钥"。"""
         return {
@@ -1037,9 +971,6 @@ class Host:
         }
 
 
-# ==========================================================================
-# Client
-# ==========================================================================
 
 class Client:
     """客户端：提交更新请求与查询。
@@ -1060,11 +991,10 @@ class Client:
     def __init__(self, state: ClientState, *, client_id: str = "default",
                  seq=None) -> None:
         self._cs = state
-        # ---- Phase 4.4：Client 的密码学凭据与会话状态 ----
         self._k_C: Any = state.k_C
         self._f1: Any = None
         self._registry: Any = None
-        # ---- Phase 8：逻辑客户端标识（**显式传入，非身份认证**）----
+        # client_id 是逻辑标识，本身不证明身份。
         # 同一逻辑 Client 若持有**多张表**的 Client 视图，它们必须共享
         # **同一个 seq_u**（论文 Alg 1 l.17：每个客户端只有一个 `seq_u`）。
         # 因此 seq 用一个可变单元在多个 Client 视图之间共享。
@@ -1119,7 +1049,6 @@ class Client:
         raise NotImplementedError("UPDATE requires deferred del semantics")
 
 
-    # ---- 查询 ----
     def query_equal(self, enclave: "Enclave", host: "Host",
                     column: str, value: int) -> List[Dict[str, int]]:
         """等值查询：`WHERE column = value`（任务 3.5 建议接口）。"""
@@ -1156,9 +1085,6 @@ class Client:
         return self.query_equal(enclave, host, column, value)
 
 
-# ==========================================================================
-# Manager
-# ==========================================================================
 
 class Manager:
     """初始化 Schema、密钥与各参与方状态（任务二 / 任务三）。

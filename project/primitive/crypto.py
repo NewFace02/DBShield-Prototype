@@ -168,7 +168,10 @@ def xor_bytes(a, b):
     if len(a) != len(b):
         raise ValueError("XOR inputs must have equal length")
 
-    return bytes(x ^ y for x, y in zip(a, b))
+    # Public prefixes fix operand/result widths, including leading-zero inputs.
+    left = int.from_bytes(b"\x01" + bytes(a), "big")
+    right = int.from_bytes(b"\x02" + bytes(b), "big")
+    return (left ^ right).to_bytes(len(a) + 1, "big")[1:]
 
 
 # ============================================================

@@ -1,8 +1,14 @@
 # Gramine Direct 应用入口与规模测试
 
-`deploy/gramine/runtime.py` 提供可复用的 `DirectRuntime`。它不包含测试数据、预期查询结果或压测循环；新增测试统一位于 `tests/integration/`。原来的 `direct_smoke.py` 仍保留为历史最小烟测。
+`manage.py` 是日常命令入口；`deploy/gramine/runtime.py` 提供其复用的 `DirectRuntime`。
+运行时不包含测试数据、预期查询结果或压测循环。旧的独立烟测启动器已删除，
+启动与恢复由 `tests/integration/test_direct_runtime.py` 验证，四图演示复用同一运行时。
 
 ## 运行边界
+
+论文区分 Host 与 TEE 职责，没有要求两个业务角色必须处于同一个操作系统进程。
+当前 Gramine 接入保留普通 Host 进程和可信应用进程；合并两个 Python 对象不会自动形成
+SGX SDK 式的可信／不可信隔离。早期进程模型与启动验证记录见 [原始证据](../evidence/gramine-direct/README.md)。
 
 - Manager 在普通进程完成 Setup，随后通过匿名管道把初始可信状态交给 Gramine worker。
 - Client 仅持有自己的能力、序号、公开 schema 和会话。每个会话由 Manager 预先绑定身份，查询与 P1/P2 复用现有实现。
@@ -89,6 +95,15 @@ python -B tests/integration/multiuser_perf.py \
 四个客户端可以并发准备请求，Enclave 仍按全库锁串行处理协议状态。
 SDK 仅对尚未接受 P1 的过期公开计数快照重构请求；提交结果未知等其他错误不自动重试。
 内部 P1/P2 调用者必须自行保证状态一致及授权，不能绕开会话入口当作公开 API。
+
+P2 的异常恢复同时还原 PostgreSQL 事务、Host 内存中的 ct_DB 和 Enclave 计数，随后复核计数一致性。
+恢复失败或复核不通过时，全库进入停止服务状态，拒绝后续协议请求和新 checkpoint。
+这属于异常处理，未改变论文的加密或计数公式；也不意味着已解决断电或提交确认丢失后的自动恢复。
+出现该错误应保留现场及最近的成功存档，核实 PostgreSQL 提交状态后再处理，不能盲目重试批次或覆盖旧存档。
+
+正式计时可添加 `--restart`：上传和 16 个查询计时结束后，再进行完整结果、跨表权限及重启核对。
+这些核对不进入正式时间。65,516 行使用 `--records 65516`，四人各 16,379 条，
+batch=128 时每人 128 批，最后一批 123 条。
 
 最新性能与重启证据见 [查询/更新优化](../evidence/query-update-20261026/README.md)。
 旧单用户性能入口及一次性诊断已删除，历史结果保留；完整清单见 [测试清理说明](TEST_CLEANUP.md)。

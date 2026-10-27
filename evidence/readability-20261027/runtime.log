@@ -1,0 +1,8 @@
+test_managed_stop_drains_saves_and_recovers (__main__.RuntimeTests) ... MANAGED_RESTART [{"generation": 0, "processes": {"manager_pid": 528, "host": {"pid": 542, "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9", "gramine_pal": false}, "enclave": {"pid": 631, "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so", "gramine_pal": true}, "mode": "gramine-direct", "hardware_tee": false, "remote_attestation": false, "trusted_os_transport": true}, "counters": {"managed": 1, "private": 0}}, {"generation": 1, "processes": {"manager_pid": 528, "host": {"pid": 643, "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9", "gramine_pal": false}, "enclave": {"pid": 708, "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so", "gramine_pal": true}, "mode": "gramine-direct", "hardware_tee": false, "remote_attestation": false, "trusted_os_transport": true}, "counters": {"managed": 2, "private": 0}}, {"generation": 2, "processes": {"manager_pid": 528, "host": {"pid": 713, "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9", "gramine_pal": false}, "enclave": {"pid": 781, "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so", "gramine_pal": true}, "mode": "gramine-direct", "hardware_tee": false, "remote_attestation": false, "trusted_os_transport": true}, "counters": {"managed": 2, "private": 0}}]
+ok
+test_multitable_sessions_and_encrypted_restart (__main__.RuntimeTests) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 30.670s
+
+OK

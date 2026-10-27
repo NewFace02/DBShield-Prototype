@@ -1,7 +1,8 @@
 """Four separate clients, four private tables: timing, ACL audit or diagnostics.
 
 All modes use real Gramine Direct and a private PostgreSQL cluster. Timing mode
-has no answer oracle or instrumentation. Audit/diagnostic modes are separate runs.
+has no answer oracle or instrumentation in timed operations. Optional restart
+verification runs after timing. Audit/diagnostic modes are separate runs.
 """
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
@@ -130,8 +131,8 @@ def client_process(pipe, barrier, sock, bundle, schema, schemas, rows, directory
                     batches.append(dict(records=right-left,seconds=time.perf_counter()-began))
                 pipe.send(dict(started=started,finished=time.perf_counter(),batches=batches,
                                raw_file_write_s=file_s,records=len(rows)))
-            elif command == 'queries':
-                if query_concurrency == 4:
+            elif command in ('queries', 'verify'):
+                if command == 'queries' and query_concurrency == 4:
                     barrier.wait(timeout=900)
                 started = time.perf_counter()
                 lo, hi = rows[0]['record_id'], rows[min(24,len(rows)-1)]['record_id']
@@ -146,7 +147,7 @@ def client_process(pipe, barrier, sock, bundle, schema, schemas, rows, directory
                     began = time.perf_counter(); returned = operation(); elapsed = time.perf_counter()-began
                     samples.append(dict(name=name,seconds=elapsed,seq_u=client.seq_u,
                                         result_rows=len(returned) if isinstance(returned,list) else 1))
-                    if mode == 'audit':
+                    if mode == 'audit' or command == 'verify':
                         answers[name] = returned
                 pipe.send(dict(started=started,finished=time.perf_counter(),samples=samples,answers=answers))
             elif command == 'access':
@@ -263,13 +264,26 @@ def run_once(args, rows, number):
                 result[command] = values
                 result[command+'_wall_s'] = max(v['finished'] for v in values)-min(v['started'] for v in values)
                 result[command+'_start_spread_s'] = max(v['started'] for v in values)-min(v['started'] for v in values)
-            if args.mode == 'audit':
+            if args.mode == 'audit' or args.restart:
+                # Capture answers in a separate, untimed phase. Preserve the
+                # original latency samples; verification may rebuild indexes.
+                verification = result
+                if args.mode != 'audit':
+                    answers = []
+                    for pipe in pipes:
+                        pipe.send('verify'); answers.append(receive(pipe))
+                    verification = dict(result, queries=answers)
                 result['status_before_attacks'] = runtime.status()
                 result['access'] = []
                 for pipe in pipes:
                     pipe.send('access'); result['access'].append(receive(pipe))
                 result['status_after_attacks'] = runtime.status()
-                validate_answers(result,partitions,schemas,args.batch)
+                if verification is not result:
+                    verification.update({k: result[k] for k in (
+                        'status_before_attacks', 'access', 'status_after_attacks')})
+                validate_answers(verification,partitions,schemas,args.batch)
+                result['checks'] = verification['checks']
+                result['validation_passed'] = verification['validation_passed']
             for pipe in pipes:
                 pipe.send('stop')
             stopped = [receive(p) for p in pipes]
@@ -355,10 +369,10 @@ def main():
     parser.add_argument('--query-concurrency',type=int,choices=(1,4),default=4,
                         help='one active client at a time, or four; upload is always concurrent')
     parser.add_argument('--native',action='store_true',help='development smoke test only')
-    parser.add_argument('--restart',action='store_true',help='audit only: checkpoint and verify after Host/worker restart, outside timing')
+    parser.add_argument('--restart',action='store_true',help='verify answers, ACL and checkpoint recovery outside timing')
     args = parser.parse_args()
-    if args.restart and args.mode != 'audit':
-        parser.error('--restart requires --mode audit')
+    if args.restart and args.mode == 'diagnostic':
+        parser.error('--restart is separate from diagnostic instrumentation')
     if args.output.exists() or not 20 <= args.records <= 65536 or args.records % 4 or args.batch < 1 or args.repeats < 1:
         parser.error('new output directory, positive batch/repeats and records divisible by four required')
     args.output = args.output.resolve(); args.output.mkdir(parents=True)
@@ -385,7 +399,7 @@ def main():
     for name in ('upload_wall_s','rows_per_second','queries_wall_s'):
         values = [r[name] for r in runs]
         summary[name] = dict(values=values,median=statistics.median(values),minimum=min(values),maximum=max(values))
-    summary['validation_passed'] = all(r.get('validation_passed',True) for r in runs) if args.mode=='audit' else None
+    summary['validation_passed'] = all(r.get('validation_passed',False) for r in runs) if args.mode=='audit' or args.restart else None
     save(args.output/'summary.json',summary)
     print(json.dumps(summary),flush=True)
     if not unchanged or summary['validation_passed'] is False:

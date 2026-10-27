@@ -219,6 +219,30 @@ def run(source, output):
             assert len(app.blobs.list_keys()) == 11  # Four images plus seven encrypted Lake rows.
             rt.checkpoint(output / 'checkpoint')
         result['exit_codes'] = dict(host=rt.host_process.returncode, enclave=rt.process.returncode)
+        with runtime.DirectRuntime(output=output / 'restart', passphrase=PASSWORD,
+                checkpoint=output / 'checkpoint') as restored:
+            a, b = restored.client('A'), restored.client('B')
+            app = Lake(output / 'lake', PASSWORD)
+            app.attach_session(a, schemas.values(), domains)
+            for name, records in extracted.items():
+                rows = a.query_sql('SELECT * FROM ' + name)
+                assert sorted(({c: v for c, v in row.items() if c != 'lake_row_id'} for row in rows),
+                              key=lambda row: row['id']) == records
+                first = result['images'][name]['receipts'][0]
+                raw = app.get_object(name, first['objects'][0]['object_id'],
+                                     lake_row_id=first['lake_row_id'], client=a)
+                assert hashlib.sha256(raw).hexdigest() == result['images'][name]['sha256']
+            try:
+                app.get_object('ticket', ticket['objects'][0]['object_id'],
+                               lake_row_id=ticket['lake_row_id'], client=b)
+            except TableNotAuthorized:
+                result['checks']['restart_unauthorized_image_rejected'] = True
+            else:
+                raise AssertionError('restart accepted an unauthorized image read')
+            result['checks']['restart_rows_and_images_match'] = True
+            result['restart_processes'] = restored.process_info()
+        result['restart_exit_codes'] = dict(host=restored.host_process.returncode,
+                                           enclave=restored.process.returncode)
     for line in (output / 'runtime/host.stderr').read_text().splitlines():
         if line.startswith('DEMO_TRACE '):
             EVENTS.append(json.loads(line.removeprefix('DEMO_TRACE ')))
