@@ -1,0 +1,55 @@
+{
+  "completed": true,
+  "images": 4096,
+  "batch": 128,
+  "hardware_tee": false,
+  "source": "https://www.robots.ox.ac.uk/~vgg/data/flowers/102/",
+  "checks": {
+    "enclave_under_gramine": true,
+    "host_outside_gramine": true,
+    "one_distinct_locator_per_image": true,
+    "stored_object_hashes": true,
+    "unauthorized_image_denied": true,
+    "restart_all_metadata_and_references": true,
+    "restart_all_images_sha256": true,
+    "no_pending_or_counter_errors": true,
+    "expected_batch_counter": true,
+    "clean_exit": true
+  },
+  "timings": {
+    "upload_end_to_end_s": 114.291111686,
+    "checkpoint_s": 0.15282095899999604,
+    "all_metadata_query_s": 0.34119934599999624,
+    "authorized_download_sum_s": 37.86696141200025
+  },
+  "state_directory": "/tmp/dbshield-images-aim7mtqx",
+  "plaintext_bytes": 172635419,
+  "processes": {
+    "manager_pid": 535,
+    "host": {
+      "pid": 570,
+      "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+      "gramine_pal": false
+    },
+    "enclave": {
+      "pid": 635,
+      "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+      "gramine_pal": true
+    },
+    "mode": "gramine-direct",
+    "hardware_tee": false,
+    "remote_attestation": false,
+    "trusted_os_transport": true
+  },
+  "initial_exit_codes": [
+    0,
+    0
+  ],
+  "image_ciphertext_bytes": 172860699,
+  "restart_exit_codes": [
+    0,
+    0
+  ],
+  "validation_passed": true,
+  "images_per_second": 35.83830745520464
+}

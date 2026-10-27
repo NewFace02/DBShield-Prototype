@@ -1,9 +1,10 @@
 """Batch optimization oracles; no test instrumentation in production code."""
 from pathlib import Path
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 import hashlib
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -265,6 +266,84 @@ class BatchTests(unittest.TestCase):
         self.assertNotEqual(result['items'][0]['objects'][0]['source_sha256'], result['items'][0]['objects'][1]['source_sha256'])
         with self.assertRaises(BlobNotFound):
             app.batch_ingest('batch_b', [(ROWS[0],[handle])], client=client, commit=False)
+
+    def test_pipeline_overlaps_only_next_lake_batch_and_preserves_order(self):
+        app, db, client, _, _, _ = self.application()
+        ready=threading.Event(); prepared=[]; calls=[]
+        prepare,insert=app._prepare_ingest,client.insert
+        main=threading.get_ident()
+        def prepare_next(*args):
+            self.assertNotEqual(threading.get_ident(),main)
+            result=prepare(*args);prepared.append(result)
+            if len(prepared)==2:ready.set()
+            return result
+        def submit(table,rows):
+            self.assertEqual(threading.get_ident(),main)
+            if not calls:
+                self.assertTrue(ready.wait(5),'next Lake batch did not overlap submission')
+                self.assertEqual(len(prepared),2,'lookahead exceeded one batch')
+            for row in rows:
+                stored=app.rows.read(table.table_id,row['lake_row_id'])
+                self.assertEqual(stored['record'],{k:v for k,v in row.items() if k!='lake_row_id'})
+                obj=stored['objects'][0]
+                self.assertEqual(app.blobs.get(LocalFileBlobStore.make_key(table.table_id,bytes.fromhex(obj['object_id']),1)),b'image')
+            calls.append([r['id'] for r in rows])
+            return insert(table,rows)
+        batches=[[(r,[b'image']) for r in group] for group in (ROWS[:2],ROWS[2:3],ROWS[3:])]
+        with patch.object(app,'_prepare_ingest',side_effect=prepare_next),patch.object(client,'insert',side_effect=submit):
+            reports=list(app.ingest_batches('batch_a',batches,client=client,commit=False))
+        self.assertEqual(calls,[[1,2],[3],[4]])
+        self.assertEqual([r['p2_updates'] for r in reports],[2,1,1])
+        self.assertEqual(db.table(SCHEMAS[0]).enclave.counter,4)  # Initial insert plus three P2s.
+        self.assertEqual([r['metadata'] for r in app.query('batch_a','value','eq',7,client=client)],ROWS)
+
+    def test_pipeline_close_and_unknown_outcome_discard_only_unsubmitted_files(self):
+        for fail in (False,True):
+            with self.subTest(unknown_outcome=fail):
+                app, db, client, _, _, _ = self.application()
+                before=set(app.blobs.list_keys());prepared=[];ready=threading.Event()
+                prepare,insert=app._prepare_ingest,client.insert
+                failure=p1p2.P2CommitError('test lost confirmation',outcome_unknown=True)
+                def prepare_next(*args):
+                    result=prepare(*args);prepared.append(result)
+                    if len(prepared)==2:ready.set()
+                    return result
+                def submit(*args):
+                    self.assertTrue(ready.wait(5))
+                    if fail:raise failure
+                    return insert(*args)
+                with patch.object(app,'_prepare_ingest',side_effect=prepare_next),patch.object(client,'insert',side_effect=submit) as calls:
+                    with closing(app.ingest_batches('batch_a',([ (r,[b'image']) ] for r in ROWS),client=client,commit=False)) as reports:
+                        if fail:
+                            with self.assertRaises(p1p2.P2CommitError) as raised:next(reports)
+                            self.assertIs(raised.exception,failure)
+                            self.assertTrue(raised.exception.outcome_unknown)
+                        else:next(reports)
+                self.assertEqual(calls.call_count,1)
+                self.assertEqual(len(prepared),2)
+                self.assertEqual(set(app.blobs.list_keys())-before,set(prepared[0].written))
+                self.assertEqual(db.table(SCHEMAS[0]).enclave.counter,1 if fail else 2)
+
+    def test_pipeline_reauthenticates_import_after_lookahead_wait(self):
+        app, db, client, handle, key, _ = self.application()
+        ready=threading.Event();count=0
+        prepare,insert=app._prepare_ingest,client.insert
+        def prepare_next(*args):
+            nonlocal count
+            result=prepare(*args);count+=1
+            if count==2:ready.set()
+            return result
+        def submit(*args):
+            self.assertTrue(ready.wait(5))
+            app.blobs.put_bytes(key,b'valid-aead-replacement-during-wait')
+            return insert(*args)
+        batches=[[(ROWS[0],[b'new-file'])],[(ROWS[1],[handle])]]
+        with patch.object(app,'_prepare_ingest',side_effect=prepare_next),patch.object(client,'insert',side_effect=submit) as calls:
+            with closing(app.ingest_batches('batch_a',batches,client=client,commit=False)) as reports:
+                next(reports)
+                with self.assertRaises(BlobCorrupted):next(reports)
+        self.assertEqual(calls.call_count,1)
+        self.assertEqual([r['metadata'] for r in app.query('batch_a','value','eq',7,client=client)],[ROWS[0]])
 
 
 if __name__ == '__main__':

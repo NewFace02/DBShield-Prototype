@@ -54,11 +54,12 @@ python manage.py query 'SELECT * FROM people' --client A
 |---|---|
 | 四用户独立表，65,516 条，32 位，两轮 | 上传中位 379.50 秒，172.66 行/秒；四人共 16 个查询 13.95 秒 |
 | 计时后的验收 | 每人 16,379 条完整记录、跨表拒绝及 Gramine 重启恢复均正确 |
-| 4,096 张不同真实图片，164.6 MiB，一轮 | 图片及关联元数据上传 113.05 秒；重启后逐张授权下载累计 37.52 秒，全部哈希一致 |
+| 4,096 张不同真实图片，164.6 MiB，单次对照 | 流水线上传 97.66 秒，对照串行 114.29 秒；重启后所有图片哈希一致、越权拒绝 |
 
 数据为不同的真实 Argo 观测，batch=128。完整性、权限及重启检查在计时后执行。
-本轮同时修复 P2 失败时 Host 内存计数器的恢复；无法确认恢复结果时停止服务并拒绝新 checkpoint。
-详见 [当前复测与修改](evidence/release-20261028/README.md)、[历史 65,536 行基线](evidence/baseline32-65536/README.md)。
+导入默认将下一批 Lake 准备与当前批 DBShield 提交重叠，P1/P2 仍顺序执行。
+P2 失败时同步恢复 Host 内存计数器；无法确认恢复结果时停止服务并拒绝新 checkpoint。
+详见 [图片流水线](evidence/lake-pipeline-20261028/README.md)、[行测试与异常恢复](evidence/release-20261028/README.md)。
 
 测试统一放在 `tests/`；运行 `python -B scripts/run_tests.py --filter protocol-insert` 可检查主要插入协议。
 入口、目录与无用函数清理见 [清理说明](docs/CLEANUP.md)；历史实验结果保留，不能视为当前版本已重跑。

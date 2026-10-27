@@ -4,14 +4,25 @@ No record->token/object map is retained. File references live in authenticated,
 encrypted Lake rows; DBShield stores their locator as an ordinary integer field.
 """
 from contextlib import nullcontext
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 import hashlib
 import os
+import sys
 
 from dbshield import identity as identity_mod, p1p2
 from . import persist
 from .blobstore import LocalFileBlobStore, BlobNotFound, BlobCorrupted
 from .rows import ROW_COLUMN, reference_domains
 from .schema import validate_metadata
+
+
+@dataclass
+class _PreparedBatch:
+    rows: list = field(default_factory=list)
+    items: list = field(default_factory=list)
+    written: list = field(default_factory=list)
+    verified_objects: dict = field(default_factory=dict)
 
 
 class ReferenceFlow:
@@ -74,64 +85,115 @@ class ReferenceFlow:
         return dict(report['items'][0],dataset=dataset,c_T=report['c_T_after'],p2_updates=report['p2_updates'])
 
     def batch_ingest(self,dataset,records,*,commit=True,client=None):
-        rows=[(metadata,list(files)) for metadata,files in records]
-        return self._ingest(dataset,rows,commit,client,[[1]*len(files) for _,files in rows])
+        return self._ingest(dataset,records,commit,client,None)
 
-    def _ingest(self,dataset,records,commit,client,versions):
+    def ingest_batches(self,dataset,batches,*,commit=True,client=None):
+        """Yield committed reports; overlap only the next Lake batch with P1/P2.
+
+        Consume fully or close this iterator before checkpoint/stop. Closing
+        waits for preparation and discards files that never reached DBShield.
+        """
+        ds,resolved=self._ingest_target(dataset,commit,client)
+        batches=iter(batches)
+        end=object()
+        current=pending=None
+        with ThreadPoolExecutor(max_workers=1,thread_name_prefix='lake-prepare') as worker:
+            try:
+                batch=next(batches,end)
+                if batch is end:return
+                pending=worker.submit(self._prepare_ingest,ds,batch)
+                while pending is not None:
+                    waiting,pending=pending,None
+                    current=waiting.result()
+                    batch=next(batches,end)
+                    if batch is not end:
+                        pending=worker.submit(self._prepare_ingest,ds,batch)
+                    ready,current=current,None  # Submission now owns failure handling.
+                    report=self._submit_ingest(ds,resolved,ready,commit)
+                    del ready,waiting
+                    yield report
+            finally:
+                error=sys.exc_info()[1]
+                try:
+                    if current is not None:self._discard_prepared(current)
+                    if pending is not None and not pending.cancel():
+                        self._discard_prepared(pending.result())
+                except BaseException as cleanup_error:
+                    if error is not None:raise error from cleanup_error
+                    raise
+
+    def _ingest_target(self,dataset,commit,client):
         from .lake import LakeError
         ds=self._ds(dataset)
         resolved=self._resolve_client(ds,client)
         if ds.enclave is None and commit:
             raise LakeError('external session: use commit=False and checkpoint the runtime explicitly')
         if hasattr(resolved,'authorized_table_ids'): resolved._resolve(ds.schema)
+        return ds,resolved
+
+    def _ingest(self,dataset,records,commit,client,versions):
+        ds,resolved=self._ingest_target(dataset,commit,client)
+        prepared=self._prepare_ingest(ds,records,versions)
+        return self._submit_ingest(ds,resolved,prepared,commit)
+
+    def _discard_prepared(self,prepared):
+        for key in reversed(prepared.written):self.blobs.delete(key)
+
+    def _prepare_ingest(self,ds,records,versions=None):
+        from .lake import LakeError
+        records=[(metadata,list(files)) for metadata,files in records]
         if not records: raise LakeError('batch_ingest requires at least one record')
+        if versions is None:versions=[[1]*len(files) for _,files in records]
         cleaned=[self._clean_record(ds,metadata) for metadata,_ in records]
         ids=[r[ds.schema.primary_key] for r in cleaned]
         if len(ids)!=len(set(ids)): raise LakeError('duplicate primary key inside batch')
         for (_,files),ver in zip(records,versions):
             if len(files)!=len(ver): raise LakeError('object_versions length differs from files')
-        written,planned,rows=[],[],[]
-        verified_objects = {}  # Authenticated metadata only; lifetime = one ingest.
-        before=ds.enclave.counter if ds.enclave is not None else None
-        committed=False
+        prepared=_PreparedBatch()
         try:
             for clean,(_,files),ver in zip(cleaned,records,versions):
-                objects=self._write_files(ds,files,ver,written,verified_objects)
+                objects=self._write_files(ds,files,ver,prepared.written,prepared.verified_objects)
                 self.file_permissions.register(ds.name,objects)
                 number=self.rows.put(ds.dataset_id,objects,record=clean)
-                written.append(self.rows.key(ds.dataset_id,number))
-                planned.append((number,objects))
-                rows.append(dict(clean,**{ROW_COLUMN:number}))
-            # All Lake data is encrypted and stored before any DBShield P1/P2.
-            # Reauthenticate imported objects once before submission. A changed
-            # file aborts this batch, including a valid-AEAD content replacement.
-            for key, metadata in verified_objects.items():
+                prepared.written.append(self.rows.key(ds.dataset_id,number))
+                prepared.rows.append(dict(clean,**{ROW_COLUMN:number}))
+                pk=clean[ds.schema.primary_key]
+                rk=identity_mod.record_key_of(ds.dataset_id,pk)
+                prepared.items.append(dict(record_id=pk,logical_id=identity_mod.logical_id_of(ds.dataset_id,rk).hex(),
+                                           lake_row_id=number,objects=objects))
+            return prepared
+        except BaseException:
+            self._discard_prepared(prepared)
+            raise
+
+    def _submit_ingest(self,ds,resolved,prepared,commit):
+        before=ds.enclave.counter if ds.enclave is not None else None
+        submitted=False
+        try:
+            # Check imports at submission, after any pipeline wait. P1 still
+            # starts only after this batch's files and Lake rows are encrypted.
+            for key, metadata in prepared.verified_objects.items():
                 if self._authenticated_file_metadata(key) != metadata:
                     raise BlobCorrupted('imported file changed during ingestion')
+            submitted=True
             if hasattr(resolved,'authorized_table_ids'):
-                rep=resolved.insert(ds.schema,rows)
+                rep=resolved.insert(ds.schema,prepared.rows)
             else:
-                rep=p1p2.batch_insert(resolved,ds.host,ds.enclave,rows)
-            committed=True
-        except Exception as exc:
-            if not committed and not getattr(exc,'outcome_unknown',False) and ds.enclave is not None:
-                numbers={n for n,_ in planned}
+                rep=p1p2.batch_insert(resolved,ds.host,ds.enclave,prepared.rows)
+        except BaseException as exc:
+            confirmed_failure=(isinstance(exc,Exception) and not getattr(exc,'outcome_unknown',False)
+                               and ds.enclave is not None)
+            if submitted and confirmed_failure:
+                numbers={item['lake_row_id'] for item in prepared.items}
                 ds.enclave._st.pending_updates[:]=[u for u in ds.enclave._st.pending_updates
                     if not (u.table_id==ds.dataset_id and u.record.get(ROW_COLUMN) in numbers)]
-                for key in reversed(written): self.blobs.delete(key)
-            # Unknown Host outcome keeps encrypted files: deleting them could
-            # invalidate a DBShield row that actually committed. No retry rule.
+            if not submitted or confirmed_failure:self._discard_prepared(prepared)
+            # Unknown/remote submission outcomes retain their encrypted files.
             raise
-        items=[]
-        for clean,(number,objects) in zip(cleaned,planned):
-            pk=clean[ds.schema.primary_key]
-            rk=identity_mod.record_key_of(ds.dataset_id,pk)
-            items.append(dict(record_id=pk,logical_id=identity_mod.logical_id_of(ds.dataset_id,rk).hex(),
-                              lake_row_id=number,objects=objects))
-        if commit: self._commit_dataset(dataset)
-        return dict(dataset=dataset,records=len(items),c_T_before=before,
+        if commit:self._commit_dataset(ds.name)
+        return dict(dataset=ds.name,records=len(prepared.items),c_T_before=before,
                     c_T_after=ds.enclave.counter if ds.enclave is not None else None,
-                    p2_batches=1,p2_updates=rep.updates,blocks_written=getattr(rep,'blocks_written',None),items=items)
+                    p2_batches=1,p2_updates=rep.updates,blocks_written=getattr(rep,'blocks_written',None),items=prepared.items)
 
     def _result_item(self,ds,row):
         from .lake import AssociationError

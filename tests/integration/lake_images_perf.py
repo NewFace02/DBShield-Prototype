@@ -1,5 +1,6 @@
 """Distinct real images through Lake, PostgreSQL and Gramine Direct; no OCR."""
 from pathlib import Path
+from contextlib import closing
 import argparse
 import hashlib
 import json
@@ -18,7 +19,7 @@ from lake.rows import ROW_COLUMN
 from lake.tabular import parse_template
 
 
-def run(source, output, count, batch):
+def run(source, output, count, batch, pipeline=True):
     manifest = json.loads((source / 'manifest.json').read_text())
     files = manifest['files'][:count]
     if len(files) != count or len({f['sha256'] for f in files}) != count:
@@ -31,7 +32,7 @@ def run(source, output, count, batch):
     schemas, domains, grants = parse_template(template)
     password = os.urandom(32)
     result = dict(completed=False, images=count, batch=batch, hardware_tee=False,
-                  source=manifest['source_page'], checks={}, timings={})
+                  source=manifest['source_page'], pipeline=pipeline, checks={}, timings={})
     checks, timings = result['checks'], result['timings']
     with private_postgres(prefix='dbshield-images-') as (state, dsn):
         result['state_directory'] = str(state)
@@ -59,11 +60,14 @@ def run(source, output, count, batch):
             app.attach_session(client, [schemas['photos']], domains)
             receipts = []
             started = time.perf_counter()
-            for left in range(0, count, batch):
-                records = [(dict(id=i, file_bytes=(inputs / files[i]['file']).stat().st_size),
-                            [inputs / files[i]['file']]) for i in range(left, min(left+batch, count))]
-                report = app.batch_ingest('photos', records, client=client, commit=False)
-                receipts.extend(report['items'])
+            batches = ([(dict(id=i, file_bytes=(inputs / files[i]['file']).stat().st_size),
+                         [inputs / files[i]['file']]) for i in range(left, min(left+batch, count))]
+                       for left in range(0, count, batch))
+            reports = (app.ingest_batches('photos', batches, client=client, commit=False) if pipeline else
+                       (app.batch_ingest('photos', rows, client=client, commit=False) for rows in batches))
+            with closing(reports):
+                for report in reports:
+                    receipts.extend(report['items'])
             timings['upload_end_to_end_s'] = time.perf_counter() - started
             checks['one_distinct_locator_per_image'] = len({r['lake_row_id'] for r in receipts}) == count
             checks['stored_object_hashes'] = all(r['objects'][0]['source_sha256'] == f['sha256']
@@ -122,7 +126,8 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--images', type=int, default=4096)
     parser.add_argument('--batch', type=int, default=128)
+    parser.add_argument('--serial', action='store_true', help='disable lookahead for a serial comparison')
     args = parser.parse_args()
     if args.images < 1 or args.batch < 1:
         parser.error('images and batch must be positive')
-    raise SystemExit(run(args.source.resolve(), args.output.resolve(), args.images, args.batch))
+    raise SystemExit(run(args.source.resolve(), args.output.resolve(), args.images, args.batch, not args.serial))

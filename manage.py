@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Trusted Manager CLI: initialize, import, query and download through Gramine."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 import fcntl
 import getpass
 import json
@@ -110,14 +110,15 @@ def run_operation(args, runtime, schemas, domains, password, stop):
         return dict(output=str(args.output), bytes=len(data))
 
     completed = 0
-    for batch in input_batches(args, schema, domains[schema.table_id]):
-        stop.check()
-        receipt = app.batch_ingest(schema.table_name, batch, client=client, commit=False)
-        completed += len(batch)
-        progress = dict(table=args.table, completed=completed)
-        if not args.csv:
-            progress['items'] = receipt['items']
-        print(json.dumps(progress), flush=True)
+    batches = input_batches(args, schema, domains[schema.table_id])
+    with closing(app.ingest_batches(schema.table_name, batches, client=client, commit=False)) as reports:
+        for receipt in reports:
+            completed += receipt['records']
+            progress = dict(table=args.table, completed=completed)
+            if not args.csv:
+                progress['items'] = receipt['items']
+            print(json.dumps(progress), flush=True)
+            stop.check()
     return None
 
 

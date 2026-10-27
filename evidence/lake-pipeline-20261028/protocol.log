@@ -1,0 +1,25 @@
+wsl: Failed to translate 'C:Program Files\Java\jre-21\bin'
+test_duplicate_addresses_and_empty_batch_keep_sequential_semantics (__main__.BatchTests) ... ok
+test_invalid_batch_is_decoded_before_any_write (__main__.BatchTests) ... ok
+test_lake_import_metadata_is_scoped_to_dataset_and_version (__main__.BatchTests) ... ok
+test_lake_read_still_checks_reference_hash_after_ingest (__main__.BatchTests) ... ok
+test_lake_rejects_corrupted_import_before_p1 (__main__.BatchTests) ... ok
+test_lake_rejects_corruption_before_first_read (__main__.BatchTests) ... ok
+test_lake_rejects_deleted_import_before_p1 (__main__.BatchTests) ... ok
+test_lake_rejects_valid_aead_replacement_before_p1 (__main__.BatchTests) ... ok
+test_lake_reuses_only_authenticated_metadata_within_one_ingest (__main__.BatchTests) ... ok
+test_partial_row_write_rolls_back_all_p2_state (__main__.BatchTests) ... ok
+test_phi_matches_rowwise_protocol_for_multiple_tables_and_rounds (__main__.BatchTests) ... ok
+test_pipeline_close_and_unknown_outcome_discard_only_unsubmitted_files (__main__.BatchTests) ... ok
+test_pipeline_overlaps_only_next_lake_batch_and_preserves_order (__main__.BatchTests) ... ok
+test_pipeline_reauthenticates_import_after_lookahead_wait (__main__.BatchTests) ... ok
+test_remote_batch_has_one_row_rpc_and_only_opaque_payloads (__main__.BatchTests) ... ok
+test_rollback_verification_failure_halts_database (__main__.BatchTests) ... ok
+test_unconfirmed_rollback_preserves_unknown_outcome (__main__.BatchTests) ... ok
+test_xor_preserves_bytewise_mask_and_unmask (__main__.BatchTests) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 2.136s
+
+OK
+SUMMARY: 18 passed, 0 failed

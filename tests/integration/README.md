@@ -22,3 +22,5 @@
 `multiuser_perf.py --mode timing --restart` 先完成正式计时，再核对完整结果、权限和重启恢复。
 核对阶段不计入正式耗时，不加载诊断观察器。图片测试的 `--source` 目录需包含
 `originals/` 与来源清单 `manifest.json`（`source_page`、`files` 中的 `file/bytes/sha256`）；下载与准备不计时。
+`lake_images_perf.py` 默认使用正式输入层的流水线，`--serial` 使用原有逐批接口作对照；
+两种模式都保留图片哈希、权限和 Gramine 重启验证，使用不同的新输出目录。
