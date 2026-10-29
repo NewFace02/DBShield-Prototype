@@ -150,17 +150,23 @@ class ReferenceFlow:
         for (_,files),ver in zip(records,versions):
             if len(files)!=len(ver): raise LakeError('object_versions length differs from files')
         prepared=_PreparedBatch()
+        permissions_changed=False
         try:
-            for clean,(_,files),ver in zip(cleaned,records,versions):
-                objects=self._write_files(ds,files,ver,prepared.written,prepared.verified_objects)
-                self.file_permissions.register(ds.name,objects)
-                number=self.rows.put(ds.dataset_id,objects,record=clean)
-                prepared.written.append(self.rows.key(ds.dataset_id,number))
-                prepared.rows.append(dict(clean,**{ROW_COLUMN:number}))
-                pk=clean[ds.schema.primary_key]
-                rk=identity_mod.record_key_of(ds.dataset_id,pk)
-                prepared.items.append(dict(record_id=pk,logical_id=identity_mod.logical_id_of(ds.dataset_id,rk).hex(),
-                                           lake_row_id=number,objects=objects))
+            try:
+                for clean,(_,files),ver in zip(cleaned,records,versions):
+                    objects=self._write_files(ds,files,ver,prepared.written,prepared.verified_objects)
+                    permissions_changed |= self.file_permissions.register(ds.name,objects,persist=False)
+                    number=self.rows.put(ds.dataset_id,objects,record=clean)
+                    prepared.written.append(self.rows.key(ds.dataset_id,number))
+                    prepared.rows.append(dict(clean,**{ROW_COLUMN:number}))
+                    pk=clean[ds.schema.primary_key]
+                    rk=identity_mod.record_key_of(ds.dataset_id,pk)
+                    prepared.items.append(dict(record_id=pk,logical_id=identity_mod.logical_id_of(ds.dataset_id,rk).hex(),
+                                               lake_row_id=number,objects=objects))
+            finally:
+                # Persist even on preparation failure: ownership claims must not shrink.
+                # A save failure reaches cleanup below, before any P1 submission.
+                if permissions_changed:self.file_permissions.save()
             return prepared
         except BaseException:
             self._discard_prepared(prepared)

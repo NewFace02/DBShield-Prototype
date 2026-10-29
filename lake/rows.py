@@ -108,6 +108,7 @@ class FilePermissions:
         self.path=Path(root)/'file_permissions.bin'
         self.key=derive_file_key(master_key,b'LakeFilePermissions',b'owners',1)
         self.owners={}
+        self._dirty=False
         if self.path.exists():
             try:
                 doc=json.loads(crypto.sym_decrypt(self.key,self.path.read_bytes(),aad=b'LakeFilePermissions1'))
@@ -128,13 +129,17 @@ class FilePermissions:
         from .persist import _atomic_write
         doc=dict(format='LakeFilePermissions1',owners={h:sorted(names) for h,names in self.owners.items()})
         _atomic_write(str(self.path),crypto.sym_encrypt(self.key,json.dumps(doc,sort_keys=True).encode(),aad=b'LakeFilePermissions1'))
+        self._dirty=False
 
-    def register(self,table,objects):
-        changed=False
+    def register(self,table,objects,*,persist=True):
+        # Failed persistence stays pending across retries of the same objects.
+        changed=self._dirty
         for obj in objects:
             names=self.owners.setdefault(obj['source_sha256'],set())
             if table not in names:names.add(table);changed=True
-        if changed:self.save()
+        self._dirty=changed
+        if changed and persist:self.save()
+        return changed
 
     def tables(self,digest):
         return set(self.owners.get(digest.hex(),()))

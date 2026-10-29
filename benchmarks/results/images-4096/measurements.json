@@ -1,0 +1,520 @@
+{
+  "date": "2026-10-29",
+  "baseline_commit": "0d27169",
+  "baseline": {
+    "completed": true,
+    "images": 4096,
+    "batch": 128,
+    "hardware_tee": false,
+    "source": "https://www.robots.ox.ac.uk/~vgg/data/flowers/102/",
+    "pipeline": true,
+    "checks": {
+      "enclave_under_gramine": true,
+      "host_outside_gramine": true,
+      "one_distinct_locator_per_image": true,
+      "stored_object_hashes": true,
+      "unauthorized_image_denied": true,
+      "restart_all_metadata_and_references": true,
+      "restart_all_images_sha256": true,
+      "no_pending_or_counter_errors": true,
+      "expected_batch_counter": true,
+      "clean_exit": true
+    },
+    "timings": {
+      "upload_end_to_end_s": 102.07759520100001,
+      "checkpoint_s": 0.16611233500003664,
+      "all_metadata_query_s": 0.34792567599998847,
+      "authorized_download_sum_s": 35.61979888600098
+    },
+    "state_directory": "/tmp/dbshield-images-kcr6ymc_",
+    "plaintext_bytes": 172635419,
+    "processes": {
+      "manager_pid": 545,
+      "host": {
+        "pid": 589,
+        "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+        "gramine_pal": false
+      },
+      "enclave": {
+        "pid": 654,
+        "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+        "gramine_pal": true
+      },
+      "mode": "gramine-direct",
+      "hardware_tee": false,
+      "remote_attestation": false,
+      "trusted_os_transport": true
+    },
+    "initial_exit_codes": [
+      0,
+      0
+    ],
+    "image_ciphertext_bytes": 172860699,
+    "restart_exit_codes": [
+      0,
+      0
+    ],
+    "validation_passed": true,
+    "images_per_second": 40.12633714513558
+  },
+  "optimized": {
+    "completed": true,
+    "images": 4096,
+    "batch": 128,
+    "hardware_tee": false,
+    "source": "https://www.robots.ox.ac.uk/~vgg/data/flowers/102/",
+    "pipeline": true,
+    "checks": {
+      "enclave_under_gramine": true,
+      "host_outside_gramine": true,
+      "one_distinct_locator_per_image": true,
+      "stored_object_hashes": true,
+      "unauthorized_image_denied": true,
+      "restart_all_metadata_and_references": true,
+      "restart_all_images_sha256": true,
+      "no_pending_or_counter_errors": true,
+      "expected_batch_counter": true,
+      "clean_exit": true
+    },
+    "timings": {
+      "upload_end_to_end_s": 43.057157972,
+      "checkpoint_s": 0.15490501700000436,
+      "all_metadata_query_s": 0.33484799499998985,
+      "authorized_download_sum_s": 36.4878539459998
+    },
+    "state_directory": "/tmp/dbshield-images-3kt0nzts",
+    "plaintext_bytes": 172635419,
+    "processes": {
+      "manager_pid": 405,
+      "host": {
+        "pid": 509,
+        "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+        "gramine_pal": false
+      },
+      "enclave": {
+        "pid": 576,
+        "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+        "gramine_pal": true
+      },
+      "mode": "gramine-direct",
+      "hardware_tee": false,
+      "remote_attestation": false,
+      "trusted_os_transport": true
+    },
+    "initial_exit_codes": [
+      0,
+      0
+    ],
+    "image_ciphertext_bytes": 172860699,
+    "restart_exit_codes": [
+      0,
+      0
+    ],
+    "validation_passed": true,
+    "images_per_second": 95.12936275691077
+  },
+  "diagnostic_before": {
+    "result": {
+      "completed": true,
+      "images": 4096,
+      "batch": 128,
+      "hardware_tee": false,
+      "source": "https://www.robots.ox.ac.uk/~vgg/data/flowers/102/",
+      "pipeline": true,
+      "checks": {
+        "enclave_under_gramine": true,
+        "host_outside_gramine": true,
+        "one_distinct_locator_per_image": true,
+        "stored_object_hashes": true,
+        "unauthorized_image_denied": true,
+        "restart_all_metadata_and_references": true,
+        "restart_all_images_sha256": true,
+        "no_pending_or_counter_errors": true,
+        "expected_batch_counter": true,
+        "clean_exit": true
+      },
+      "timings": {
+        "upload_end_to_end_s": 99.353343243,
+        "checkpoint_s": 0.16305113499998924,
+        "all_metadata_query_s": 0.32699839800000063,
+        "authorized_download_sum_s": 36.938485564000615
+      },
+      "state_directory": "/tmp/dbshield-images-1xwly13x",
+      "plaintext_bytes": 172635419,
+      "processes": {
+        "manager_pid": 420,
+        "host": {
+          "pid": 544,
+          "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+          "gramine_pal": false
+        },
+        "enclave": {
+          "pid": 609,
+          "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+          "gramine_pal": true
+        },
+        "mode": "gramine-direct",
+        "hardware_tee": false,
+        "remote_attestation": false,
+        "trusted_os_transport": true
+      },
+      "initial_exit_codes": [
+        0,
+        0
+      ],
+      "image_ciphertext_bytes": 172860699,
+      "restart_exit_codes": [
+        0,
+        0
+      ],
+      "validation_passed": true,
+      "images_per_second": 41.22659455939935
+    },
+    "profile": {
+      "Lake.permission_save": {
+        "calls": 4097,
+        "inclusive_s": 54.78871349899974,
+        "exclusive_s": 54.78871349899974
+      },
+      "DBShield.submit": {
+        "calls": 32,
+        "inclusive_s": 13.710898043999961,
+        "exclusive_s": 13.710898043999961
+      },
+      "Lake.file_write": {
+        "calls": 4096,
+        "inclusive_s": 22.264017049999524,
+        "exclusive_s": 22.264017049999524
+      },
+      "Lake.row_write": {
+        "calls": 4096,
+        "inclusive_s": 20.918802433000025,
+        "exclusive_s": 20.918802433000025
+      },
+      "Lake.prepare_batch": {
+        "calls": 32,
+        "inclusive_s": 98.84997681699996,
+        "exclusive_s": 0.8863179670006645
+      }
+    }
+  },
+  "diagnostic_after": {
+    "result": {
+      "completed": true,
+      "images": 4096,
+      "batch": 128,
+      "hardware_tee": false,
+      "source": "https://www.robots.ox.ac.uk/~vgg/data/flowers/102/",
+      "pipeline": true,
+      "checks": {
+        "enclave_under_gramine": true,
+        "host_outside_gramine": true,
+        "one_distinct_locator_per_image": true,
+        "stored_object_hashes": true,
+        "unauthorized_image_denied": true,
+        "restart_all_metadata_and_references": true,
+        "restart_all_images_sha256": true,
+        "no_pending_or_counter_errors": true,
+        "expected_batch_counter": true,
+        "clean_exit": true
+      },
+      "timings": {
+        "upload_end_to_end_s": 46.606410064,
+        "checkpoint_s": 0.1680215909999987,
+        "all_metadata_query_s": 0.3219457140000088,
+        "authorized_download_sum_s": 38.4249061739997
+      },
+      "state_directory": "/tmp/dbshield-images-ur2eb2mr",
+      "plaintext_bytes": 172635419,
+      "processes": {
+        "manager_pid": 419,
+        "host": {
+          "pid": 534,
+          "executable": "/home/lenovo/.local/share/uv/python/cpython-3.9.25-linux-x86_64-gnu/bin/python3.9",
+          "gramine_pal": false
+        },
+        "enclave": {
+          "pid": 601,
+          "executable": "/usr/lib/x86_64-linux-gnu/gramine/direct/libpal.so",
+          "gramine_pal": true
+        },
+        "mode": "gramine-direct",
+        "hardware_tee": false,
+        "remote_attestation": false,
+        "trusted_os_transport": true
+      },
+      "initial_exit_codes": [
+        0,
+        0
+      ],
+      "image_ciphertext_bytes": 172860699,
+      "restart_exit_codes": [
+        0,
+        0
+      ],
+      "validation_passed": true,
+      "images_per_second": 87.88490669792773
+    },
+    "profile": {
+      "Lake.permission_save": {
+        "calls": 33,
+        "inclusive_s": 0.5079499389999675,
+        "exclusive_s": 0.5079499389999675
+      },
+      "DBShield.submit": {
+        "calls": 32,
+        "inclusive_s": 13.965493047000013,
+        "exclusive_s": 13.965493047000013
+      },
+      "Lake.file_write": {
+        "calls": 4096,
+        "inclusive_s": 23.679031209000065,
+        "exclusive_s": 23.679031209000065
+      },
+      "Lake.row_write": {
+        "calls": 4096,
+        "inclusive_s": 21.27624752900013,
+        "exclusive_s": 21.27624752900013
+      },
+      "Lake.prepare_batch": {
+        "calls": 32,
+        "inclusive_s": 46.116412193,
+        "exclusive_s": 0.6612275399998424
+      }
+    }
+  },
+  "permission_boundaries": {
+    "checks": {
+      "one_save_for_three_files_before_submit": true,
+      "unchanged_ownership_needs_no_save": true,
+      "successful_insert_query_download": true,
+      "failed_preparation_no_submit_and_cleanup": true,
+      "failed_preparation_preserves_ownership_on_reload": true,
+      "shared_file_access_denied_after_failed_batch_and_reload": true,
+      "fully_authorized_shared_file_still_readable": true,
+      "failed_permission_save_blocks_submit_and_cleans_files": true,
+      "same_input_retry_flushes_pending_permissions": true,
+      "register_default_remains_durable": true,
+      "linux_image_source_manifest_identical": true
+    },
+    "passed": true,
+    "scope": "focused local Lake failure boundaries with real crypto and DBShield; separate full Direct benchmark follows"
+  },
+  "source_hashes_before": {
+    "project/dbshield/channel.py": "a51032bd36e2e914373c7d4c2b816950aa8c5f04beee39f7c6cb520e33f69c10",
+    "project/dbshield/codec.py": "00433d59e4f65bc89c0fd3362ec15732dbfb6f8875d58be27f5d8837e1fb723c",
+    "project/dbshield/counters.py": "a049b7d73e76b893bb7fad0818c905bbcb3c42c53514fb2e041e96204b6144dd",
+    "project/dbshield/cprf_adapter.py": "13b571a15ef34b887d255f02ae33a5bd5c427a0c1e43061cfcd85f66da1a7914",
+    "project/dbshield/domain.py": "ecbb91af2684ef5c51a8bd3f7ea9d2ab4612af482af23cec83db86727e31f8c7",
+    "project/dbshield/edb_block.py": "731f658c48d993aa48cbca95a7391263f3811b28fadb0c389f063657fffe4443",
+    "project/dbshield/identity.py": "4512c0f56b827888d74855aa25dbd7139cbb65480324bbcfa24d8528c62ed258",
+    "project/dbshield/index.py": "ba5d5fdc74db219c34d0aa16a433e9fcb3a04fa8f9d6a1f21d88512426d232bf",
+    "project/dbshield/keys.py": "6f4de17f4381fbbc4c7b0aee80dd518e47cbf1ae5d11b61685324c2d4c79b29f",
+    "project/dbshield/multiclient.py": "616c38b0a3d4243cb03539f1c29b4d0a2dd1b944467ae5d271b7578b0b6ae668",
+    "project/dbshield/p1p2.py": "fb28a6e027d12d2697cc5b93cbf0d15808134a1020c6783ba580683d17b37596",
+    "project/dbshield/pg_backend.py": "d6690745fb0931a8d1ea4e1189b14443199b764d0c9c563fd1bba8ca384c93fa",
+    "project/dbshield/protocol_parameters.py": "281274975fac6fd50f092882f1e2cc04b566214191418603e03ae079c75b73af",
+    "project/dbshield/query.py": "372d89f3471743d2a4f0d119021f5100f7e78f4233b71fb0e091bed40d508d31",
+    "project/dbshield/record_identity.py": "80601c99461ce5717afecc4e10db5aa8cac930c3e6c1195668db91675ca223f0",
+    "project/dbshield/roles.py": "c7f1e532ef677ee12ed3735ae9de71afa8243d365848456856e84e28911a32ea",
+    "project/dbshield/scalar_field.py": "333fbe66331cf8e10555eb5bcd4a5b9aca98d89b073ade7062694420ecaf746b",
+    "project/dbshield/sme_counter.py": "321cf6e5148e206e66e795e20f9b021a85002bcfcb4c839da0b329cd72ac77fa",
+    "project/dbshield/split.py": "90dda02aab1e869d41ec2a8e599eae0bddd9ba54daa0127b266b2f1411f89ebb",
+    "project/dbshield/updates.py": "f3d4ddad1b82548b3d776097a53c63c8ba72b94008ed20fa06f0227d057fb85c",
+    "project/dbshield/__init__.py": "39d05ec4c7ad99c27de72251a7dec618b240f625700219494fd89e4b15c594ca",
+    "project/primitive/brc.py": "b1afb0bb68057c3a5e2a50f8c7ce3d463799d71701f7520eba788f82932d65e8",
+    "project/primitive/cprf.py": "6da1a4ca6a1fe0df4ad3639a47fd37a8c02cb79970ea3864cfcee37f615741aa",
+    "project/primitive/crypto.py": "c46dc6306c185b8405aa9f4e261cdcddbe429efd7c0ee4f0d038ab1f730d87cd",
+    "project/primitive/MyHash.py": "6383b75052cea725ba74cfc028fd2368ec0b19751565173ae489248c9586e2f8",
+    "project/primitive/SCEMM.py": "f6fa348c65b69728614d34e25c17145b1262eeb4db40f3009bda8db28f993930",
+    "project/primitive/sme.py": "458ddbf0676ab0274073528027456badf30b3e4f51bc37359a2fe204bbaf0e34",
+    "project/primitive/__init__.py": "851cb5021de8c3e58eb994758c07f82c8684c31902992ffc69b8c2eeafae3615",
+    "lake/blobstore.py": "42d92113feaaa4372c4fa626256b48e8f646b1047663f03961f695d50bfadfb0",
+    "lake/lake.py": "83ed8a3f5355ff622ad1085fa6e0ec8108e8313c1dc10716e1e6728e18f7f4a6",
+    "lake/multi_persist.py": "6c00019ea71bafe89569cc6de59d12589d7a5f02f89fa8581132f0564ac926d0",
+    "lake/persist.py": "d92125164818077d465c33af10884ef0f1d4af6585c2c89b1a8535c9d0b30a99",
+    "lake/reference_flow.py": "294d2fb8e0ca1042555b738c11bc6b7f3c60da3599e17f9620eb2a1735dfde51",
+    "lake/rows.py": "233a961c8c17bc5b28f1fac2c6a12d6832822761bb61534a83ba4171bf03874e",
+    "lake/schema.py": "3744103117e3465a6fb4a6ca4858775b3e40d31e96c4e03d7ceed67261622f19",
+    "lake/tabular.py": "5fec22c69ee781d5e55511f730b3f08cbc8057fab85c8928efd7adaaded9465f",
+    "lake/__init__.py": "a7be2a5dbf788ed3723c03c9800af660af89ceed5e57c1061ef4eae0fc019299",
+    "deploy/gramine/runtime.py": "48bd569a736204cac36fd9a2a7c491141e6d2e14a8a39a9f3342c7cd1407d20a",
+    "deploy/gramine/runtime.manifest.template": "1891d0de16b4b550882b1190d99dd5d569e0668f48d8f1a21868a244ea9a6953",
+    "tests/multiuser_perf.py": "a8cf8d63643d727d5deaa85df73b5e31c4606a6c0f19a967815eed82499b9643",
+    "tests/benchmark_support.py": "5340b29256cf0233d74014f929d0b4aec592f6bcef824c653ebe9450504ce319",
+    "tests/profile_runtime.py": "51d3d240dee2bfe20bfbfffa56f59a71a7ebec7bbff9169ccb07c69d873d78bf",
+    "tests/argo_real_data.py": "67683795ced07826cab8899e3b8d93829aca65e230c3265829fdf2f9c1b02e27"
+  },
+  "source_hashes_after": {
+    "project/dbshield/channel.py": "a51032bd36e2e914373c7d4c2b816950aa8c5f04beee39f7c6cb520e33f69c10",
+    "project/dbshield/codec.py": "00433d59e4f65bc89c0fd3362ec15732dbfb6f8875d58be27f5d8837e1fb723c",
+    "project/dbshield/counters.py": "a049b7d73e76b893bb7fad0818c905bbcb3c42c53514fb2e041e96204b6144dd",
+    "project/dbshield/cprf_adapter.py": "13b571a15ef34b887d255f02ae33a5bd5c427a0c1e43061cfcd85f66da1a7914",
+    "project/dbshield/domain.py": "ecbb91af2684ef5c51a8bd3f7ea9d2ab4612af482af23cec83db86727e31f8c7",
+    "project/dbshield/edb_block.py": "731f658c48d993aa48cbca95a7391263f3811b28fadb0c389f063657fffe4443",
+    "project/dbshield/identity.py": "4512c0f56b827888d74855aa25dbd7139cbb65480324bbcfa24d8528c62ed258",
+    "project/dbshield/index.py": "ba5d5fdc74db219c34d0aa16a433e9fcb3a04fa8f9d6a1f21d88512426d232bf",
+    "project/dbshield/keys.py": "6f4de17f4381fbbc4c7b0aee80dd518e47cbf1ae5d11b61685324c2d4c79b29f",
+    "project/dbshield/multiclient.py": "616c38b0a3d4243cb03539f1c29b4d0a2dd1b944467ae5d271b7578b0b6ae668",
+    "project/dbshield/p1p2.py": "fb28a6e027d12d2697cc5b93cbf0d15808134a1020c6783ba580683d17b37596",
+    "project/dbshield/pg_backend.py": "d6690745fb0931a8d1ea4e1189b14443199b764d0c9c563fd1bba8ca384c93fa",
+    "project/dbshield/protocol_parameters.py": "281274975fac6fd50f092882f1e2cc04b566214191418603e03ae079c75b73af",
+    "project/dbshield/query.py": "372d89f3471743d2a4f0d119021f5100f7e78f4233b71fb0e091bed40d508d31",
+    "project/dbshield/record_identity.py": "80601c99461ce5717afecc4e10db5aa8cac930c3e6c1195668db91675ca223f0",
+    "project/dbshield/roles.py": "c7f1e532ef677ee12ed3735ae9de71afa8243d365848456856e84e28911a32ea",
+    "project/dbshield/scalar_field.py": "333fbe66331cf8e10555eb5bcd4a5b9aca98d89b073ade7062694420ecaf746b",
+    "project/dbshield/sme_counter.py": "321cf6e5148e206e66e795e20f9b021a85002bcfcb4c839da0b329cd72ac77fa",
+    "project/dbshield/split.py": "90dda02aab1e869d41ec2a8e599eae0bddd9ba54daa0127b266b2f1411f89ebb",
+    "project/dbshield/updates.py": "f3d4ddad1b82548b3d776097a53c63c8ba72b94008ed20fa06f0227d057fb85c",
+    "project/dbshield/__init__.py": "39d05ec4c7ad99c27de72251a7dec618b240f625700219494fd89e4b15c594ca",
+    "project/primitive/brc.py": "b1afb0bb68057c3a5e2a50f8c7ce3d463799d71701f7520eba788f82932d65e8",
+    "project/primitive/cprf.py": "6da1a4ca6a1fe0df4ad3639a47fd37a8c02cb79970ea3864cfcee37f615741aa",
+    "project/primitive/crypto.py": "c46dc6306c185b8405aa9f4e261cdcddbe429efd7c0ee4f0d038ab1f730d87cd",
+    "project/primitive/MyHash.py": "6383b75052cea725ba74cfc028fd2368ec0b19751565173ae489248c9586e2f8",
+    "project/primitive/SCEMM.py": "f6fa348c65b69728614d34e25c17145b1262eeb4db40f3009bda8db28f993930",
+    "project/primitive/sme.py": "458ddbf0676ab0274073528027456badf30b3e4f51bc37359a2fe204bbaf0e34",
+    "project/primitive/__init__.py": "851cb5021de8c3e58eb994758c07f82c8684c31902992ffc69b8c2eeafae3615",
+    "lake/blobstore.py": "42d92113feaaa4372c4fa626256b48e8f646b1047663f03961f695d50bfadfb0",
+    "lake/lake.py": "83ed8a3f5355ff622ad1085fa6e0ec8108e8313c1dc10716e1e6728e18f7f4a6",
+    "lake/multi_persist.py": "6c00019ea71bafe89569cc6de59d12589d7a5f02f89fa8581132f0564ac926d0",
+    "lake/persist.py": "d92125164818077d465c33af10884ef0f1d4af6585c2c89b1a8535c9d0b30a99",
+    "lake/reference_flow.py": "816e99c1f2f51bc9e9dc7eac319df48cdc4a9254ebcaa8301c5e8256d0dd4ec8",
+    "lake/rows.py": "9a88fbee6fe42b245ce63f6f2d27d390d2786dda701f523ec135b4c509e2eedb",
+    "lake/schema.py": "3744103117e3465a6fb4a6ca4858775b3e40d31e96c4e03d7ceed67261622f19",
+    "lake/tabular.py": "5fec22c69ee781d5e55511f730b3f08cbc8057fab85c8928efd7adaaded9465f",
+    "lake/__init__.py": "a7be2a5dbf788ed3723c03c9800af660af89ceed5e57c1061ef4eae0fc019299",
+    "deploy/gramine/runtime.py": "48bd569a736204cac36fd9a2a7c491141e6d2e14a8a39a9f3342c7cd1407d20a",
+    "deploy/gramine/runtime.manifest.template": "1891d0de16b4b550882b1190d99dd5d569e0668f48d8f1a21868a244ea9a6953",
+    "tests/multiuser_perf.py": "a8cf8d63643d727d5deaa85df73b5e31c4606a6c0f19a967815eed82499b9643",
+    "tests/benchmark_support.py": "5340b29256cf0233d74014f929d0b4aec592f6bcef824c653ebe9450504ce319",
+    "tests/profile_runtime.py": "51d3d240dee2bfe20bfbfffa56f59a71a7ebec7bbff9169ccb07c69d873d78bf",
+    "tests/argo_real_data.py": "67683795ced07826cab8899e3b8d93829aca65e230c3265829fdf2f9c1b02e27"
+  },
+  "runtime_files_changed": [
+    "lake/reference_flow.py",
+    "lake/rows.py"
+  ],
+  "input_manifest_sha256": "a34455118a49786d8c113de2fcf64c473b0c237256d5b056a9456d8fe398b653",
+  "scope": "One formal before/after pair, same 4096 distinct original images, batch=128, both pipelined. Separate diagnostic runs are not formal performance samples. Optimized source is an equivalent Linux copy; both versions validate and copy input to Linux before timing. Download includes authorized queries; extra benchmark SHA assertions are outside timing. Direct is not hardware SGX.",
+  "post_optimization_rows_smoke": {
+    "summary": {
+      "mode": "timing",
+      "records": 128,
+      "users": 4,
+      "per_user": 32,
+      "batch": 128,
+      "repeats": 1,
+      "production_source_unchanged": true,
+      "source_observations_sha256": "4525794b475997b6eca30cbed03eb7a2c27de17be25f6fb1240d5cd21fb7207f",
+      "hardware_tee": false,
+      "query_concurrency": 4,
+      "concurrency": "four client processes; existing global Enclave protocol lock preserved",
+      "upload_wall_s": {
+        "values": [
+          0.9237820289999945
+        ],
+        "median": 0.9237820289999945,
+        "minimum": 0.9237820289999945,
+        "maximum": 0.9237820289999945
+      },
+      "rows_per_second": {
+        "values": [
+          138.56082493676737
+        ],
+        "median": 138.56082493676737,
+        "minimum": 138.56082493676737,
+        "maximum": 138.56082493676737
+      },
+      "queries_wall_s": {
+        "values": [
+          0.10497821300000965
+        ],
+        "median": 0.10497821300000965,
+        "minimum": 0.10497821300000965,
+        "maximum": 0.10497821300000965
+      },
+      "validation_passed": true
+    },
+    "checks": {
+      "user1/all_own_rows": true,
+      "user1/equal": true,
+      "user1/range": true,
+      "user1/aggregate": true,
+      "user1/counter": true,
+      "user2/all_own_rows": true,
+      "user2/equal": true,
+      "user2/range": true,
+      "user2/aggregate": true,
+      "user2/counter": true,
+      "user3/all_own_rows": true,
+      "user3/equal": true,
+      "user3/range": true,
+      "user3/aggregate": true,
+      "user3/counter": true,
+      "user4/all_own_rows": true,
+      "user4/equal": true,
+      "user4/range": true,
+      "user4/aggregate": true,
+      "user4/counter": true,
+      "host/exact_row_count": true,
+      "protocol/no_pending": true,
+      "protocol/counters_consistent": true,
+      "user1/sdk_query/private_argo_2": true,
+      "user1/sdk_insert/private_argo_2": true,
+      "user1/sdk_query/private_argo_3": true,
+      "user1/sdk_insert/private_argo_3": true,
+      "user1/sdk_query/private_argo_4": true,
+      "user1/sdk_insert/private_argo_4": true,
+      "user1/wire_no_foreign_rows/private_argo_2": true,
+      "user1/wire_no_foreign_rows/private_argo_3": true,
+      "user1/wire_no_foreign_rows/private_argo_4": true,
+      "user1/no_identity_spoof": true,
+      "user1/wire_write_denied": true,
+      "user2/sdk_query/private_argo_1": true,
+      "user2/sdk_insert/private_argo_1": true,
+      "user2/sdk_query/private_argo_3": true,
+      "user2/sdk_insert/private_argo_3": true,
+      "user2/sdk_query/private_argo_4": true,
+      "user2/sdk_insert/private_argo_4": true,
+      "user2/wire_no_foreign_rows/private_argo_1": true,
+      "user2/wire_no_foreign_rows/private_argo_3": true,
+      "user2/wire_no_foreign_rows/private_argo_4": true,
+      "user2/no_identity_spoof": true,
+      "user2/wire_write_denied": true,
+      "user3/sdk_query/private_argo_1": true,
+      "user3/sdk_insert/private_argo_1": true,
+      "user3/sdk_query/private_argo_2": true,
+      "user3/sdk_insert/private_argo_2": true,
+      "user3/sdk_query/private_argo_4": true,
+      "user3/sdk_insert/private_argo_4": true,
+      "user3/wire_no_foreign_rows/private_argo_1": true,
+      "user3/wire_no_foreign_rows/private_argo_2": true,
+      "user3/wire_no_foreign_rows/private_argo_4": true,
+      "user3/no_identity_spoof": true,
+      "user3/wire_write_denied": true,
+      "user4/sdk_query/private_argo_1": true,
+      "user4/sdk_insert/private_argo_1": true,
+      "user4/sdk_query/private_argo_2": true,
+      "user4/sdk_insert/private_argo_2": true,
+      "user4/sdk_query/private_argo_3": true,
+      "user4/sdk_insert/private_argo_3": true,
+      "user4/wire_no_foreign_rows/private_argo_1": true,
+      "user4/wire_no_foreign_rows/private_argo_2": true,
+      "user4/wire_no_foreign_rows/private_argo_3": true,
+      "user4/no_identity_spoof": true,
+      "user4/wire_write_denied": true,
+      "access/no_foreign_write_side_effect": true,
+      "access/no_counter_or_pending_side_effect": true,
+      "user1/restart_all_own_rows": true,
+      "user1/restart_foreign_table_denied": true,
+      "user2/restart_all_own_rows": true,
+      "user2/restart_foreign_table_denied": true,
+      "user3/restart_all_own_rows": true,
+      "user3/restart_foreign_table_denied": true,
+      "user4/restart_all_own_rows": true,
+      "user4/restart_foreign_table_denied": true
+    },
+    "scope": "128 total rows, four users, real Direct, restart; compatibility check only, not a 65536-row performance sample"
+  },
+  "raw_outputs_directory": "/mnt/g/Encrypted_database/review/performance-20261029"
+}
