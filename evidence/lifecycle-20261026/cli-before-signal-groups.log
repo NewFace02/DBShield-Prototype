@@ -1,9 +1,0 @@
-test_cli_signal_stop_and_failed_save (__main__.TableInputTests) ... CLI_STOP {"save_failure_injected": false, "returncode": 143, "committed_before_stop": 2, "restored_rows": 2}
-CLI_STOP {"save_failure_injected": true, "returncode": 1, "committed_before_stop": 2, "restored_rows": 2}
-ok
-test_cli_file_roundtrip (__main__.TableInputTests) ... ok
-
-----------------------------------------------------------------------
-Ran 2 tests in 70.591s
-
-OK

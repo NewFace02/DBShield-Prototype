@@ -1,4 +1,0 @@
-tickets handed out: 120 consumed: 120
-stats: {'queued': 76, 'hits': 44, 'misses': 76}
-errors: []
-invariants: distinct | all consumed once | stats consistent

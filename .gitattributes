@@ -1,2 +1,2 @@
-# Preserve the exact verified source/evidence bytes in MANIFEST.json.
+# Preserve exact source and experiment artifact bytes.
 * -text

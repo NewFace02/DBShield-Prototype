@@ -1,65 +1,42 @@
 # DBShield：加密数据库与数据湖原型
 
-基于 DBShield 论文的研究原型。Linux 下 Enclave 运行于 Gramine Direct，Host 使用普通进程。
-命令入口默认使用内存密文后端并保存 checkpoint，也支持 PostgreSQL；Direct 不提供 SGX 硬件隔离。
+基于 DBShield 论文的研究原型。Enclave 在 Linux 的 Gramine Direct 中运行，Host 为普通进程；Direct 不提供 SGX 硬件隔离。
 
-## 协议
+## 协议与支持
 
-1. Manager 配置表、整数值域和用户表权限，发放受限能力。
-2. Lake 先加密保存原始记录或文件，生成 `lake_row_id`；Client 提交 P1，Enclave 执行 P1/P2，Host 保存密文及索引。
-3. 查询经过受限能力、索引检索、Enclave 解密验证和计算，并按协议重建索引。
-4. checkpoint 保存可信状态，正常停止后可恢复并继续读写。
+Manager 声明表结构、整数值域和表权限。Lake 先加密保存记录/任意文件并产生 `lake_row_id`，Client 再提交 P1，Enclave 执行 P1/P2，Host 保存密文与索引。查询校验权限、解密计算并重建索引。
 
-业务编号与计数使用 32 位；P2 共享全库协议锁。未增加长期查询答案缓存。论文与工程约定见 [协议对应表](docs/PROTOCOL_CODE_MAP.md)，文献位于 [references](references/README.md)。
+支持批量插入、整数等值/范围、受限 SQL 聚合/连接、授权文件下载及 checkpoint 正常停止恢复。业务编号和计数域为 32 位。输入层预取下一批 Lake 数据，P1/P2 仍按全库协议锁顺序提交。
+
+SQL UPDATE/DELETE、突然断电恢复、恶意 Host 完整性、硬件 TEE 和远程证明尚未完成。协议位置见 [对应表](docs/PROTOCOL_CODE_MAP.md)。
 
 ## 运行
 
+在安装 Gramine 和依赖的 Linux Python 环境中执行；每次使用同一 Manager 口令：
+
 ```bash
-python manage.py init examples/tables/template.json
-python manage.py import people --client A --csv examples/tables/people.csv
+python manage.py init benchmarks/templates/template.json
+python manage.py import people --client A --csv benchmarks/templates/people.csv
 python manage.py query 'SELECT * FROM people' --client A
 ```
 
-在已安装 Gramine、项目依赖的 Linux Python 3.9 环境执行。每次输入同一 Manager 口令。
-数据默认保存在项目的 `state/`；命令自动启动、恢复、保存并停止。`init` 只运行一次。
-更换数据目录可设置 `DBSHIELD_HOME`，也可在子命令前传 `--root 路径`。
+默认状态目录为 `state/`，命令自动启动、恢复、保存和停止；`init` 只执行一次。
+[模板与文件输入](docs/TABLE_INPUT.md) · [Gramine 与恢复](docs/GRAMINE_RUNTIME.md) · [架构](docs/ARCHITECTURE.md)
 
-模板、文件上传、查询与 PostgreSQL 配置见 [输入说明](docs/TABLE_INPUT.md)；
-进程和恢复细节见 [运行说明](docs/GRAMINE_RUNTIME.md)。四图演示：`python -B examples/demo_images.py`。
+## 保留的两项性能测试
 
-## 代码阅读
+```bash
+python -B tests/multiuser_perf.py --output logs/rows-65536 --restart
+python -B tests/lake_images_perf.py --output logs/images-4096
+```
 
-| 位置 | 职责 |
+行测试默认四用户、独立表、共 65,536 行、batch=128、两轮；图片测试默认 4,096 张真实图片、batch=128。
+真实输入位于 `benchmarks/data`，模板与保留结果也统一在 `benchmarks`。图片原图仅本机保留，不提交 Git。
+测试用途、依赖和计时范围见 [tests/README.md](tests/README.md)。
+
+| 保留的历史结果 | 数据 |
 |---|---|
-| `manage.py` | 建库、导入、查询、下载的唯一日常命令入口 |
-| `lake/` | 模板、原始数据加密、Lake 行号关联 |
-| `project/dbshield/` | 角色、授权、P1/P2、查询、密文存储 |
-| `project/primitive/` | 密码原语及 BRC |
-| `deploy/gramine/` | Gramine 进程装配和生命周期 |
-| `tests/` | 原语、协议、集成与性能测试 |
-| `examples/`、`scripts/` | 独立演示、测试与数据工具 |
-| `docs/`、`references/`、`evidence/`、`data/` | 设计说明、论文、实验记录、真实样例 |
+| 65,536 行、四用户、两轮（2026-10-24） | 上传中位 431.63 秒，151.84 行/秒；四人共 16 个查询 47.35 秒 |
+| 4,096 图串行/流水线单次对照（2026-10-28） | 上传 114.29 / 97.66 秒；各自完成权限、原图哈希和重启检查 |
 
-建议按 [架构与阅读顺序](docs/ARCHITECTURE.md) 查看。正常入口不加载测试和演示观察器。
-
-## 支持与边界
-
-- 整数等值、范围、AND；受限 SQL 投影、DISTINCT、等值连接、分组与 Count/Sum/Avg/Min/Max。
-- 批量插入、表级授权、Lake 加密文件、checkpoint 正常停启恢复。
-- SQL UPDATE/DELETE、掉电恢复、恶意 Host 完整性、硬件 TEE 与远程证明尚未完成。
-
-## 结果
-
-| 场景 | 实测 |
-|---|---|
-| 四用户独立表，65,516 条，32 位，两轮 | 上传中位 379.50 秒，172.66 行/秒；四人共 16 个查询 13.95 秒 |
-| 计时后的验收 | 每人 16,379 条完整记录、跨表拒绝及 Gramine 重启恢复均正确 |
-| 4,096 张不同真实图片，164.6 MiB，单次对照 | 流水线上传 97.66 秒，对照串行 114.29 秒；重启后所有图片哈希一致、越权拒绝 |
-
-数据为不同的真实 Argo 观测，batch=128。完整性、权限及重启检查在计时后执行。
-导入默认将下一批 Lake 准备与当前批 DBShield 提交重叠，P1/P2 仍顺序执行。
-P2 失败时同步恢复 Host 内存计数器；无法确认恢复结果时停止服务并拒绝新 checkpoint。
-详见 [图片流水线](evidence/lake-pipeline-20261028/README.md)、[行测试与异常恢复](evidence/release-20261028/README.md)。
-
-测试统一放在 `tests/`；运行 `python -B scripts/run_tests.py --filter protocol-insert` 可检查主要插入协议。
-入口、目录与无用函数清理见 [清理说明](docs/CLEANUP.md)；历史实验结果保留，不能视为当前版本已重跑。
+这些是各自原版本的测量，未因本次文件清理重新测量全部规模。[行结果](benchmarks/results/rows-65536/README.md) · [图片结果](benchmarks/results/images-4096/README.md)

@@ -1,6 +1,0 @@
-test_cli_file_roundtrip (__main__.TableInputTests) ... ok
-
-----------------------------------------------------------------------
-Ran 1 test in 40.206s
-
-OK

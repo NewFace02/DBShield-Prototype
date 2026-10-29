@@ -1,6 +1,0 @@
-test_every_selected_row_maps_to_an_actual_unique_sample (__main__.RealArgoDataTests) ... ok
-
-----------------------------------------------------------------------
-Ran 1 test in 267.247s
-
-OK

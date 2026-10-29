@@ -20,7 +20,7 @@
     manager = Manager()
     host, enclave, client = manager.bootstrap()
     client.insert(enclave, host, {"id": 1, "age": 20, "score": 90})
-    client.query_equality(enclave, host, "age", 22)
+    client.query_equal(enclave, host, "age", 22)
 
 【为什么 roles 用惰性导入】
     `primitive/MyHash.py` 需要引用本包的 `codec`（作为协议常量的唯一真源），

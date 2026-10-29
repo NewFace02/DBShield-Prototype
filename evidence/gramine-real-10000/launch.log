@@ -1,7 +1,0 @@
-waiting for server to start.... done
-server started
-{"phase": 1, "pid": 2559, "state": "/tmp/dbshield-scale-mf9p9lxz", "output": "/mnt/g/Encrypted_database/publish/DBShield-Prototype/logs/gramine-real-10000/run"}
-{"phase": 2, "pid": 2954, "state": "/tmp/dbshield-scale-mf9p9lxz", "output": "/mnt/g/Encrypted_database/publish/DBShield-Prototype/logs/gramine-real-10000/run"}
-waiting for server to shut down.... done
-server stopped
-{"ok": true, "seconds": 287.068, "output": "/mnt/g/Encrypted_database/publish/DBShield-Prototype/logs/gramine-real-10000/run"}

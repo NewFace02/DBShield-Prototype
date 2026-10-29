@@ -1,2 +1,0 @@
-usage: verify_protocol_visibility.py [-h] [--pg] [--output OUTPUT]
-verify_protocol_visibility.py: error: Set DBSHIELD_PG_DSN before using --pg; no local credentials are bundled

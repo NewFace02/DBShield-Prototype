@@ -6,7 +6,7 @@
 
 ## 模板
 
-参考 `examples/tables/template.json`：`tables` 声明表名、主键、各列的整数值域，
+参考 `benchmarks/templates/template.json`：`tables` 声明表名、主键、各列的整数值域，
 `clients` 声明用户可访问的表。不同表可有不同列，同名列也可有不同值域。
 A 可以拥有 people 和 orders，B 只拥有 orders；同一表的授权用户可访问该表全部记录。
 
@@ -33,9 +33,9 @@ Lake 接收原始字节，不限制扩展名，不解析或转换图片、PDF、
 使用已安装项目依赖和 Gramine 的 Python 3.9 环境，在项目目录执行：
 
 ```bash
-python manage.py init examples/tables/template.json
-python manage.py import people --client A --csv examples/tables/people.csv
-python manage.py import orders --client A --csv examples/tables/orders.csv
+python manage.py init benchmarks/templates/template.json
+python manage.py import people --client A --csv benchmarks/templates/people.csv
+python manage.py import orders --client A --csv benchmarks/templates/orders.csv
 python manage.py query 'SELECT * FROM people' --client A
 python manage.py query 'SELECT * FROM people' --client B
 ```
@@ -51,12 +51,12 @@ Direct 不提供硬件 SGX 隔离；这个入口没有改变此限制。
 
 ## 文件输入与取回
 
-单条元数据存为 JSON，例如 `examples/tables/file-metadata.json` 的 `{"id":3,"age":22}`。
+单条元数据存为 JSON，例如 `benchmarks/templates/file-metadata.json` 的 `{"id":3,"age":22}`。
 它可以关联一张图片、文档或任意二进制文件；`--file` 可重复：
 
 ```bash
 python manage.py import people --client A \
-  --metadata examples/tables/file-metadata.json --file /data/photo.png --file /data/report.pdf
+  --metadata benchmarks/templates/file-metadata.json --file /data/photo.png --file /data/report.pdf
 ```
 
 `--file` 的相对路径以运行命令的当前目录为基准。元数据必须符合该表模板，不能手填 `lake_row_id`。
@@ -124,18 +124,10 @@ Ctrl+C 或发给 Manager 的 SIGTERM 会等待当前操作/导入批次完成，
 正常关机前等待保存和停止完成；下次使用相同 `--root` 和原口令，命令会恢复 checkpoint 并启动新的 Gramine Enclave。
 应保留整个数据库目录（含 `checkpoint`、`template.bin` 和 Lake 文件），PostgreSQL 模式还要保留原数据库。
 API 推荐使用 `DirectRuntime.open(checkpoint=path, ...)`：退出 `with` 或调用 `stop()` 会等待在途 SDK 操作、保存并停止。显式 `stop()` 保存失败会保留进程供修复后重试；`with` 退出保存失败会报错并清理进程。底层 `DirectRuntime(...)` 保留原语义，须使用 `stop(path)` 或显式 `checkpoint(path)` 后再关闭。
-三次停启、恢复后续写和已有存档的验收见 [恢复报告](../evidence/checkpoint32-20261025/README.md)。
 
-## 小规模验证
+## 建库值域
 
-```bash
-DBSHIELD_TEST_DIRECT=1 python -B tests/integration/test_table_input.py
-```
+业务主键为 32 位无符号整数；其他列按模板单独声明值域。计数域 L=2^32，每表 c_T 上限为 4,294,967,295，按成功批次递增，不按行数递增。lake_row_id 仍为既有正 63 位随机定位号，协议 r.id 为独立 256 位随机身份，三者用途不同。
+修改模板不会迁移已存在库；恢复使用原认证配置。旧版本或不兼容计数域不能靠修改常量直接加载。
 
-测试与运行时代码分开：原有五个测试方法覆盖模板/CSV/文件清单的输入边界、实际 Direct 的异构表值域，
-以及 PNG 和任意二进制文件的 Lake 先加密、行号关联、权限拒绝、重启取回和篡改拒绝。
-CLI 测试实际执行初始化、三种导入、查询和下载。没有扩大为全量协议回归或重跑大规模性能测试。
-
-2026-10-25：在 WSL / Gramine Direct 下执行以上命令，5/5 通过（62.045 秒，测试总耗时，不是上传性能数据）。
-
-本次另在同一测试文件中加入信号停止和磁盘保存失败的检查，只执行这项及原有 CLI 文件往返测试；结果见 [运行管理验收](../evidence/lifecycle-20261026/README.md)。
+保留的两项规模测试见 [tests/README.md](../tests/README.md)。

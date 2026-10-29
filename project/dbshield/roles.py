@@ -23,7 +23,7 @@ from . import index as index_mod
 from . import edb_block as block_mod
 from . import scalar_field
 from .sme_counter import CounterDivergenceError
-from .counters import CounterError, CounterStore, TableCounter
+from .counters import CounterStore, TableCounter
 from .codec import H1, encode_id, encode_int
 from .cprf_adapter import (
     F1,
@@ -178,9 +178,6 @@ class SecretState:
                 "column not registered"
             ) from None
 
-    def table_sigma(self, table_id: Optional[bytes] = None) -> Dict[bytes, bytes]:
-        tid = table_id if table_id is not None else self.schema.table_id
-        return self.sigma.get(tid, {})
 
     @property
     def table_counter(self) -> TableCounter:
@@ -190,14 +187,6 @@ class SecretState:
         """
         return self.table_counters.get(self.schema.table_id)
 
-    def column_round(self, column_or_cid) -> int:
-        """**DEPRECATED**：返回本表的 `c_T`（已提交批次数）。
-
-        Phase 3 的语义是"按列的当前轮次"，值上等于现在的 `next_write_state`。
-        Phase 4.1 起轮次是**表级**的，且 `c_T` 的语义是"已提交数"而不是"下一批状态号"。
-        **调用方必须自行判断需要的是 `c_T` 还是 `next_write_state`。**
-        """
-        return self.table_counter.c_T
 
     def trusted_bytes(self):
         """Logical serialized state size, excluding Python/native overhead."""
@@ -212,11 +201,6 @@ class SecretState:
             document['sme']=dict(cr=self.sme_counter.cr.hex(),
                 secret_keys={t.hex():k.hex() for t,k in self.sme_counter.secret_keys.items()})
         return len(json.dumps(document,sort_keys=True).encode())
-
-
-    def holds_plaintext_fields(self):
-        """Accepted P1 tuples are permitted transient plaintext until P2."""
-        return bool(self.pending_updates)
 
 
 @dataclass(frozen=True)
@@ -350,7 +334,6 @@ def setup(schema: Optional[Schema] = None, *,
     return public, secret, client
 
 
-
 @dataclass
 class SearchToken:
     """查询令牌（任务 3.1.4 / 3.2.3 / 3.4）。
@@ -374,21 +357,12 @@ class SearchToken:
     capabilities: Tuple[F2PrefixCapability, ...] = ()
     nodes: Tuple[Any, ...] = ()
 
-    @property
-    def keyword(self) -> bytes:
-        """等值查询时的单关键词（兼容旧调用点）。"""
-        return self.keywords[0]
 
     @property
     def c(self) -> int:
         """本令牌对应的计数器轮次（第一批为 1）。"""
         return self.capabilities[0].c if self.capabilities else 0
 
-    def as_host_dict(self) -> Dict[str, Any]:
-        """**实际下发给 Host 的字段**（capabilities + 定位键，不含 nodes）。"""
-        return {"column_id": self.column_id, "keywords": list(self.keywords),
-                "table_id": self.table_id,
-                "capabilities": list(self.capabilities)}
 
 class Enclave:
     """可信侧：持有秘密状态、生成令牌、加密行、做最终明文校验。"""
@@ -411,13 +385,6 @@ class Enclave:
             )
         self.search_count = 0
 
-    @property
-    def update_counter(self) -> int:
-        return self._st.update_counter
-
-    @property
-    def commit_round(self) -> int:
-        return self._st.commit_round
 
     @property
     def schema(self) -> Schema:
@@ -542,17 +509,6 @@ class Enclave:
         return dict(self._domains)
 
     # 任务 3.2：节点密钥与批次状态
-    @property
-    def batch(self):
-        """**DEPRECATED（Phase 4.1）**：Phase 3 的 `SimulationBatchState` 已移除。
-
-        轮次的唯一真相源是 `SecretState.table_counters[table_id]`（表级 `c_T`）。
-        保留该属性是为了让旧调用**显式失败**，而不是静默给出错误语义。
-        """
-        raise CounterError(
-            "SimulationBatchState has been replaced by the table-level TableCounter "
-            "(Phase 4.1). Use enclave.table_counter / enclave.committed_batches."
-        )
 
     @property
     def table_counter(self) -> TableCounter:
@@ -573,18 +529,6 @@ class Enclave:
         """
         return self._st.table_counter.next_write_state
 
-    @property
-    def query_states(self) -> range:
-        """查询可扫描/可授权的状态集合 `{1..c_T}`（论文 Alg 3 l.17）。
-
-        `c_T = 0` 时返回**空 range**（正确行为：无已提交批次）。
-        与 `TableCounter.query_states` 同为属性，避免"属性 vs 方法"的调用歧义。
-        """
-        return self._st.table_counter.query_states
-
-    def commit_batch(self) -> TableCounter:
-        """Reject direct counter advances; commit_pending runs the actual P2."""
-        raise CounterDivergenceError("counter changes require P2; use commit_pending(host)")
 
     def commit_pending(self, host):
         if not self._st.pending_updates:
@@ -593,16 +537,6 @@ class Enclave:
         enclave_p2_maintain(self,host)
         return True
 
-
-    def abort_pending(self):
-        had_updates=bool(self._st.pending_updates)
-        self._st.pending_updates.clear()
-        return had_updates
-
-
-    def column_round(self, column_or_cid) -> int:
-        """**DEPRECATED**：返回本表的 `c_T`。语义与 Phase 3 不同，见 `SecretState`。"""
-        return self._st.table_counter.c_T
 
     def check_client_sequence(self, client_id: str, seq_u: int, *,
                               operation: str, advance: bool = True) -> int:
@@ -744,19 +678,6 @@ class Enclave:
         return results
 
     # 测试/审计辅助
-    def secret_material(self) -> Dict[str, Any]:
-        """**仅供测试**检查状态隔离；返回秘密材料的类型与长度，不返回其值。"""
-        return {
-            "K0": (type(self._st.keys.K0).__name__, len(self._st.keys.K0)),
-            "sk_db": (type(self._st.keys.sk_db).__name__, len(self._st.keys.sk_db)),
-            # sigma 为 {表: {列: K1}}，列数须跨表求和。
-            "sigma_cols": sum(len(cols) for cols in self._st.sigma.values()),
-            "sigma_tables": len(self._st.sigma),
-            "trusted_rows": 0,
-            "trusted_bytes": self._st.trusted_bytes(),
-            "holds_plaintext_fields": self._st.holds_plaintext_fields(),
-        }
-
 
 
 class Host:
@@ -931,9 +852,6 @@ class Host:
         return self.search(token)[0]
 
 
-    def block_count(self) -> int:
-        return len(self._pt.blocks)
-
     def fetch_rows_by_token(self, rtks: Iterable[bytes]) -> List[tuple]:
         """按行 Token 取回加密行（论文 Alg 4 l.24 之后的 SCEMM 检索）。
 
@@ -959,17 +877,6 @@ class Host:
             if e is not None:
                 out.append((u, e))
         return out
-
-    def as_visible_state(self) -> Dict[str, Any]:
-        """Host 自以为可见的全部数据，用于测试断言"没有意外拿到明文/密钥"。"""
-        return {
-            "edb_rows": len(self._pt.edb),
-            "emm_entries": len(self._pt.emm),
-            "index_keywords": self._pt.index.keyword_count(),
-            "ct_db_slots": tuple(self._pt.counter_slots),
-            "table_counters": dict(self._pt.public_counter_initial),
-        }
-
 
 
 class Client:
@@ -1043,12 +950,6 @@ class Client:
         return result
 
 
-    def update(self, enclave: "Enclave", host: "Host",
-               record: Mapping[str, int]) -> Dict[str, bytes]:
-        """Deferred: business UPDATE requires the unresolved del semantics."""
-        raise NotImplementedError("UPDATE requires deferred del semantics")
-
-
     def query_equal(self, enclave: "Enclave", host: "Host",
                     column: str, value: int) -> List[Dict[str, int]]:
         """等值查询：`WHERE column = value`（任务 3.5 建议接口）。"""
@@ -1078,12 +979,6 @@ class Client:
         self._seq_u += 1
         return execute({schema.table_id:SimpleNamespace(schema=schema,enclave=enclave)},host,
                        self.client_id,self._seq_u,plan,predicates,queries)
-
-    def query_equality(self, enclave: "Enclave", host: "Host",
-                       column: str, value: int) -> List[Dict[str, int]]:
-        """等值查询（Phase 2 兼容名，等价于 `query_equal`）。"""
-        return self.query_equal(enclave, host, column, value)
-
 
 
 class Manager:

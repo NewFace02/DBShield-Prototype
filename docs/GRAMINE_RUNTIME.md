@@ -1,14 +1,13 @@
 # Gramine Direct 应用入口与规模测试
 
 `manage.py` 是日常命令入口；`deploy/gramine/runtime.py` 提供其复用的 `DirectRuntime`。
-运行时不包含测试数据、预期查询结果或压测循环。旧的独立烟测启动器已删除，
-启动与恢复由 `tests/integration/test_direct_runtime.py` 验证，四图演示复用同一运行时。
+运行时不包含测试数据、预期查询结果或压测循环。正常启停和恢复由现有运行时管理；保留的两项性能入口也核对正常重启。
 
 ## 运行边界
 
 论文区分 Host 与 TEE 职责，没有要求两个业务角色必须处于同一个操作系统进程。
 当前 Gramine 接入保留普通 Host 进程和可信应用进程；合并两个 Python 对象不会自动形成
-SGX SDK 式的可信／不可信隔离。早期进程模型与启动验证记录见 [原始证据](../evidence/gramine-direct/README.md)。
+SGX SDK 式的可信／不可信隔离。
 
 - Manager 在普通进程完成 Setup，随后通过匿名管道把初始可信状态交给 Gramine worker。
 - Client 仅持有自己的能力、序号、公开 schema 和会话。每个会话由 Manager 预先绑定身份，查询与 P1/P2 复用现有实现。
@@ -61,49 +60,9 @@ Lake 接入前必须使用 `reference_schema` / `reference_domains` 声明引用
 
 检查点由多个文件构成，保存中途失败可能留下混合版本；不能保证每次失败都保留完整旧存档。显式 `stop()` 失败后应优先修复存储并用仍存活的运行时重试；不要把中途写出的目录当成成功检查点。
 
-这些文件与 PostgreSQL 之间没有跨存储原子提交、防回滚或掉电恢复保证。操作系统必须给保存和退出留足时间；SIGKILL、突然断电或保存中途被强制结束不属于正常停机。管理口令不是 SGX 密封密钥。本次小规模验证见 [运行管理验收](../evidence/lifecycle-20261026/README.md)。
+这些文件与 PostgreSQL 之间没有跨存储原子提交、防回滚或掉电恢复保证。操作系统必须给保存和退出留足时间；SIGKILL、突然断电或保存中途被强制结束不属于正常停机。管理口令不是 SGX 密封密钥。
 
-## 独立测试
 
-```bash
-# 主要协议；缺少依赖或断言失败均报错
-python -B scripts/run_tests.py --filter protocol-
-# Gramine 生命周期、输入与 PostgreSQL 回滚
-python -B tests/integration/test_direct_runtime.py
-python -B tests/integration/test_table_input.py
-python -B tests/integration/test_batch_pg.py
-# 四客户端独立表：完整行、越权拒绝和 checkpoint 重启
-python -B tests/integration/multiuser_perf.py \
-  --data-dir evidence/scale-65536/source --output logs/four-user-audit \
-  --records 2048 --batch 128 --repeats 1 --mode audit --restart
-# 同样输入，独立计时；不含正确性断言与诊断探针
-python -B tests/integration/multiuser_perf.py \
-  --data-dir evidence/scale-65536/source --output logs/four-user-timing \
-  --records 2048 --batch 128 --repeats 2 --mode timing
-```
+## 保留测试
 
-集成测试需要 `requirements-integration.txt`、Gramine、PostgreSQL 的 `pg_config/initdb/pg_ctl`，
-以普通 Linux 用户执行，创建仅监听 Unix socket 的隔离数据库；不使用业务数据库。
-输出目录必须不存在。真实观测不足会报错，禁止重复扩充；数据准备工具为 `argo_real_data.py`。
-测试预期答案只保存在外部驱动中，不传给 Host/Enclave。
-
-`multiuser_perf.py` 同时支持 `--mode diagnostic` 分阶段计时和 `--query-concurrency 1`
-单活跃用户查询；上传仍为四人并发。正式计时、诊断和正确性验收分开运行。
-65536 行使用 `--records 65536`，四人各 16384 条；当前编号及计数均使用 32 位配置。
-共享表授权场景另由 `shared_tables_perf.py` 驱动。
-
-四个客户端可以并发准备请求，Enclave 仍按全库锁串行处理协议状态。
-SDK 仅对尚未接受 P1 的过期公开计数快照重构请求；提交结果未知等其他错误不自动重试。
-内部 P1/P2 调用者必须自行保证状态一致及授权，不能绕开会话入口当作公开 API。
-
-P2 的异常恢复同时还原 PostgreSQL 事务、Host 内存中的 ct_DB 和 Enclave 计数，随后复核计数一致性。
-恢复失败或复核不通过时，全库进入停止服务状态，拒绝后续协议请求和新 checkpoint。
-这属于异常处理，未改变论文的加密或计数公式；也不意味着已解决断电或提交确认丢失后的自动恢复。
-出现该错误应保留现场及最近的成功存档，核实 PostgreSQL 提交状态后再处理，不能盲目重试批次或覆盖旧存档。
-
-正式计时可添加 `--restart`：上传和 16 个查询计时结束后，再进行完整结果、跨表权限及重启核对。
-这些核对不进入正式时间。65,516 行使用 `--records 65516`，四人各 16,379 条，
-batch=128 时每人 128 批，最后一批 123 条。
-
-最新性能与重启证据见 [查询/更新优化](../evidence/query-update-20261026/README.md)。
-旧单用户性能入口及一次性诊断已删除，历史结果保留；完整清单见 [测试清理说明](TEST_CLEANUP.md)。
+仅保留 65,536 行和 4,096 张图片性能入口，命令及计时范围见 [tests/README.md](../tests/README.md)。历史结果集中在 benchmarks/results。
