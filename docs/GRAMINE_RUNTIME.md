@@ -65,4 +65,4 @@ Lake 接入前必须使用 `reference_schema` / `reference_domains` 声明引用
 
 ## 保留测试
 
-仅保留 65,536 行和 4,096 张图片性能入口，命令及计时范围见 [tests/README.md](../tests/README.md)。历史结果集中在 benchmarks/results。
+仅保留 65,536 行和 4,096 张图片性能入口，命令及计时范围见 [tests/README.md](../tests/README.md)。最新结果集中在 benchmarks/results。

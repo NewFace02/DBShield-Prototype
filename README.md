@@ -31,7 +31,7 @@ python -B tests/lake_images_perf.py --output logs/images-4096
 ```
 
 行测试默认四用户、独立表、共 65,536 行、batch=128、两轮；图片测试默认 4,096 张真实图片、batch=128。
-真实输入位于 `benchmarks/data`，模板与保留结果也统一在 `benchmarks`。图片原图仅本机保留，不提交 Git。
+`benchmarks` 是测试资料目录：`templates/` 放输入模板，`data/` 放真实数据，`results/` 放最新性能报告与测量数据。测试程序位于 `tests/`，运行代码不导入 `benchmarks`。图片原图仅本机保留，不提交 Git。
 测试用途、依赖和计时范围见 [tests/README.md](tests/README.md)。
 
 | 最近测量（2026-10-29） | 结果 |

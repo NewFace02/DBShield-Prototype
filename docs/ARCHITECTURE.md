@@ -32,8 +32,6 @@ RPC 是跨进程调用。例如 Enclave 请求 Host 的 apply_updates 操作，s
 ## 测试与资料
 
 - tests/ 只保留行、图片两个性能入口和四个必要辅助模块。
-- benchmarks/ 统一放输入模板、真实来源和这两项的历史结果。
+- benchmarks/ 统一放输入模板、真实来源和这两项的最新结果。
 - references/ 保存论文，docs/ 保留架构、输入、Gramine 和协议对应说明。
 - state/ 是实际数据库；logs/ 是本机运行输出。两者不提交 Git，不可把运行状态当成普通日志自动清除。
-
-本次 roles.py 仅删除确认没有现用调用的诊断接口、兼容别名和旧测试用方法；保留的方法 AST 不变，协议公式与 checkpoint 格式不改。

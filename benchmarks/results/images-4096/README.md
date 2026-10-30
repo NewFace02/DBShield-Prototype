@@ -35,4 +35,4 @@
 
 当前原始结果、诊断、源码摘要及检查见 [measurements.json](measurements.json)。当前测试入口为 tests/lake_images_perf.py；图片来源见 [manifest.json](../../data/images/manifest.json)。
 
-pipeline.json、serial.json、source-before.json、source-after.json 保留 2026-10-28 的串行/流水线历史对照，不能混作本次测量。
+旧版串行/流水线报告已移除，需要时从 Git 历史查阅。

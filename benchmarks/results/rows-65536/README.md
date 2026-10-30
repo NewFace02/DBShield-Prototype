@@ -29,4 +29,4 @@
 
 本次正式结果、来源、源码摘要和诊断见 [measurements.json](measurements.json)。当前测试入口为 tests/multiuser_perf.py。
 
-timing/、audit/、diagnostic-single/、diagnostic-concurrent/ 以及 environment.txt、input-verification.json 是 2026-10-24 的历史记录，保留原始数据，不与上表合并统计。Direct 不提供硬件 SGX 隔离；这里验证正常 checkpoint 恢复，不代表掉电恢复或恶意 Host 安全证明。
+旧版测试报告已移除，需要时从 Git 历史查阅。Direct 不提供硬件 SGX 隔离；这里验证正常 checkpoint 恢复，不代表掉电恢复或恶意 Host 安全证明。
