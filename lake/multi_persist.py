@@ -124,7 +124,7 @@ def load_database(root, passphrase, *, domains=None, remote=False, pg_dsn=None,
     if remote:
         from dbshield.split import RemoteHost
         namespace=doc.get('pg_namespace') if pg_dsn else None
-        host = RemoteHost(public,pg_dsn=pg_dsn,pg_namespace=namespace)
+        host = RemoteHost(public, pg_dsn=pg_dsn, pg_namespace=namespace, initialize=False)
     worlds = {}
     for tid in order:
         secret = copy.copy(base)

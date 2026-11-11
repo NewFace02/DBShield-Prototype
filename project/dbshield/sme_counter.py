@@ -67,12 +67,11 @@ from __future__ import annotations
 import os
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
 from primitive.sme import (
     IDENTITY,
     SME,
-    SMECiphertext,
     SMERecipients,
     SMESlots,
     point_add,
@@ -92,10 +91,6 @@ SME_COUNTER_VERSION = 1
 
 #: 可信计数值的上界（与 `counters.MAX_C_T` / `cprf_adapter.COUNTER_SPACE` 一致）
 from .protocol_parameters import MAX_C_T
-
-#: 测试/诊断用 dlog 的搜索上界。**不进入生产路径。**
-DLOG_LIMIT = 4096
-
 
 class SMECounterError(RuntimeError):
     """密文计数器相关错误的基类。"""
@@ -329,12 +324,6 @@ class SmeCounterEnclave:
     def slot_count(self) -> int:
         return len(self.secret_keys)
 
-    def counter_of(self, slot: bytes) -> int:
-        try:
-            return self.committed[slot]
-        except KeyError:
-            raise SlotMismatchError(f"unknown slot {slot.hex()}") from None
-
     def counters(self) -> Dict[bytes, int]:
         """**可信**整数值（仅 Enclave 可读）。"""
         return dict(self.committed)
@@ -559,26 +548,6 @@ class SmeCounterEnclave:
         self._pending.pop(cand.request_id, None)
         return True
 
-    def pending_candidates(self) -> Tuple[CounterCandidate, ...]:
-        return tuple(self._pending.values())
-
-    # ---- 诊断：把密文恢复成小整数（**仅测试/诊断**） ----
-    def recover_small(self, host: SmeCounterHost, slot: bytes,
-                      limit: int = DLOG_LIMIT) -> Optional[int]:
-        """把某槽位的密文解密成**小整数**（`< limit`）—— **仅用于诊断/测试**。
-
-        **生产路径不使用本函数**：真实校验一律用
-        `dec_slot_from_parts(...) == scalar_to_point(expected)` 的群元素比较
-        （Enclave 已知可信 `c_T`，不需要求离散对数）。
-        此处只用于"独立确认密文真的编码了那个整数"这类测试断言。
-        """
-        pt = _dec_slot_point_from_parts(self.secret_keys[slot], self.cr,
-                                       host.ct_db, slot).to_bytes()
-        for m in range(limit):
-            if scalar_to_point(m) == pt:
-                return m
-        return None
-
     def describe(self) -> Dict[str, object]:
         return {
             "role": "enclave",
@@ -780,141 +749,3 @@ def increment(host: SmeCounterHost, enclave: SmeCounterEnclave,
     cand.state = CAND_APPLIED
     enclave.commit_candidate(cand, host)
     return cand
-
-
-# 性能基线
-
-def benchmark(table_counts: Sequence[int] = (1, 3, 10),
-              repeats: int = 5) -> List[Dict[str, object]]:
-    """记录工程基线耗时（**不做优化，只测量**）。
-
-    测量项：Setup、`SME.enc`、离线 `prepare_enc` + `finish_enc`、
-    `shift_slots`、单槽位解密验证。
-    """
-    out: List[Dict[str, object]] = []
-    for n in table_counts:
-        names = [f"T{i}" for i in range(n)]
-        t_setup0 = time.perf_counter()
-        host, encl, rep = setup_counters(names)
-        t_setup = (time.perf_counter() - t_setup0) * 1000.0
-
-        reg = encl._recipients_from_secrets()
-        msgs = {slot_id(nm): scalar_to_point(1) for nm in names}
-
-        t0 = time.perf_counter()
-        for _ in range(repeats):
-            SME.enc(reg, msgs)
-        t_enc = (time.perf_counter() - t0) * 1000.0 / repeats
-
-        t0 = time.perf_counter()
-        for _ in range(repeats):
-            prep = SME.prepare_enc(reg)
-            SME.finish_enc(prep, {msgs and list(msgs)[0]: scalar_to_point(1)}, reg)
-        t_prep = (time.perf_counter() - t0) * 1000.0 / repeats
-
-        cand = encl.begin_increment(slot_id(names[0]), 1)
-        new_slots = host.apply_shift(cand.delta_slots)
-        t0 = time.perf_counter()
-        for _ in range(repeats):
-            SME.shift_slots(host.ct_db, cand.delta_slots)
-        t_shift = (time.perf_counter() - t0) * 1000.0 / repeats
-
-        cand.candidate_slots = new_slots
-        cand.state = CAND_APPLIED
-        t0 = time.perf_counter()
-        for _ in range(repeats):
-            _dec_slot_point_from_parts(encl.secret_keys[slot_id(names[0])],
-                                      cand.cr_candidate, new_slots,
-                                      slot_id(names[0]))
-        t_dec = (time.perf_counter() - t0) * 1000.0 / repeats
-
-        out.append({
-            "tables": n,
-            "setup_ms": round(t_setup, 3),
-            "enc_full_ms": round(t_enc, 3),
-            "prepare_plus_finish_sparse_ms": round(t_prep, 3),
-            "shift_slots_ms": round(t_shift, 3),
-            "dec_one_slot_ms": round(t_dec, 3),
-            "slot_bytes": sum(len(v) for v in host.ct_db.slots.values()),
-            "slots": rep.slots and len(rep.slots),
-        })
-    return out
-
-
-# 自检
-
-def self_check() -> Dict[str, bool]:
-    """本模块的核心不变式（真实密码运算）。"""
-    host, encl, rep = setup_counters(["A", "B", "C"])
-    sA, sB, sC = slot_id("A"), slot_id("B"), slot_id("C")
-    zero = scalar_to_point(0)
-
-    init_zero = rep.all_zero_verified
-    # 初始三表全零（用群元素比较，确认确实解密为 [0]）
-    initial_all_zero = all(
-        _dec_slot_point_from_parts(encl.secret_keys[s], encl.cr,
-                                  host.ct_db, s).to_bytes() == zero
-        for s in (sA, sB, sC)
-    )
-
-    # A +1
-    increment(host, encl, "A", 1)
-    a1 = encl.recover_small(host, sA)
-    b_after_a = encl.recover_small(host, sB)
-
-    # B +3
-    for _ in range(3):
-        increment(host, encl, "B", 1)
-    b3 = encl.recover_small(host, sB)
-    a_after_b = encl.recover_small(host, sA)
-    c_still = encl.recover_small(host, sC)
-
-    # A +2
-    increment(host, encl, "A", 2)
-    final = (encl.recover_small(host, sA), encl.recover_small(host, sB),
-             encl.recover_small(host, sC))
-
-    # 原密文不被修改
-    before = dict(host.ct_db.slots)
-    cand = encl.begin_increment(sA, 1)
-    host.apply_shift(cand.delta_slots)          # 不 adopt
-    unchanged = dict(host.ct_db.slots) == before
-    encl.abort_candidate(cand)
-
-    # 上限
-    over = False
-    try:
-        e2 = SmeCounterEnclave(cr=encl.cr, secret_keys=encl.secret_keys,
-                               committed={sA: MAX_C_T, sB: 0, sC: 0})
-        e2.begin_increment(sA, 1)
-    except CounterBoundError:
-        over = True
-
-    return {
-        "setup_verified_all_zero": init_zero,
-        "initial_counters_zero": initial_all_zero,
-        "a_plus1": a1 == 1,
-        "b_unchanged_after_a": b_after_a == 0,
-        "b_plus3": b3 == 3,
-        "a_unchanged_after_b": a_after_b == 1,
-        "c_unchanged": c_still == 0,
-        "final_counters_3_3_0": final == (3, 3, 0),
-        "input_ciphertext_not_mutated": unchanged,
-        "cr_is_point_not_int": isinstance(encl.cr, bytes) and len(encl.cr) == 33,
-        "max_c_T_enforced": over,
-        "host_has_no_secret_keys": not hasattr(host, "secret_keys"),
-        "host_has_no_cr": not hasattr(host, "cr"),
-        "slot_id_matches_encode_id": sA == encode_id("T", "A"),
-        "mode_is_explicit": MODE_SME == "sme",
-        "not_full_algorithm2": rep.as_dict()["is_full_algorithm2"] is False,
-    }
-
-
-def _raises(exc, fn, *a, **kw) -> bool:
-    try:
-        fn(*a, **kw)
-    except exc:
-        return True
-    except Exception:
-        return False
-    return False

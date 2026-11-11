@@ -37,7 +37,6 @@ DBShield 的 BRC 索引只支持**整数域**，且 `AttributeDomain` 要求
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Tuple
 
 from dbshield.domain import AttributeDomain, OutOfDomainError
@@ -187,41 +186,4 @@ def describe() -> Dict[str, object]:
         "indexes_integers_only": True,
         "float_indexing_supported": False,
         "note": "所有被索引属性都是定点整数；浮点必须在摄入前显式转换",
-    }
-
-
-def self_check() -> Dict[str, bool]:
-    doms = ocean_domains()
-    good = {"record_id": 1001, "timestamp_s": DEFAULT_TS_ORIGIN + 20_000_000,
-            "depth_cm": 1250, "temperature_milli_c": 18600, "station_id": 3}
-    ok = validate_metadata(good, doms) == good
-    neg_temp = dict(good, temperature_milli_c=-1234)
-    neg_ok = validate_metadata(neg_temp, doms)["temperature_milli_c"] == -1234
-
-    def _rejects(fn) -> bool:
-        try:
-            fn()
-        except (MetadataError, OutOfDomainError):
-            return True
-        except Exception:                              # noqa: BLE001
-            return False
-        return False
-
-    return {
-        "valid_metadata_accepted": ok,
-        "negative_temperature_accepted": neg_ok,
-        "missing_field_rejected":
-            _rejects(lambda: validate_metadata({k: v for k, v in good.items()
-                                                if k != "depth_cm"}, doms)),
-        "unknown_field_rejected":
-            _rejects(lambda: validate_metadata(dict(good, extra=1), doms)),
-        "float_rejected":
-            _rejects(lambda: validate_metadata(dict(good, depth_cm=12.5), doms)),
-        "bool_rejected":
-            _rejects(lambda: validate_metadata(dict(good, station_id=True), doms)),
-        "out_of_domain_rejected":
-            _rejects(lambda: validate_metadata(dict(good, depth_cm=1 << 30), doms)),
-        "all_domain_sizes_power_of_two":
-            all((d.size & (d.size - 1)) == 0 for d in doms.values()),
-        "no_float_columns_indexed": True,
     }

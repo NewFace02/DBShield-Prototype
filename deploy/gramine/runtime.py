@@ -117,13 +117,14 @@ def worker():
     from dbshield.channel import _JsonConnection, _serve
     from dbshield.multiclient import TableWorld
     from dbshield.roles import Enclave
-    from dbshield.split import RemoteHost, deserialize_public_state
+    from dbshield.split import HostProcessError, RemoteHost, deserialize_public_state
     from dbshield.p1p2 import check_counter_invariant
     from lake.persist import _de_domain, _de_schema, _deserialize_trusted, _serialize_trusted
     control = PipeConnection(sys.stdin.buffer, sys.stdout.buffer)
     bootstrap = control.recv()
     passphrase = bytes.fromhex(bootstrap['passphrase'])
-    if 'sealed' in bootstrap:
+    restoring = 'sealed' in bootstrap
+    if restoring:
         from cryptography.exceptions import InvalidTag
         try:
             document = _unseal(bytes.fromhex(bootstrap['sealed']), passphrase)
@@ -141,7 +142,12 @@ def worker():
     if {s.table_id: s for s in schemas} != base.schemas:
         raise ValueError('checkpoint schemas disagree with authenticated protocol state')
     public = deserialize_public_state(bootstrap['public'])
-    host = RemoteHost(public, transport=ExternalHostTransport(bootstrap['host_port']))
+    try:
+        host = RemoteHost(public, transport=ExternalHostTransport(bootstrap['host_port']),
+                          initialize=not restoring)
+    except HostProcessError as exc:
+        control.send(dict(ok=False, error=str(exc)))
+        return 2
     if host.info['storage'] != bootstrap['storage']:
         raise ValueError('Host backend differs from configured backend')
     if bootstrap['storage'] == 'postgresql' and host.info['namespace'] != bootstrap['namespace']:
@@ -171,7 +177,26 @@ def worker():
     grants = {cid: frozenset(bytes.fromhex(t) for t in tids) for cid, tids in identities.items()}
     if any(not tids or not tids.issubset(worlds) for tids in grants.values()):
         raise ValueError('invalid Manager session table grant')
+    expected_rows = None
+    if restoring and bootstrap['storage'] == 'postgresql':
+        expected_rows = document.get('emm_rows', bootstrap['public'].get('storage_stats', {}).get('emm'))
     del bootstrap, document, secret, base, public, view
+
+    def status():
+        state = first.secret
+        return dict(counters={w.schema.table_name: w.enclave.counter for w in worlds.values()},
+                    pending_updates=len(state.pending_updates), host=host.stats(),
+                    counter_invariant_errors=check_counter_invariant(first.enclave, host),
+                    trusted_state_bytes=state.trusted_bytes(),
+                    trusted_fields=sorted(vars(state)), enclave_fields=sorted(vars(first.enclave)),
+                    checkpoint_fields=sorted(_serialize_trusted(state)))
+
+    initial_status = status()
+    if expected_rows is not None and expected_rows != initial_status['host']['emm']:
+        host.close()
+        control.send(dict(ok=False, error='PostgreSQL row count differs from the checkpoint'))
+        return 2
+
     lock = threading.RLock()
     threads, listeners = [], []
     ports = {}
@@ -194,17 +219,8 @@ def worker():
         threads.append(thread)
         thread.start()
 
-    def status():
-        state = first.secret
-        return dict(counters={w.schema.table_name: w.enclave.counter for w in worlds.values()},
-                    pending_updates=len(state.pending_updates), host=host.stats(),
-                    counter_invariant_errors=check_counter_invariant(first.enclave, host),
-                    trusted_state_bytes=state.trusted_bytes(),
-                    trusted_fields=sorted(vars(state)), enclave_fields=sorted(vars(first.enclave)),
-                    checkpoint_fields=sorted(_serialize_trusted(state)))
-
     try:
-        control.send(dict(ok=True, ports=ports, status=status()))
+        control.send(dict(ok=True, ports=ports, status=initial_status))
         while True:
             message = control.recv()
             operation = message.get('operation')
@@ -218,13 +234,16 @@ def worker():
                         saved = dict(schemas=[_ser_schema(s) for s in schemas],
                             domains={t.hex(): {c: _ser_domain(d) for c, d in ds.items()}
                                      for t, ds in domains.items()}, trusted=_serialize_trusted(first.secret))
+                        snapshot_status = status()
+                        if host.info['storage'] == 'postgresql':
+                            saved['emm_rows'] = snapshot_status['host']['emm']
                         result = dict(sealed=_seal(saved, passphrase).hex(),
-                                      public=host.call('dump_public')['public'], status=status())
+                                      public=host.call('dump_public')['public'], status=snapshot_status)
                         del saved
                     elif operation == 'shutdown':
                         if any(t.is_alive() for t in threads):
                             raise RuntimeError('close Client sessions before shutdown')
-                        control.send(dict(ok=True, result=status()))
+                        control.send(dict(ok=True, result={}))
                         break
                     else:
                         raise ValueError('unsupported Manager control operation')
@@ -257,7 +276,7 @@ def trusted_dependencies():
                 fields = line.split()
                 if '=>' in fields:
                     library = fields[fields.index('=>') + 1]
-                    if library.startswith('/') and Path(library).name.startswith(('libgcc_s', 'libffi', 'libstdc++', 'libpython')):
+                    if library.startswith('/') and Path(library).name.startswith(('libgcc_s', 'libffi', 'libstdc++', 'libpython', 'libcrypto')):
                         paths.append(Path(library))
     return sorted({str(p) + ('/' if p.is_dir() else '') for p in paths})
 

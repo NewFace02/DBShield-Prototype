@@ -17,7 +17,7 @@ SGX SDK 式的可信／不可信隔离。
 
 Direct 依赖可信本机 OS 和本机连接。它不提供 SGX 硬件隔离、远程证明或证明后的认证加密通道；不应将这里的本地监听端口暴露为网络服务。
 
-PostgreSQL 连接角色需具有数据库的 `TEMP` 权限：索引批量写入使用只含不透明地址和密文的事务临时表，提交后自动删除。COPY 通过现有连接的 STDIN 发送，不要求数据库服务器读取本地文件或超级用户权限。
+PostgreSQL 连接角色需具有数据库的 `TEMP` 权限，供批量删除和冲突回退使用。临时表只包含不透明地址及密文，提交时清空行。COPY 通过现有连接的 STDIN 发送。
 
 ## 应用调用
 
@@ -48,7 +48,7 @@ Lake 接入前必须使用 `reference_schema` / `reference_domains` 声明引用
 
 ## 正常关闭与恢复
 
-`checkpoint()` 通过独立 Manager 控制管道请求静止快照。Enclave 内按现有可信状态白名单序列化并认证加密，外部只保存密文 `enclave.bin`；Client 凭据另存为加密的 `clients.bin`。PG 模式的 `public.json` 只保存恢复元数据，实际密文仍在 PostgreSQL。
+`checkpoint()` 通过独立 Manager 控制管道请求静止快照。Enclave 状态认证加密后保存为 `enclave.bin`，Client 凭据另存为 `clients.bin`。PostgreSQL 模式恢复时只打开已有命名空间，并核对库指纹和保存时的 EMM 行数。带有原公开行数统计的旧存档仍可读取。
 
 推荐使用 `DirectRuntime.open(checkpoint=...)`。它的 `stop()`、`close()` 和退出 `with` 都会先停止接收新的 SDK 操作，等待已经开始的完整操作结束，再保存并关闭进程。完整操作包含客户端请求构造、序号推进、公开快照过期重试和最终回复，不能只等待某一次 socket 通信结束。不同客户端仍能并发准备请求，Enclave 原有协议锁和 P1/P2 顺序不变。
 
@@ -56,13 +56,30 @@ Lake 接入前必须使用 `reference_schema` / `reference_domains` 声明引用
 
 同一 checkpoint 只应由一个 Manager 管理。输入 CLI 已持有目录锁，使用同一 `--root` 会自动恢复；SIGINT（Ctrl+C）/SIGTERM 请求在操作或批次边界生效，保存成功后才报告停止。Host/Enclave 使用独立进程组，避免终端信号先把子进程杀死。直接使用 Python API 的应用需自行将停止请求交给 `stop()`；SDK 不安装全局信号处理器。
 
-自动等待覆盖该 Manager 持有的 SDK 会话。若应用像独立多用户性能脚本一样，将 socket 和凭据移交给其他客户端进程，仍需先停止并等待这些进程完成、交回最新客户端序号，再调用保存停止；本次没有增加跨进程客户端的停机协商协议。
+自动等待覆盖该 Manager 持有的 SDK 会话。若应用把 socket 和凭据交给其他客户端进程，应先等待这些进程完成并收回最新客户端序号，再保存停机。
 
 检查点由多个文件构成，保存中途失败可能留下混合版本；不能保证每次失败都保留完整旧存档。显式 `stop()` 失败后应优先修复存储并用仍存活的运行时重试；不要把中途写出的目录当成成功检查点。
 
 这些文件与 PostgreSQL 之间没有跨存储原子提交、防回滚或掉电恢复保证。操作系统必须给保存和退出留足时间；SIGKILL、突然断电或保存中途被强制结束不属于正常停机。管理口令不是 SGX 密封密钥。
 
 
+## 必需的 GGM 原生模块
+
+主密钥求值和受限叶子求值统一调用原生路径循环；HMAC-SHA512、输入编码和状态不变，不再提供 Python 叶子求值回退。授权范围构造和树遍历仍由 Python 实现。需要 C 编译器、当前 Python 的开发头文件及 OpenSSL 3 开发包（Ubuntu 系统包：`build-essential python3-dev libssl-dev`；自带 Python 需使用其匹配的头文件）。安装 requirements 后，在项目根目录、运行项目的同一个 Python 环境中编译（更换 Python ABI 或平台后重编译）：
+
+```bash
+python - <<'PY'
+import subprocess, sysconfig
+from pathlib import Path
+p = Path('project/primitive/_ggm')
+subprocess.run(['cc', '-O3', '-shared', '-fPIC',
+                '-I' + sysconfig.get_path('include'), str(p.with_suffix('.c')),
+                '-o', str(p) + sysconfig.get_config_var('EXT_SUFFIX'), '-lcrypto'], check=True)
+PY
+```
+
+编译产物不提交 Git；启动时 Gramine 将模块及其 libcrypto 依赖纳入可信文件清单。构建在启动前完成，Enclave 内不执行编译器。模块缺失或加载失败会直接报错，需要重新构建；checkpoint 格式不变。
+
 ## 保留测试
 
-仅保留 65,536 行和 4,096 张图片性能入口，命令及计时范围见 [tests/README.md](../tests/README.md)。最新结果集中在 benchmarks/results。
+Q6 和图片性能入口的命令及计时范围见 [tests/README.md](../tests/README.md)。

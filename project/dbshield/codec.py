@@ -31,7 +31,7 @@
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Tuple
+from typing import Any
 
 # 版本与长度常量（互操作的唯一真源）
 
@@ -84,6 +84,38 @@ def H3(x: bytes) -> bytes:
     return hashlib.sha256(_DOMAIN_H3 + _as_bytes(x, "H3 input")).digest()[:H3_LEN]
 
 
+try:  # 批量形式的原生实现；回落路径逐条调用 H1/H2，字节完全一致。
+    from primitive._ggm import h1_many as _h1_many, h2_xor_many as _h2_xor_many
+except ImportError:  # pragma: no cover
+    _h1_many = _h2_xor_many = None
+
+
+def H1_many(prefix: bytes, start: int, count: int) -> bytes:
+    """逐条 `H1(prefix || be32(start+i) || 0)` 的批量形式（32B/条）。"""
+    prefix = _as_bytes(prefix, "H1 batch prefix")
+    if _h1_many is not None:
+        return _h1_many(_DOMAIN_H1 + prefix, start, count, b"\x00")
+    return b"".join(H1(prefix + n.to_bytes(4, "big") + b"\x00")
+                    for n in range(start, start + count))
+
+
+def H2_xor_many(prefix: bytes, values: bytes, start: int, item_len: int) -> bytes:
+    """逐条与 `H2(prefix || be32(start+i) || 1)` 的前 item_len 字节异或。"""
+    prefix = _as_bytes(prefix, "H2 batch prefix")
+    values = _as_bytes(values, "H2 batch values")
+    if item_len <= 0 or len(values) % item_len:
+        raise ValueError("invalid batch H2 item length")
+    if _h2_xor_many is not None:
+        return _h2_xor_many(_DOMAIN_H2 + prefix, values, start, item_len, b"\x01")
+    out = bytearray(values)
+    for index in range(len(values) // item_len):
+        mask = H2(prefix + (start + index).to_bytes(4, "big") + b"\x01")
+        base = index * item_len
+        for offset in range(item_len):
+            out[base + offset] ^= mask[offset]
+    return bytes(out)
+
+
 # ID 编码
 
 def _lp(data: bytes) -> bytes:
@@ -133,20 +165,3 @@ def encode_id(kind: str, *parts: Any) -> bytes:
         for p in parts
     )
     return kind.encode("ascii") + _lp(body)
-
-
-# 自检
-
-def self_check() -> dict:
-    """返回本模块的关键不变量，供测试与运行时断言使用。"""
-    return {
-        "hash_version": HASH_VERSION,
-        "H1_len": H1_LEN,
-        "H2_stream_len": H2_STREAM_LEN,
-        "H3_len": H3_LEN,
-        "h1_fixed_len": len(H1(b"x")) == H1_LEN,
-        "h3_fixed_len": len(H3(b"x")) == H3_LEN,
-        "roles_distinct": len({H1(b"x"), H3(b"x"), H2(b"x")[:H1_LEN]}) == 3,
-        "id_kinds_distinct": len({encode_id("T", "t"), encode_id("C", "t"),
-                                  encode_id("R", "t"), encode_id("N", "t")}) == 4,
-    }

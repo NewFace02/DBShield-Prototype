@@ -198,7 +198,7 @@ class Lake(ReferenceFlow):
             self.attach_database(restored,extras=extras)
 
     # ---- Host 构造辅助（本地 / 跨进程 [+ PostgreSQL]）----
-    def _wrap_host(self, local_host, pg_namespace: Optional[str] = None):
+    def _wrap_host(self, local_host, pg_namespace: Optional[str] = None, *, initialize=True):
         """`split_host=True` 时把本地 Host 的**公开状态**交给独立 Host 进程。
 
         若 `pg_dsn` 已配置，则 Host 子进程**在自己的进程内**建立 PostgreSQL
@@ -209,7 +209,7 @@ class Lake(ReferenceFlow):
         from dbshield.split import RemoteHost
         if self.pg_mode:
             return RemoteHost(local_host._pt, pg_dsn=self.pg_dsn,
-                              pg_namespace=pg_namespace)
+                              pg_namespace=pg_namespace, initialize=initialize)
         return RemoteHost(local_host._pt)
 
     @staticmethod
@@ -326,7 +326,7 @@ class Lake(ReferenceFlow):
             legacy_ct = len(getattr(public.blocks, "_blocks", {}) or {})
             if legacy_ct:
                 from dbshield.pg_backend import PgBackend
-                _be = PgBackend(self.pg_dsn, namespace=pg_namespace)
+                _be = PgBackend(self.pg_dsn, namespace=pg_namespace, initialize=False)
                 try:
                     _n = _be.stats()["blocks"]
                 finally:
@@ -339,7 +339,7 @@ class Lake(ReferenceFlow):
                         "in PG mode (would silently drop the legacy ciphertext). "
                         "Legacy migration tooling was removed; preserve the source and use the compatible old release to export before reimporting into a new database.")
         host = self._wrap_host(Host(public, f2=secret.f2),
-                               pg_namespace=pg_namespace)
+                               pg_namespace=pg_namespace, initialize=False)
         encl = Enclave(secret, domains=doms)
         from .multi_persist import load_client_credentials
         credential_path = os.path.join(self._dataset_dir(name), "client-credential.bin")

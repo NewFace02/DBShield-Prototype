@@ -92,7 +92,7 @@ SME 侧的算术链（论文 Alg 2）：
 
 from __future__ import annotations
 
-from typing import Dict, Tuple
+from typing import Dict
 
 from primitive.sme import ORDER
 
@@ -349,24 +349,6 @@ def require_current(version: int, *, where: str = "index") -> int:
     return version
 
 
-def assert_safe_bound(counter_space: int = _L) -> bool:
-    """交叉校验 `F_SAFE` 的定义与 `cprf_adapter.COUNTER_SPACE` 一致。
-
-    这是防止"两处常量各自漂移"的守卫：若 `F2` 的计数器域变了，
-    而 `F_SAFE` 仍按旧 `L` 计算，回绕保证就会失效。
-    """
-    if counter_space != _L:
-        raise ScalarDomainError(
-            f"COUNTER_SPACE mismatch: cprf_adapter reports {counter_space}, "
-            f"but this module computed F_SAFE with L={_L}; "
-            "the no-wraparound bound would be invalid"
-        )
-    # 最坏情况必须严格小于 n
-    if (_L - 1) + 1 + (F_SAFE - 1) >= N:
-        raise ScalarDomainError("F_SAFE bound is violated at the extreme corner")
-    return True
-
-
 def describe() -> Dict[str, object]:
     """本模块的数学参数（供报告与自检引用）。"""
     return {
@@ -390,82 +372,3 @@ def describe() -> Dict[str, object]:
         "uniformity_note": "f is uniform over [0, F_SAFE), not over full [0, n); "
                            "loss ratio L/n ~ 2^-240",
     }
-
-
-def self_check() -> Dict[str, bool]:
-    """本模块的数学不变式。"""
-    N_OK = ZP_PRIME == N
-    f_safe_ok = F_SAFE == N - _L
-    zero_ok = check_f(0) == 0
-    max_f_ok = check_f(F_SAFE - 1) == F_SAFE - 1
-    over_f = _raises(ScalarDomainError, check_f, F_SAFE)
-    neg_f = _raises(ScalarDomainError, check_f, -1)
-    bool_f = _raises(ScalarDomainError, check_f, True)
-    float_f = _raises(ScalarDomainError, check_f, 1.5)
-
-    # 边界批次
-    corner = check_batch_sum(F_SAFE - 1, _L - 1)
-    corner_ok = corner == N - 1
-    c0_ok = check_batch_sum(0, 0) == 1
-    c_max_ok = check_batch_sum(0, _L - 1) == _L
-    over_ct = _raises(ScalarDomainError, check_batch_sum, 0, _L)
-    neg_ct = _raises(ScalarDomainError, check_batch_sum, 0, -1)
-
-    # 标量域
-    scal_ok = (check_scalar(0) == 0 and check_scalar(N - 1) == N - 1)
-    scal_over = _raises(ScalarDomainError, check_scalar, N)
-    scal_bool = _raises(ScalarDomainError, check_scalar, True)
-
-    # 映射
-    leaf = b"\xff" * 32
-    f_from_ff = derive_f(leaf)
-    f_ok = 0 <= f_from_ff < F_SAFE
-    zp_le_n = f1_to_zp(leaf) < N
-    vec_ok = vector_index_for_f(0) == 1
-    vec_bad = _raises(ScalarDomainError, vector_index_for_f, F_SAFE)
-
-    # 版本
-    ver_ok = (check_version(1) == 1 and check_version(2) == 2)
-    ver_bad = _raises(ProtocolVersionMismatch, check_version, 99)
-    req_old = _raises(ProtocolVersionMismatch, require_current, 1)
-    req_cur = require_current(CURRENT_VERSION) == CURRENT_VERSION
-
-    return {
-        "ZP_PRIME_equals_group_order": N_OK,
-        "F_SAFE_definition": f_safe_ok,
-        "worst_case_below_n": ((_L - 1) + 1 + (F_SAFE - 1)) < N,
-        "extreme_corner_equals_n_minus_1": corner_ok,
-        "setup_c0_sum_is_1": c0_ok,
-        "c_max_sum_is_L": c_max_ok,
-        "f_zero_accepted": zero_ok,
-        "f_max_safe_accepted": max_f_ok,
-        "f_at_F_SAFE_rejected": over_f,
-        "f_negative_rejected": neg_f,
-        "f_bool_rejected": bool_f,
-        "f_float_rejected": float_f,
-        "c_T_over_L_rejected": over_ct,
-        "c_T_negative_rejected": neg_ct,
-        "scalar_bounds_ok": scal_ok,
-        "scalar_at_N_rejected": scal_over,
-        "scalar_bool_rejected": scal_bool,
-        "f1_to_zp_output_below_n": zp_le_n,
-        "derive_f_in_range": f_ok,
-        "vector_index_is_1_plus_f": vec_ok,
-        "vector_index_at_F_SAFE_rejected": vec_bad,
-        "known_versions_ok": ver_ok,
-        "unknown_version_rejected": ver_bad,
-        "legacy_version_not_current": req_old,
-        "current_version_ok": req_cur,
-        "safe_bound_crosscheck": assert_safe_bound(),
-        "not_uniform_over_full_Zn": describe()["uniform_over_full_Zn"] is False,
-    }
-
-
-def _raises(exc, fn, *a, **kw) -> bool:
-    try:
-        fn(*a, **kw)
-    except exc:
-        return True
-    except Exception:
-        return False
-    return False

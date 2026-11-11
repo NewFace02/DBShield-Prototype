@@ -1,6 +1,7 @@
 # Python and local dependencies
 __pycache__/
 *.py[cod]
+project/primitive/_ggm*.so
 .venv/
 venv/
 .vendor/
@@ -35,3 +36,6 @@ Desktop.ini
 /benchmarks/results/**/runtime/
 /benchmarks/results/**/restart/
 /benchmarks/results/**/checkpoint/
+
+# Regenerate TPC-H inputs with the pinned DBGEN recipe in tests/README.md.
+/benchmarks/data/tpch/*.tbl

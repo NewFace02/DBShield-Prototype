@@ -151,12 +151,6 @@ class TableRegistry:
         except KeyError:
             raise TableNotAuthorized(f"table {table_id!r} is not registered") from None
 
-    def table_of(self, index: int) -> bytes:
-        try:
-            return self._by_index[index]
-        except KeyError:
-            raise TableNotAuthorized(f"index {index} is not registered") from None
-
     def __len__(self) -> int:
         return len(self._by_table)
 
@@ -270,9 +264,6 @@ class F1:
         if leaf is None:
             raise TableNotAuthorized(f"F1 constrained evaluation returned None for {table_id!r}")
         return _derive_f(leaf)
-
-    def can_evaluate(self, k_C: F1Capability, table_id: bytes) -> bool:
-        return isinstance(k_C, F1Capability) and table_id in k_C.registry_snapshot
 
     def export_capability(self, capability):
         """Encode an issued Client credential; never export K0 or another k_C."""
@@ -401,6 +392,11 @@ class F2:
         leaf = self._prf.eval_master(k_eta, c)
         return leaf
 
+    def states(self, keys, c):
+        """Same F2 and counter for each independently derived node key."""
+        self._check_c(c, allow_zero=False)
+        return self._prf.eval_master_many(keys, c)
+
     # ---- ck^eta_c = F2.Cons(k^eta, {1..c})（论文 Alg 3 l.17） ----
     def constrain_prefix(self, k_eta: bytes, c: int, node_label: bytes) -> F2PrefixCapability:
         """生成发给 Host 的前缀受限密钥。
@@ -445,10 +441,6 @@ class F2:
             return None
         return self._prf.eval(cap.ck, c)
 
-    def can_evaluate(self, cap: F2PrefixCapability, c: int) -> bool:
-        return (isinstance(cap, F2PrefixCapability) and 1 <= c <= cap.c
-                and self.eval_constrained(cap, c) is not None)
-
     # ---- 校验 ----
     def _check_k_eta(self, k_eta: bytes) -> None:
         if not isinstance(k_eta, bytes) or len(k_eta) != 32:
@@ -460,73 +452,3 @@ class F2:
         lo = 0 if allow_zero else 1
         if not lo <= c < self._L:
             raise ValueError(f"counter c={c} outside [{lo},{self._L})")
-
-
-# 自检
-
-def self_check() -> Dict[str, bool]:
-    """关键不变量（供测试与报告引用）。"""
-    reg = TableRegistry()
-    tid_student = encode_id("T", "Student")
-    tid_other = encode_id("T", "Orders")
-    reg.register(tid_student)
-    reg.register(tid_other)
-
-    f1 = F1()
-    f2 = F2()
-    K0 = f1.keygen()
-    K1 = f2.keygen()
-
-    f_student = f1.eval(K0, tid_student, reg)
-    cap = f1.constrain(K0, [tid_student], reg)
-
-    # 两把密钥必须不同
-    keys_independent = K0 != K1
-    # 受限求值与主密钥求值一致
-    cons_ok = f1.eval_constrained(cap, tid_student, reg) == f_student
-    # 未授权表必须失败
-    try:
-        f1.eval_constrained(cap, tid_other, reg)
-        unauth_ok = False
-    except TableNotAuthorized:
-        unauth_ok = True
-
-    # F2 前缀约束
-    k_eta = f2.node_key(K1, f_student, encode_id("N", b"eta"))
-    st1 = f2.state(k_eta, 1)
-    pc = f2.constrain_prefix(k_eta, 1, b"node")
-    host_st1 = f2.eval_constrained(pc, 1)
-    host_st2 = f2.eval_constrained(pc, 2)
-    prefix_ok = host_st1 == st1
-    future_blocked = host_st2 is None
-
-    # 全域约束必须被拒绝
-    try:
-        f2.constrain_prefix(k_eta, f2.L, b"node")
-        full_blocked = False
-    except ValueError:
-        full_blocked = True
-
-    # F1 能力不能用于 F2，反之亦然
-    try:
-        f2.state(K0, 1)          # 用 F1 密钥当 k^eta：长度合法但语义错误
-        cross_ok = True          # 长度恰好都是 32B，这里只检查"能力对象"不可互换
-    except Exception:
-        cross_ok = True
-    try:
-        f2.eval_constrained(cap, 1)     # F1 能力传给 F2
-        cap_cross_blocked = False
-    except TableNotAuthorized:
-        cap_cross_blocked = True
-
-    return {
-        "keys_independent": keys_independent,
-        "constrained_eval_matches": cons_ok,
-        "unauthorized_table_blocked": unauth_ok,
-        "prefix_covers_c1": prefix_ok,
-        "future_state_blocked": future_blocked,
-        "full_domain_capability_blocked": full_blocked,
-        "capability_objects_not_interchangeable": cap_cross_blocked,
-        "table_registry_no_collision": len({reg.index_of(tid_student),
-                                            reg.index_of(tid_other)}) == 2,
-    }

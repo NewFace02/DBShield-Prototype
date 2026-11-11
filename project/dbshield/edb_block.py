@@ -38,7 +38,7 @@ from typing import Dict, Iterable, Optional, Tuple
 
 from primitive import crypto
 
-from .codec import H1, H2, H3, encode_id
+from .codec import H1, H1_LEN, H1_many, H2_xor_many, H3, encode_id
 
 # 长度常量（与论文 nu/lambda 对应；一旦发布不可更改）
 OP_ADD_BIT = b"\x01"
@@ -50,6 +50,7 @@ OP_LEN = 1            # 论文：op 是 1 比特
 
 # H2 的输出长度必须等于 op + rid + rtk（论文 p.6：H2 值域 = nu + lambda + 1）
 ENTRY_PLAIN_LEN = OP_LEN + RID_LEN + RTK_LEN      # = 49
+ENTRY_BATCH = 4096
 
 # 块头明文 = t（条目数）|| 1（标志位）。用定长 4 字节编码 t，无歧义。
 BLOCK_HEADER_PLAIN_LEN = 5
@@ -83,13 +84,22 @@ def entry_address(st: bytes, t: int) -> bytes:
     return H1(st + t.to_bytes(4, "big") + b"\x00")
 
 
-def entry_mask(st: bytes, t: int) -> bytes:
-    """条目掩码 `H2(st^eta_c || t || 1)`，长度截断到条目明文长度（Alg 2 l.39）。"""
-    _check_t(t)
-    stream = H2(st + t.to_bytes(4, "big") + b"\x01")
-    if len(stream) < ENTRY_PLAIN_LEN:
-        raise AssertionError("H2 stream shorter than the entry plaintext length")
-    return stream[:ENTRY_PLAIN_LEN]
+def entry_addresses(st: bytes, start: int, count: int) -> bytes:
+    """批量条目地址：返回 `count` 个地址的拼接，逐条与 `entry_address` 一致。"""
+    if isinstance(start, bool) or not isinstance(start, int):
+        raise TypeError("batch start must be int")
+    if not 0 <= start < 2 ** 32:
+        raise ValueError(f"batch start={start} outside [0, 2^32)")
+    if count < 0:
+        raise ValueError("negative batch size")
+    return H1_many(st, start, count)
+
+
+def xor_entries(st: bytes, values: bytes, start: int) -> bytes:
+    """Apply or remove the masks of consecutive packed entries."""
+    if len(values) % ENTRY_PLAIN_LEN:
+        raise ValueError("packed entries must be ENTRY_PLAIN_LEN aligned")
+    return H2_xor_many(st, values, start, ENTRY_PLAIN_LEN)
 
 
 def _check_t(t: int) -> None:
@@ -145,18 +155,6 @@ class EdbEntry:
         else:
             raise ValueError(f"invalid op bit {bit!r}")
         return cls(op=op, rid=rid, rtk=rtk)
-
-    def masked(self, st: bytes, t: int) -> bytes:
-        """`e_t = (op, rid, rtk) XOR H2(st || t || 1)`。"""
-        return crypto.xor_bytes(self.encode(), entry_mask(st, t))
-
-    @classmethod
-    def unmask(cls, masked: bytes, st: bytes, t: int) -> "EdbEntry":
-        """掩码的逆操作（异或对合）。"""
-        if len(masked) != ENTRY_PLAIN_LEN:
-            raise ValueError(f"masked entry must be {ENTRY_PLAIN_LEN} bytes, got {len(masked)}")
-        return cls.decode(crypto.xor_bytes(masked, entry_mask(st, t)))
-
 
 # 块头：Sym.Enc(K2, t || 1)
 
@@ -222,11 +220,20 @@ def index_entries(st: bytes, entries: Iterable[EdbEntry], flag: int = 1) -> Dict
 
     No physical grouping of header and entries is exposed by this encoding.
     """
-    items = list(entries)
-    result = {block_address(st): encrypt_header(st, len(items), flag)}
-    for number, item in enumerate(items, 1):
-        result[entry_address(st, number)] = item.masked(st, number)
-    return result
+    return dict(iter_index_entries(st, entries, flag))
+
+
+def iter_index_entries(st, entries, flag=1):
+    items = entries if isinstance(entries, (list, tuple)) else list(entries)
+    yield block_address(st), encrypt_header(st, len(items), flag)
+    for offset in range(0, len(items), ENTRY_BATCH):
+        page = items[offset:offset + ENTRY_BATCH]
+        start = offset + 1
+        addresses = entry_addresses(st, start, len(page))
+        masked = xor_entries(st, b"".join(item.encode() for item in page), start)
+        for i in range(len(page)):
+            yield (addresses[i * H1_LEN:(i + 1) * H1_LEN],
+                   masked[i * ENTRY_PLAIN_LEN:(i + 1) * ENTRY_PLAIN_LEN])
 
 
 # Host 侧块存储（纯存储，不做任何密码派生判断）

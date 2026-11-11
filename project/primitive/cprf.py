@@ -56,6 +56,8 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 from .brc import BRCDomain, cover, _require_int
+from ._ggm import leaf as _native_leaf
+from ._ggm import leaves as _native_leaves
 
 
 # ============================================================
@@ -200,26 +202,16 @@ class GGMCPRF:
 
 
     def _derive_leaf(self, seed, lo, hi, target):
-        """
-        从任意 constrained node 向下推导叶节点。
-        """
-
-        while lo != hi:
-
-            mid = (lo + hi) // 2
-            left_seed, right_seed = self._expand(seed)
-
-            if target <= mid:
-
-                seed = left_seed
-                hi = mid
-
-            else:
-
-                seed = right_seed
-                lo = mid + 1
-
-        return seed
+        """Native GGM path; chunk unusually large domains without truncation."""
+        size = hi - lo + 1
+        if size < 1 or size & (size - 1) or not lo <= target <= hi:
+            raise ValueError("invalid GGM subtree or target")
+        depth, index = size.bit_length() - 1, target - lo
+        while depth > 64:
+            depth -= 64
+            seed = _native_leaf(seed, index >> depth, 64)
+            index &= (1 << depth) - 1
+        return _native_leaf(seed, index, depth)
 
 
     # ========================================================
@@ -245,6 +237,23 @@ class GGMCPRF:
             self.L - 1,
             target
         )
+
+    def eval_master_many(self, keys, x):
+        """Independent keys at one counter; transient packed native call."""
+        _require_int(x, "x")
+        if not 1 <= x <= self.L:
+            raise ValueError("x outside domain")
+        keys = list(keys)
+        for key in keys:
+            self._check_key(key)
+        seeds = b''.join(keys)
+        depth, index = self.L.bit_length()-1, x-1
+        while depth > 64:
+            depth -= 64
+            seeds = _native_leaves(seeds, index >> depth, 64)
+            index &= (1 << depth)-1
+        result = _native_leaves(seeds, index, depth)
+        return [result[i:i+32] for i in range(0,len(result),32)]
 
 
     # ========================================================

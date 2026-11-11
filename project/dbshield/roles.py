@@ -9,22 +9,19 @@ SQL plans, hardware TEE and remote attestation are not claimed complete.
 
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from primitive import crypto
-from primitive.SCEMM import (
-    SCEMM,
-    _decode_payload,
-    _xor_stream,
-)
+from primitive.SCEMM import SCEMM
 
 from . import index as index_mod
 from . import edb_block as block_mod
 from . import scalar_field
 from .sme_counter import CounterDivergenceError
 from .counters import CounterStore, TableCounter
-from .codec import H1, encode_id, encode_int
+from .codec import H1_LEN, encode_id, encode_int
 from .cprf_adapter import (
     F1,
     F2,
@@ -53,6 +50,9 @@ from .updates import (
 
 ROW_TOKEN_BYTES = 16
 PROTOCOL_FORMAT = "independent-kv-point-prf-random-id-DS4-st5-counter32"
+
+#: 未融合 capability 的旧轮次块头按批读取（仍是 Alg.4 的逐轮逻辑，只是批内并发）。
+_HEADER_BATCH = 4096
 
 
 class F1AuthorizationError(TableNotAuthorized):
@@ -405,7 +405,7 @@ class Enclave:
         row_token = utk["r"]
         host_update = HostUpdate(SCEMMAddress(utk["u"]), MaskedPayload(utk["e"]),
                                  index_mod.make_label(row_token))
-        return TrustedUpdate(RowContent(row_token, dict(fields), record_id), host_update)
+        return TrustedUpdate(RowContent(row_token, fields), host_update)
 
     def _validate_record(self, record: Mapping[str, int]) -> Dict[str, int]:
         if not isinstance(record, Mapping):
@@ -595,8 +595,8 @@ class Enclave:
             return self._st.f2.node_key_from_point(key, f, eta)
         return self._st.f2.node_key(key, f, eta)
 
-    def node_state(self, col_id, node, c, f=None):
-        return self._st.f2.state(self.node_key(col_id, node, f), c)
+    def node_states(self, nodes, c, f=None):
+        return self._st.f2.states((self.node_key(cid,node,f) for cid,node in nodes), c)
 
     # 任务 3.3：论文式 EDB Block
     def _index_nodes(self, fields):
@@ -640,41 +640,22 @@ class Enclave:
         return SearchToken(column_id=cid, keywords=(), table_id=schema.table_id,
                            capabilities=caps, nodes=tuple(nodes) if caps else ())
 
-    def _unmask_row(self, host_payload: bytes, row_token: bytes) -> bytes:
-        """Remove SCEMM masking; authorized Host also receives rtk in Search.
-
-        The unmasked value is still Sym.Enc(row), not plaintext row data.
-        """
-        if not isinstance(host_payload, bytes) or not host_payload:
-            raise ValueError("host payload must be non-empty bytes")
-        unmasked = _xor_stream(host_payload, row_token)
-        value, op = _decode_payload(unmasked)
-        if op != "add":
-            raise ValueError(f"payload is not a live row (op={op!r})")
-        return value
-
     # 任务 3.3：从 EDB Block 条目还原查询结果
-    def process_block_entries(self, column, lo, hi, entries, payloads):
-        self._domain(column).check_range(lo, hi)
-        by_address = dict(payloads)
-        schema = self._st.schema
+    def process_block_entries(self, column, lo, hi, pages):
         seen = set()
         results = []
-        for entry in entries:
-            if entry.op != "add":
-                raise NotImplementedError("del is deferred")
-            key = (entry.rid, entry.rtk)
-            if key in seen:
-                continue
-            seen.add(key)
-            payload = by_address.get(H1(entry.rtk))
-            if payload is None:
-                raise ValueError("SCEMM candidate has no row payload")
-            envelope = self._unmask_row(payload, entry.rtk)
-            fields = self._decrypt_row(envelope, expected_rid=entry.rid)
-            self._validate_record(fields)
-            if lo <= fields[column] <= hi:
-                results.append(fields)
+        with closing(pages):
+            self._domain(column).check_range(lo, hi)
+            for entries, payloads in pages:
+                for entry in entries:
+                    key = (entry.rid, entry.rtk)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    fields = self._decrypt_row(payloads[entry.rtk], expected_rid=entry.rid)
+                    self._validate_record(fields)
+                    if lo <= fields[column] <= hi:
+                        results.append(fields)
         return results
 
     # 测试/审计辅助
@@ -683,8 +664,7 @@ class Enclave:
 class Host:
     """不可信侧：持有 pt = (EDB, EMM, ctDB) 与索引，执行密态检索。
 
-    **接口层面保证**：本类的所有公开方法签名中不出现密钥、明文或行 Token；
-    方法体也不访问任何秘密状态（它根本没有对 SecretState 的引用）。
+    查询时接收授权索引揭示的行 Token；SCEMM 返回行密文，行解密密钥留在 Enclave。
     """
 
     def __init__(self, public: PublicState, f2: Optional[F2] = None) -> None:
@@ -719,27 +699,6 @@ class Host:
             return ch.ct_db
         return self._pt.ct_db
 
-    def apply_update(self, host_update, keywords=None):
-        """SCEMM.Update: EMM only. No duplicate row or keyword-row edges."""
-        if keywords:
-            raise ValueError("legacy keyword-row indexes are not part of the protocol")
-        if not isinstance(host_update, HostUpdate):
-            raise TypeError("apply_update expects HostUpdate")
-        self._pt.emm.put(host_update.address.u, host_update.payload.e)
-
-    def apply_index_keywords(self, keywords):
-        if keywords:
-            raise ValueError("legacy keyword-row indexes are not part of the protocol")
-
-    def apply_updates(self, host_updates):
-        """Apply a batch of opaque SCEMM tokens in the caller's transaction."""
-        updates = {}
-        for update in host_updates:
-            if not isinstance(update, HostUpdate):
-                raise TypeError("apply_updates expects HostUpdate items")
-            updates[update.address.u] = update.payload.e
-        self._pt.emm.put_many(updates)
-
     # ---- 任务 3.3：EDB Block 存取 ----
     def apply_block_updates(self, updates: Mapping[bytes, bytes]) -> None:
         """落库块更新：`{块地址: 块密文}`。
@@ -750,67 +709,136 @@ class Host:
         for addr, blk in updates.items():
             self._pt.blocks.put(addr, blk)
 
-    def _search_steps(self, token):
+    def apply_updates(self, updates: Mapping[bytes, bytes]) -> None:
+        SCEMM(store=self.emm).update_many(updates)
+
+    def _search_steps(self, token, with_payloads=True):
         """Algorithm 4, insert scope: consume queried KV, SCEMM, rebuild.
 
         Newest-to-oldest follows the fusion-at-latest-state / stop-at-fusion
         semantics (Fig.3); never skip a newer update after encountering fusion.
         Only this query's node candidates are transiently retained by Host.
         Q2 uses the user-approved c+1 write numbering correction.
+        With a remote Enclave, HostService fetches each page's row ciphertexts.
         """
         store = self._pt.blocks
-        groups, consumed = [], {}
+        backend = getattr(store, "pg_backend", None)
+        candidates, consumed = {}, {}
+        rebuild, to_delete = [], []
         for cap in token.capabilities:
             node_entries = {}
+            pending = []
+            pending_size = 0
             latest = self._f2.eval_constrained(cap, cap.c)
-            for round_number in range(cap.c, 0, -1):
-                state = self._f2.eval_constrained(cap, round_number)
-                if state is None:
-                    raise ValueError("state outside constrained capability")
-                address = block_mod.block_address(state)
-                header = store.get(address)
-                if header is None:
-                    continue
-                count, flag = block_mod.decrypt_header(state, header)
-                consumed[address] = header
-                # Only this authenticated header's entries, in bounded pages.
-                # Do not prefetch older rounds past the fusion stop condition.
-                for start in range(1, count + 1, 500):
-                    keys = [block_mod.entry_address(state, n)
-                            for n in range(start, min(start + 500, count + 1))]
-                    values = store.get_many(keys)
-                    for number, key in enumerate(keys, start):
-                        value = values.get(key)
-                        if value is None:
-                            raise ValueError("missing EDB index entry")
-                        entry = block_mod.EdbEntry.unmask(value, state, number)
+            if latest is None:
+                raise ValueError("state outside constrained capability")
+
+            def flush_entries():
+                nonlocal pending_size
+                if not pending:
+                    return
+                values = store.get_many(key for _, _, keys, _ in pending for key in keys)
+                for state, start, keys, replace_block in pending:
+                    raw = [values.get(key) for key in keys]
+                    if any(value is None for value in raw):
+                        raise ValueError("missing EDB index entry")
+                    if replace_block:
+                        to_delete.extend(keys)
+                        if backend is None:
+                            consumed.update(zip(keys, raw))
+                    plain = block_mod.xor_entries(state, b"".join(raw), start)
+                    step = block_mod.ENTRY_PLAIN_LEN
+                    for offset in range(0, len(keys) * step, step):
+                        entry = block_mod.EdbEntry.decode(plain[offset:offset + step])
                         if entry.op != "add":
                             raise NotImplementedError("del is deferred")
-                        consumed[key] = value
-                        node_entries[(entry.rid, entry.rtk)] = entry
-                if flag == 0:
-                    break
-            groups.append((latest, list(node_entries.values())))
-        entries = list({(e.rid,e.rtk):e for _,group in groups for e in group}.values())
-        payloads = self.fetch_rows_by_token(e.rtk for e in entries)
-        if len(payloads) != len({H1(e.rtk) for e in entries}):
-            raise ValueError("SCEMM row missing; refusing to rebuild a partial result")
-        updates = {}
-        for latest, group in groups:
-            updates.update(block_mod.index_entries(latest, group, flag=0))
+                        key = (entry.rid, entry.rtk)
+                        candidates[key] = entry
+                        if replace_block:
+                            node_entries[key] = entry
+                pending.clear()
+                pending_size = 0
+
+            def consume(round_number, state, address, header):
+                nonlocal pending_size
+                count, flag = block_mod.decrypt_header(state, header)
+                replace_block = round_number != cap.c or flag != 0
+                if replace_block:
+                    to_delete.append(address)
+                    if backend is None:
+                        consumed[address] = header
+                # Queue entries from decoded headers in scan order.
+                start = 1
+                while start <= count:
+                    size = min(count - start + 1, block_mod.ENTRY_BATCH - pending_size)
+                    packed = block_mod.entry_addresses(state, start, size)
+                    keys = [packed[i:i + H1_LEN] for i in range(0, len(packed), H1_LEN)]
+                    pending.append((state, start, keys, replace_block))
+                    start += size
+                    pending_size += size
+                    if pending_size == block_mod.ENTRY_BATCH:
+                        flush_entries()
+                return flag
+
+            # Alg.4 l.13: the newest round alone keeps the steady fused case at
+            # one lookup; only older rounds are read in bounded header batches.
+            done = False
+            address = block_mod.block_address(latest)
+            header = store.get(address)
+            if header is not None:
+                done = consume(cap.c, latest, address, header) == 0
+            fused_current = done
+            round_number = cap.c - 1
+            while round_number > 0 and not done:
+                first = max(1, round_number - _HEADER_BATCH + 1)
+                rounds = list(range(round_number, first - 1, -1))
+                states = [self._f2.eval_constrained(cap, j) for j in rounds]
+                if any(state is None for state in states):
+                    raise ValueError("state outside constrained capability")
+                addresses = [block_mod.block_address(state) for state in states]
+                headers = store.get_many(addresses)
+                for j, state, address in zip(rounds, states, addresses):
+                    header = headers.get(address)
+                    if header is None:
+                        continue
+                    if consume(j, state, address, header) == 0:
+                        done = True
+                        break
+                round_number = first - 1
+            flush_entries()
+            if not fused_current:
+                rebuild.append((latest, list(node_entries.values())))
+        entries = list(candidates.values())
+        del candidates
+        if with_payloads:
+            payloads = self.fetch_rows_by_token(e.rtk for e in entries)
+        else:
+            payloads = {}
         # Parse/fetch succeeds before publishing the storage transaction. There
         # is no full-DB snapshot, Enclave mirror, or cross-query answer cache.
-        backend = getattr(store, "pg_backend", None)
-        previous = store.get_many(key for key in updates if key not in consumed) if backend is None else {}
-        transaction = backend.begin_snapshot() if backend is not None else None
+        updates, previous = {}, {}
+        if backend is None:
+            keys = (block_mod.block_address(state) if n == 0 else block_mod.entry_address(state, n)
+                    for state, group in rebuild for n in range(len(group) + 1))
+            previous = store.get_many(key for key in keys if key not in consumed)
+        transaction = (backend.begin_snapshot()
+                       if backend is not None and (rebuild or to_delete) else None)
         try:
-            store.delete_many(consumed)
+            if to_delete:
+                store.delete_many(to_delete)
             yield entries, payloads
-            if hasattr(store, "put_many"):
-                store.put_many(updates)
+            # Algorithm 4 l.11-12: send candidates before computing Rebuilding.
+            # The ordinary Host can rebuild while Enclave decrypts those rows.
+            if backend is not None:
+                if rebuild:
+                    store.put_items((item for latest, group in rebuild
+                                     for item in block_mod.iter_index_entries(latest, group, flag=0)),
+                                    direct_copy=True)
             else:
-                for key,value in updates.items():
-                    store.put(key,value)
+                for latest, group in rebuild:
+                    updates.update(block_mod.index_entries(latest, group, flag=0))
+                for key, value in updates.items():
+                    store.put(key, value)
             if transaction is not None:
                 backend.release_snapshot(transaction)
         except BaseException:
@@ -824,59 +852,23 @@ class Host:
                         store.put(key,value)
             raise
 
-    def search_delivery(self, token):
-        from contextlib import contextmanager
-        @contextmanager
-        def delivered():
-            steps = self._search_steps(token)
-            data = next(steps)
-            try:
-                yield data
-            finally:
-                try:
-                    next(steps)
-                except StopIteration:
-                    pass
-                finally:
-                    steps.close()
-        return delivered()
+    def search_pages(self, token):
+        with closing(self._search_steps(token)) as steps:
+            yield next(steps)
+            next(steps, None)
 
     def search(self, token):
-        # Compatibility API; protocol callers receive candidates inside the
-        # delivery context, before the generator performs Rebuilding.
-        with self.search_delivery(token) as data:
-            return data
-
-    def search_blocks(self, token):
-        """Compatibility entry point; the default also performs Rebuilding."""
-        return self.search(token)[0]
+        data, = self.search_pages(token)
+        return data
 
 
-    def fetch_rows_by_token(self, rtks: Iterable[bytes]) -> List[tuple]:
-        """按行 Token 取回加密行（论文 Alg 4 l.24 之后的 SCEMM 检索）。
-
-        Host 用 `u = H1(rtk)` 从自己的 EMM 取掩码载荷；取得 rtk 后可移除
-        SCEMM 的 H2 掩码。载荷本身仍是 Sym.Enc 的行密文，行密钥留在可信侧。
-
-        【Phase 6.3 批量优化（实测才是真正瓶颈）】
-        原实现逐 rtk 调 `emm.entries.get(u)` -> **每命中一行一次 SQL 往返**。
-        实测 n=128 范围查询共 55 次 SQL，其中 54 次来自这里（块读取只有 1 次）。
-        改为：若 `emm` 提供 `get_many`，则**一次批量取回**（`WHERE u = ANY(%s)`）。
-        返回顺序与逐次取回**完全一致**（保持原 `rtks` 迭代顺序）。
-        """
-        us: List[bytes] = []
-        for rtk in rtks:
-            us.append(H1(rtk))
-        _get_many = getattr(self._pt.emm, "get_many", None)
-        if _get_many is not None and us:
-            got = _get_many(us)                     # {u: e}，仅一次/少数几次 SQL
-            return [(u, got[u]) for u in us if u in got]
-        out = []
-        for u in us:
-            e = self._pt.emm.entries.get(u)
-            if e is not None:
-                out.append((u, e))
-        return out
+    def fetch_rows_by_token(self, rtks: Iterable[bytes]) -> Dict[bytes, bytes]:
+        """Return live row ciphertexts keyed by the requested row tokens."""
+        rtks = list(dict.fromkeys(rtks))
+        rows = SCEMM(store=self.emm).search_many(rtks, with_op=False)
+        if len(rows) != len(rtks) or any(value is None for value in rows.values()):
+            raise ValueError("SCEMM candidate is missing or not a live row")
+        return rows
 
 
 class Client:
@@ -945,9 +937,11 @@ class Client:
 
 
     def insert(self, enclave, host, record):
-        result=self.stage_insert(enclave,host,record)
-        enclave.commit_pending(host)
-        return result
+        from .p1p2 import p1_batch
+        with p1_batch(enclave):
+            result = self.stage_insert(enclave, host, record)
+            enclave.commit_pending(host)
+            return result
 
 
     def query_equal(self, enclave: "Enclave", host: "Host",
@@ -965,8 +959,7 @@ class Client:
         enclave.check_client_sequence(self.client_id, self._seq_u, operation="query", advance=False)
         token = enclave.issue_range_token(column, lo, hi, f=f)
         enclave.check_client_sequence(self.client_id, self._seq_u, operation="query")
-        with host.search_delivery(token) as (entries, payloads):
-            return enclave.process_block_entries(column, lo, hi, entries, payloads)
+        return enclave.process_block_entries(column, lo, hi, host.search_pages(token))
 
     def query(self, enclave, host, *, where=(), select=None, aggregates=None,
               group_by=(), joins=(), distinct=False):

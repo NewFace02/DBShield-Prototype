@@ -6,9 +6,10 @@ authenticated encryption protects both this reference list and the raw files.
 """
 import json
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .blobstore import LocalFileBlobStore, BlobCorrupted
+from .blobstore import LocalFileBlobStore, BlobAlreadyExists, BlobCorrupted
 
 ROW_COLUMN = 'lake_row_id'
 ROW_PREFIX = b'LAKEROW1'
@@ -44,16 +45,33 @@ class LakeRows:
         return LocalFileBlobStore.make_key(dataset_id,object_id,1)
 
     def put(self, dataset_id, objects, *, record=None):
-        while True:
-            row_id = secrets.randbelow(MAX_ROW_ID)+1
-            key = self.key(dataset_id,row_id)
-            if not self.blobs.exists(key): break
-        document = dict(format='LakeRow1',objects=objects)
+        document = dict(format='LakeRow1', objects=objects)
         if record is not None:
             document.update(format='LakeRow2', record=dict(record))
-        # put_bytes encrypts before writing; no plaintext JSON file is created.
-        self.blobs.put_bytes(key,json.dumps(document,sort_keys=True,separators=(',',':')).encode())
-        return row_id
+        data = json.dumps(document, sort_keys=True, separators=(',', ':')).encode()
+        while True:
+            row_id = secrets.randbelow(MAX_ROW_ID) + 1
+            try:
+                self.blobs.put_bytes(self.key(dataset_id, row_id), data, exclusive=True)
+            except BlobAlreadyExists:
+                continue
+            return row_id
+
+    def put_many(self, dataset_id, rows):
+        """Sync encrypted rows concurrently and return their IDs in input order."""
+        if len(rows) <= 1:
+            return [self.put(dataset_id, objects, record=record) for objects, record in rows]
+        writes = []
+        try:
+            with ThreadPoolExecutor(max_workers=8, thread_name_prefix='lake-row') as pool:
+                for objects, record in rows:
+                    writes.append(pool.submit(self.put, dataset_id, objects, record=record))
+            return [write.result() for write in writes]
+        except BaseException:
+            for write in writes:
+                if write.exception() is None:
+                    self.delete(dataset_id, write.result())
+            raise
 
     def read(self, dataset_id, row_id):
         document = json.loads(self.blobs.get(self.key(dataset_id,row_id)))

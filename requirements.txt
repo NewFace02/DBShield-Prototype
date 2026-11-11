@@ -1,4 +1,9 @@
 # Versions used for the current protocol acceptance tests.
+# Required native GGM: C compiler, matching Python development headers,
+# and OpenSSL >= 3 development files (Ubuntu: build-essential, python3-dev, libssl-dev).
+# These are system dependencies, not pip packages. After pip install, build
+# project/primitive/_ggm.c using the command in docs/GRAMINE_RUNTIME.md.
+# Build with the runtime Python; there is no Python GGM leaf fallback.
 coincurve==21.0.0
 cryptography==46.0.3
 cffi==2.0.0

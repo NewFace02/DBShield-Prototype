@@ -1,7 +1,8 @@
 """Algorithm 3: Client query parsing, one qt, candidate filtering and plan F.
 
 F is a declarative plan, never executable Python/pickle. Supported computation:
-conjunctions, projections, equijoins, grouping, Count/Sum/Avg/Min/Max. All row
+conjunctions, projections, equijoins, grouping, Count/Sum/Avg/Min/Max and
+SUM of two integer columns multiplied after decryption. All row
 collections below belong to this query only and are discarded on return.
 """
 from __future__ import annotations
@@ -60,7 +61,13 @@ def prepare(schemas, where=(), select=None, aggregates=None, group_by=(), joins=
     for alias, (op, column) in (aggregates or {}).items():
         if not isinstance(alias, str) or not alias or op.lower() not in ('count','sum','avg','min','max'):
             raise ValueError("unsupported aggregate")
-        ref = None if column == '*' and op.lower() == 'count' else reference(column)
+        if isinstance(column, dict):
+            if (op.lower() != 'sum' or set(column) != {'mul'}
+                    or not isinstance(column['mul'], (list, tuple)) or len(column['mul']) != 2):
+                raise ValueError("only SUM of two columns supports multiplication")
+            ref = dict(op='mul', left=reference(column['mul'][0]), right=reference(column['mul'][1]))
+        else:
+            ref = None if column == '*' and op.lower() == 'count' else reference(column)
         aggregate_plan.append(dict(alias=alias, op=op.lower(), field=ref))
     plan = dict(sources=[s.table_id.hex() for s in schemas],
                 select=selections, aggregates=aggregate_plan,
@@ -90,7 +97,15 @@ def validate(plan, predicates, worlds):
     for a in plan['aggregates']:
         if a['op'] not in ('count','sum','avg','min','max') or not isinstance(a['alias'],str):
             raise ValueError("invalid aggregate")
-        if a['field'] is not None: ref(a['field'])
+        field = a['field']
+        if isinstance(field, dict) and 'op' in field:
+            if a['op'] != 'sum' or set(field) != {'op','left','right'} or field['op'] != 'mul':
+                raise ValueError("invalid aggregate expression")
+            for operand in (field['left'], field['right']):
+                if not isinstance(operand, dict) or set(operand) != {'table_id','column'}:
+                    raise ValueError("multiplication requires two column references")
+                ref(operand)
+        elif field is not None: ref(field)
         elif a['op'] != 'count': raise ValueError("only Count accepts *")
         aliases.append(a['alias'])
     aliases += [r['alias'] for r in plan['group_by']]
@@ -140,6 +155,45 @@ def matches(row, p):
     return args[0] <= value <= args[1]
 
 
+def query_ranges(basic_queries, worlds):
+    """Normalize same-column conjunctions before BRC, without examining rows.
+
+    Keep every original domain/type check. Different columns still use the
+    paper's candidate union; exact predicates remain in Enclave computation F.
+    """
+    ranges = {}
+    for q in basic_queries:
+        if type(q['f']) is not int:
+            raise TypeError('query capability value must be an integer')
+        table_id = q['table_id']
+        column = q['column']
+        world = worlds[bytes.fromhex(table_id)]
+        domain = world.enclave._domain(column)
+        if q['op'] == 'all':
+            # The primary key is the client's marker for an unfiltered source.
+            if not domain.indexed:
+                columns = world.enclave.domains
+                column = next((c for c in world.schema.columns if columns[c].indexed), None)
+                if column is None:
+                    raise ValueError('an unfiltered query requires at least one range-indexed column')
+                domain = columns[column]
+            interval = domain.lo, domain.hi
+        else:
+            interval = bounds(domain, q)
+        key = table_id, column
+        if key in ranges:
+            f, previous = ranges[key]
+            if f != q['f']:
+                raise ValueError('inconsistent capability for the same query column')
+            if previous is None or interval is None:
+                interval = None
+            else:
+                lo, hi = max(previous[0],interval[0]), min(previous[1],interval[1])
+                interval = (lo,hi) if lo <= hi else None
+        ranges[key] = q['f'], interval
+    return ranges
+
+
 def compute(plan, rows):
     sources = plan['sources']
     def value(context, ref): return context[ref['table_id']][ref['column']]
@@ -158,6 +212,11 @@ def compute(plan, rows):
         for key, group in groups.items():
             result = {r['alias']:v for r,v in zip(plan['group_by'],key)}
             for a in plan['aggregates']:
+                field = a['field']
+                if a['op'] == 'sum' and field.get('op') == 'mul':
+                    result[a['alias']] = (sum(value(c,field['left']) * value(c,field['right'])
+                                             for c in group) if group else None)
+                    continue
                 values = [value(c,a['field']) for c in group] if a['field'] is not None else [1]*len(group)
                 op = a['op']
                 result[a['alias']] = (len(values) if op=='count' else None if not values else
@@ -181,7 +240,6 @@ def compute(plan, rows):
 def execute(worlds, host, client_id, seq_u, plan, predicates, basic_queries):
     """Enclave side: validate F/qi, derive ONE qtk, then decrypt/filter/compute."""
     from .roles import SearchToken
-    from .codec import H1
     from cryptography.exceptions import InvalidTag
     sources = validate(plan,predicates,worlds)
     if {q['table_id'] for q in basic_queries} != set(sources):
@@ -195,36 +253,35 @@ def execute(worlds, host, client_id, seq_u, plan, predicates, basic_queries):
     first = worlds[bytes.fromhex(sources[0])].enclave
     first.check_client_sequence(client_id,seq_u,operation='query',advance=False)
     caps = []
-    for q in basic_queries:
-        enclave = worlds[bytes.fromhex(q['table_id'])].enclave
-        domain = enclave._domain(q['column'])
-        interval = (domain.lo,domain.hi) if q['op']=='all' else bounds(domain,q)
+    for (table_id, column), (f, interval) in query_ranges(basic_queries,worlds).items():
+        enclave = worlds[bytes.fromhex(table_id)].enclave
         if interval is not None:
-            caps.extend(enclave.issue_range_token(q['column'],*interval,f=q['f']).capabilities)
+            caps.extend(enclave.issue_range_token(column,*interval,f=f).capabilities)
     token = SearchToken(column_id=b'',keywords=(),table_id=b'',capabilities=canonical_capabilities(caps),nodes=())
     first.check_client_sequence(client_id,seq_u,operation='query')
     rows = {t:[] for t in sources}
-    with host.search_delivery(token) as (entries,payloads):
-        by_address = dict(payloads)
-        seen = set()
-        for entry in entries:
-            key = entry.rid,entry.rtk
-            if key in seen: continue
-            seen.add(key)
-            envelope = first._unmask_row(by_address[H1(entry.rtk)],entry.rtk)
-            located = False
-            for t in sources:
-                enclave = worlds[bytes.fromhex(t)].enclave
-                try:
-                    row = enclave._decrypt_row(envelope,expected_rid=entry.rid)
-                    enclave._validate_record(row)
-                except (ValueError,TypeError,InvalidTag):
-                    continue
-                located = True
-                if all(matches(row,p) for p in predicates if p['table_id']==t): rows[t].append(row)
-                break
-            if not located: raise ValueError("candidate does not bind to any requested table")
-        result = compute(plan,rows)
+    from contextlib import closing
+    seen = set()
+    with closing(host.search_pages(token)) as pages:
+        for entries,payloads in pages:
+            for entry in entries:
+                key = entry.rid,entry.rtk
+                if key in seen: continue
+                seen.add(key)
+                envelope = payloads[entry.rtk]
+                located = False
+                for t in sources:
+                    enclave = worlds[bytes.fromhex(t)].enclave
+                    try:
+                        row = enclave._decrypt_row(envelope,expected_rid=entry.rid)
+                        enclave._validate_record(row)
+                    except (ValueError,TypeError,InvalidTag):
+                        continue
+                    located = True
+                    if all(matches(row,p) for p in predicates if p['table_id']==t): rows[t].append(row)
+                    break
+                if not located: raise ValueError("candidate does not bind to any requested table")
+    result = compute(plan,rows)
     return result
 
 
@@ -281,8 +338,12 @@ def parse_sql(sql, schemas):
             if peek()=='(':
                 take();op=name.lower()
                 column=take() if peek()=='*' else identifier()
-                need(')')
                 alias=op+'_'+column.replace('.','_').replace('*','all')
+                if column != '*' and peek()=='*':
+                    take(); right=identifier()
+                    alias += '_times_'+right.replace('.','_')
+                    column={'mul': [column, right]}
+                need(')')
                 if peek()=='AS':take();alias=identifier()
                 if alias in aggregates: raise ValueError('duplicate aggregate alias')
                 aggregates[alias]=(op,column)

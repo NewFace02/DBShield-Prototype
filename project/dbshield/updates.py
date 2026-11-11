@@ -85,7 +85,6 @@ class RowContent:
     """**可信侧**行内容：行 Token + 明文字段。绝不离开 Enclave/Client 可信域。"""
     row_token: bytes
     fields: Dict[str, int]
-    record_id: bytes
 
     def __post_init__(self) -> None:
         if not isinstance(self.row_token, bytes) or not self.row_token:
@@ -100,43 +99,14 @@ class RowContent:
 
 
 @dataclass(frozen=True)
-class TrustedRow:
-    """Current-operation identifier/token view, never retained in SecretState.
-
-    record_id is the Client's random r.id; row_token is independently produced
-    by SCEMM. After P2, query obtains the token from EDB and r.id from row
-    decryption, so no per-row trusted mapping or primary-key ledger is needed.
-    """
-    record_id: bytes
-    row_token: bytes
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.record_id, bytes) or not self.record_id:
-            raise ValueError("record_id must be non-empty bytes")
-        if not isinstance(self.row_token, bytes) or not self.row_token:
-            raise ValueError("row_token must be non-empty bytes")
-
-
-@dataclass(frozen=True)
 class TrustedUpdate:
-    """Enclave 内部保留的一份更新结果。
-
-    两个视图刻意分开：
-      * `content`（`RowContent`）—— 含明文字段，**仅用于本次插入流程**，不长期保存；
-      * `trusted`（`TrustedRow`）  —— 当前操作的标识/token 视图，不进入长期状态。
-    """
+    """Enclave 的批内明文与单独发给 Host 的掩码载荷。"""
     content: RowContent
     host_update: HostUpdate
 
     @property
     def row_token(self) -> bytes:
         return self.content.row_token
-
-    @property
-    def trusted(self) -> "TrustedRow":
-        return TrustedRow(record_id=self.content.record_id,
-                          row_token=self.content.row_token)
-
 
 @dataclass
 class EDB:
@@ -173,6 +143,9 @@ class EMM:
 
     def put_many(self, updates: Mapping[bytes, bytes]) -> None:
         self.entries.update(updates)
+
+    def get_many(self, addresses) -> Dict[bytes, bytes]:
+        return {u: self.entries[u] for u in addresses if u in self.entries}
 
     def get(self, u: bytes) -> bytes:
         return self.entries[u]

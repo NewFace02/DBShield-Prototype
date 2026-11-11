@@ -153,11 +153,14 @@ class ReferenceFlow:
         permissions_changed=False
         try:
             try:
+                lake_rows = []
                 for clean,(_,files),ver in zip(cleaned,records,versions):
                     objects=self._write_files(ds,files,ver,prepared.written,prepared.verified_objects)
                     permissions_changed |= self.file_permissions.register(ds.name,objects,persist=False)
-                    number=self.rows.put(ds.dataset_id,objects,record=clean)
-                    prepared.written.append(self.rows.key(ds.dataset_id,number))
+                    lake_rows.append((objects, clean))
+                numbers = self.rows.put_many(ds.dataset_id, lake_rows)
+                prepared.written.extend(self.rows.key(ds.dataset_id, number) for number in numbers)
+                for (objects, clean), number in zip(lake_rows, numbers):
                     prepared.rows.append(dict(clean,**{ROW_COLUMN:number}))
                     pk=clean[ds.schema.primary_key]
                     rk=identity_mod.record_key_of(ds.dataset_id,pk)
@@ -189,10 +192,6 @@ class ReferenceFlow:
         except BaseException as exc:
             confirmed_failure=(isinstance(exc,Exception) and not getattr(exc,'outcome_unknown',False)
                                and ds.enclave is not None)
-            if submitted and confirmed_failure:
-                numbers={item['lake_row_id'] for item in prepared.items}
-                ds.enclave._st.pending_updates[:]=[u for u in ds.enclave._st.pending_updates
-                    if not (u.table_id==ds.dataset_id and u.record.get(ROW_COLUMN) in numbers)]
             if not submitted or confirmed_failure:self._discard_prepared(prepared)
             # Unknown/remote submission outcomes retain their encrypted files.
             raise

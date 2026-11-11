@@ -23,6 +23,7 @@ def parse_template(document):
     if set(document) != {'tables', 'clients'} or not document['tables'] or not document['clients']:
         raise ValueError('template requires nonempty tables and clients')
     schemas, domains = {}, {}
+    required_column_fields = {'name', 'type', 'min', 'max'}
     for table in document['tables']:
         if set(table) != {'name', 'primary_key', 'columns'}:
             raise ValueError('each table requires name, primary_key and columns')
@@ -31,12 +32,16 @@ def parse_template(document):
             raise ValueError('duplicate table name: ' + name)
         columns = {}
         for column in table['columns']:
-            if set(column) != {'name', 'type', 'min', 'max'} or column['type'] != 'integer':
-                raise ValueError('columns require name, type=integer, min and max')
+            if (set(column) - {'index'} != required_column_fields
+                    or column['type'] != 'integer'):
+                raise ValueError('columns require name, type=integer, min and max; index is optional')
             col = _name(column['name'])
             if col in columns:
                 raise ValueError('duplicate column: ' + col)
-            columns[col] = AttributeDomain(col, column['min'], column['max'])
+            index = column.get('index', 'range')
+            if index not in ('range', 'equality'):
+                raise ValueError(f'{col}: index must be range or equality')
+            columns[col] = AttributeDomain(col, column['min'], column['max'], indexed=index == 'range')
         pk = table['primary_key']
         if pk not in columns or (columns[pk].lo, columns[pk].hi) != (0, (1 << 32)-1):
             raise ValueError('primary key must declare the uint32 integer domain 0..4294967295')

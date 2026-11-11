@@ -23,9 +23,6 @@
         为互不重叠、数量最少的合法树节点，按左到右顺序返回；不会枚举全部
         查询值，也不会把查询区间以外的值纳入覆盖。
         查询时可用这些节点的 label() 生成相应的索引关键词。
-    covered_values(nodes) -> tuple[int,...]：展开节点覆盖的全部整数值，
-        仅供测试/调试；按输入节点顺序拼接，不去重、不合并重叠节点。
-        大范围业务查询不应为核对覆盖结果而调用它物化所有叶子。
     Path、Cover：分别是 path、cover 的别名，便于对照论文中的命名。
     _children(node) -> (left,right)：内部二分节点；叶子没有子节点，调用
         时抛 ValueError。正常业务无需直接调用。
@@ -44,7 +41,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import log2
-from typing import Iterable, Tuple
+from typing import Tuple
 
 
 def _require_int(value, what: str = "value") -> int:
@@ -199,14 +196,6 @@ def cover(domain: BRCDomain, q_lo: int, q_hi: int) -> Tuple[BRCNode, ...]:
 
     visit(domain.root)
     return tuple(result)
-
-
-def covered_values(nodes: Iterable[BRCNode]) -> Tuple[int, ...]:
-    """Testing/debug helper: materialize all integer leaves covered by nodes."""
-    values = []
-    for node in nodes:
-        values.extend(range(node.lo, node.hi + 1))
-    return tuple(values)
 
 
 # Paper-style names.

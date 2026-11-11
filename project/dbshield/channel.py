@@ -125,16 +125,15 @@ def _serve(connection, tables, protocol_lock, client_id):
                             raise ValueError("insert requires the public counter snapshot used by Client P1")
                         if message['counter_state'] != _counter_state(host):
                             raise p1p2.StaleCounterState("counter state changed; rebuild P1 from current public state")
-                        target = None
-                        for request, world in zip(requests, worlds):
-                            target = world.enclave
-                            req = p1p2.P1Request(seq_u=request["seq_u"], table_id=world.table_id,
-                                record=request["record"], op=request["op"],
-                                record_id=bytes.fromhex(request["record_id"]),
-                                rho=bytes.fromhex(request["rho"]),
-                                ct_shifted=_slots_from_wire(request["ct_shifted"]))
-                            p1p2.enclave_accept_p1(target, host, req, client_id=client_id)
-                        report = p1p2.enclave_p2_maintain(target, host)
+                        with p1p2.p1_batch(first.enclave):
+                            for request, world in zip(requests, worlds):
+                                req = p1p2.P1Request(seq_u=request["seq_u"], table_id=world.table_id,
+                                    record=request["record"], op=request["op"],
+                                    record_id=bytes.fromhex(request["record_id"]),
+                                    rho=bytes.fromhex(request["rho"]),
+                                    ct_shifted=_slots_from_wire(request["ct_shifted"]))
+                                p1p2.enclave_accept_p1(world.enclave, host, req, client_id=client_id)
+                            report = p1p2.enclave_p2_maintain(worlds[-1].enclave, host)
                         # Operator diagnostics (plaintext c_T/cr/SME counters)
                         # are not Client protocol responses.
                         result = {"committed": True, "updates": report.updates,
@@ -146,9 +145,8 @@ def _serve(connection, tables, protocol_lock, client_id):
                         token = enclave.issue_range_token(message["column"], message["lo"],
                                                           message["hi"], f=message["f"])
                         enclave.check_client_sequence(client_id, message["seq_u"], operation="query")
-                        with host.search_delivery(token) as (entries, payloads):
-                            result = enclave.process_block_entries(message["column"], message["lo"],
-                                                                   message["hi"], entries, payloads)
+                        result = enclave.process_block_entries(message["column"], message["lo"],
+                                                               message["hi"], host.search_pages(token))
                     elif operation == "query_plan":
                         from .query import execute
                         for tid in message['F']['sources']:

@@ -21,8 +21,7 @@ Phase ≤5 的 Host / Client / Enclave 都是**同一个 Python 进程内的对�
 ================================================================================
 `p1p2.py` / `roles.py` 只通过一组**明确的方法/属性**使用 Host：
 
-    apply_block_updates / apply_update / apply_index_keywords /
-    search_blocks / fetch_rows_by_token / ct_db / recipients / _pt
+    apply_block_updates / apply_updates / search_pages / ct_db / recipients / _pt
 
 因此本模块提供 `RemoteHost`，**实现同一组接口**但把调用转发到 Host 子进程。
 于是 **`p1p2.py` 与 `lake/` 一行都不用改** —— 这满足"避免大规模重构"。
@@ -46,12 +45,13 @@ Phase ≤5 的 Host / Client / Enclave 都是**同一个 Python 进程内的对�
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import struct
 import subprocess
 import sys
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from primitive.sme import SMERecipients, SMESlots
 
@@ -59,11 +59,11 @@ from . import edb_block as block_mod
 from .cprf_adapter import F2PrefixCapability
 from .roles import EDB, EMM, Host, PublicState, Schema, SearchToken, PROTOCOL_FORMAT
 from .sme_counter import SmeCounterHost
-from .updates import HostUpdate
 
 #: 协议魔数（防止把别的东西喂给 host 进程）
-IPC_MAGIC = b"DBIPC001"
+IPC_MAGIC = b"DBIPC003"
 _HEADER = len(IPC_MAGIC) + 4          # magic + 4 字节长度
+_PAYLOAD_PAGE = 4096                  # E/R pairs per Host response
 
 
 # ★ 信任边界：PublicState 的跨进程序列化
@@ -207,13 +207,50 @@ def _slots_from_wire(d: Mapping[str, str]) -> SMESlots:
     return SMESlots({bytes.fromhex(k): bytes.fromhex(v) for k, v in d.items()})
 
 
-def _entry_to_wire(e) -> Dict[str, str]:
-    return {"op": e.op, "rid": e.rid.hex(), "rtk": e.rtk.hex()}
+# Algorithm 4: E contains live (rid, rtk) pairs. R follows E's page order.
+_ENTRY_WIRE = block_mod.RID_LEN + block_mod.RTK_LEN
+_ROW_LENGTH = struct.Struct(">I")
 
 
-def _entry_from_wire(d: Mapping[str, str]):
-    return block_mod.EdbEntry(op=d["op"], rid=bytes.fromhex(d["rid"]),
-                              rtk=bytes.fromhex(d["rtk"]))
+def _entries_to_wire(entries) -> Dict[str, Any]:
+    blob = b"".join(e.rid + e.rtk for e in entries)
+    return {"entries": base64.b64encode(blob).decode("ascii")}
+
+
+def _entries_from_wire(d: Mapping[str, Any]):
+    data = base64.b64decode(d["entries"], validate=True)
+    if len(data) % _ENTRY_WIRE:
+        raise IpcError("bad search entry page")
+    out = []
+    for at in range(0, len(data), _ENTRY_WIRE):
+        out.append(block_mod.EdbEntry(
+            op="add",
+            rid=data[at:at + block_mod.RID_LEN],
+            rtk=data[at + block_mod.RID_LEN:at + _ENTRY_WIRE]))
+    return out
+
+
+def _rows_to_wire(rows: Iterable[bytes]) -> Dict[str, str]:
+    data = b"".join(_ROW_LENGTH.pack(len(row)) + row for row in rows)
+    return {"rows": base64.b64encode(data).decode("ascii")}
+
+
+def _rows_from_wire(d: Mapping[str, Any], rtks: Iterable[bytes]) -> Dict[bytes, bytes]:
+    data = base64.b64decode(d["rows"], validate=True)
+    out, at = {}, 0
+    for rtk in rtks:
+        if at + _ROW_LENGTH.size > len(data):
+            raise IpcError("bad row ciphertext page")
+        (size,) = _ROW_LENGTH.unpack_from(data, at)
+        at += _ROW_LENGTH.size
+        end = at + size
+        if end > len(data):
+            raise IpcError("bad row ciphertext page")
+        out[rtk] = data[at:end]
+        at = end
+    if at != len(data):
+        raise IpcError("bad row ciphertext page")
+    return out
 
 
 def _cap_to_wire(c: F2PrefixCapability) -> Dict[str, Any]:
@@ -283,30 +320,11 @@ class HostService:
 
     def __init__(self) -> None:
         self.host: Optional[Host] = None
-        self._stamp = None
         #: Phase 6.2：PG 后端（None = 内存/JSON 模式）
         self.backend = None
         self._snapshots: Dict[str, Dict[str, Any]] = {}
         self._after_send = None
-
-    # ---- 存储统计（内存 / PG 通用）----
-    def _counts(self) -> Dict[str, int]:
-        """返回与内存模式**同口径**的计数。
-
-        ⚠️ `index_keys` 语义是**去重关键词数**（内存模式 `ColumnIndex.keyword_count()`），
-        不是 `(kw,label)` 行数。PG 模式必须用 `count(DISTINCT kw)` 才是同一口径，
-        否则两个后端的统计无法比较（曾出现 535 vs 1056 的假差异）。
-        """
-        h = self._require_host()
-        if self.backend is not None:
-            st = self.backend.stats()
-            return {"blocks": st["blocks"], "emm": st["emm"],
-                    "edb_rows": st["edb_rows"],
-                    "index_keys": h._pt.index.keyword_count()}
-        return {"blocks": len(h._pt.blocks._blocks),
-                "emm": len(h._pt.emm.entries),
-                "edb_rows": len(h._pt.edb.rows),
-                "index_keys": len(h._pt.index._index)}
+        self._pending_search = None
 
     # ---- RPC 实现 ----
     def _require_host(self) -> Host:
@@ -317,11 +335,14 @@ class HostService:
     def handle(self, req: Mapping[str, Any]) -> Dict[str, Any]:
         op = req.get("op")
         try:
+            if self._pending_search is not None and op not in ('search_next', 'abort_search'):
+                raise IpcError('search delivery is still pending')
             fn = getattr(self, f"rpc_{op}", None)
             if fn is None:
                 raise IpcError(f"unknown op {op!r}")
             return {"ok": True, "result": fn(req)}
         except Exception as exc:                       # noqa: BLE001
+            self.rpc_abort_search({})
             return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
     def rpc_ping(self, req) -> Dict[str, Any]:
@@ -343,10 +364,13 @@ class HostService:
                       "namespace": os.environ.get("DBSHIELD_PG_NAMESPACE")}
         if pg and pg.get("dsn"):
             from .pg_backend import PgBackend, build_public_state
-            self.backend = PgBackend(pg["dsn"],
-                                     namespace=pg.get("namespace"))
-            # 用 PG facade 重建 PublicState（schema/ct_db/公钥仍来自 pub_d）
             base = deserialize_public_state(pub_d)
+            initialize = req.get("initialize", True)
+            self.backend = PgBackend(pg["dsn"], namespace=pg.get("namespace"),
+                                     initialize=initialize)
+            self.backend.require_protocol_format(PROTOCOL_FORMAT, pub_d.get("recipients"),
+                                                 initialize=initialize)
+            # 用 PG facade 重建 PublicState（schema/ct_db/公钥仍来自 pub_d）
             public = build_public_state(
                 self.backend, base.schema,
                 counter_mode=base.counter_mode,
@@ -355,14 +379,12 @@ class HostService:
                 ct_db=(base.sme_counter_host.ct_db
                        if base.sme_counter_host else None))
             public.counter_slots = base.counter_slots
-            self.backend.require_protocol_format(PROTOCOL_FORMAT, pub_d.get("recipients"))
             self.host = Host(public, f2=None)
             from .cprf_adapter import F2
             self.host._f2 = F2()
-            c = self._counts()
             return {"ready": True, "storage": "postgresql",
                     "namespace": self.backend.namespace,
-                    "counter_mode": public.counter_mode, **c}
+                    "counter_mode": public.counter_mode}
         # ---- 内存 / JSON 模式（Phase ≤6.1 行为不变）----
         public = deserialize_public_state(pub_d)
         self.host = Host(public, f2=None)
@@ -414,7 +436,6 @@ class HostService:
                                   and pub.blocks.version_stamp.version or 2),
                 "storage_backend": "postgresql",
                 "pg_namespace": self.backend.namespace,
-                "storage_stats": self.backend.stats(),
             }
             return {"public": d}
         d = {**serialize_public_state(h._pt), "storage_backend": "memory"}
@@ -422,13 +443,15 @@ class HostService:
 
     def rpc_stats(self, req) -> Dict[str, Any]:
         h = self._require_host()
-        out = self._counts()
-        out["counter_mode"] = h._pt.counter_mode
-        out["storage"] = "postgresql" if self.backend else "memory"
         if self.backend is not None:
-            out["pg"] = self.backend.stats()
-            out["pg_namespace"] = self.backend.namespace
-        return out
+            pg = self.backend.stats()
+            return dict(storage="postgresql", counter_mode=h._pt.counter_mode,
+                        blocks=pg["blocks"], emm=pg["emm"], edb_rows=pg["edb_rows"],
+                        index_keys=h._pt.index.keyword_count() if pg["index_rows"] else 0,
+                        pg=pg, pg_namespace=self.backend.namespace)
+        return dict(storage="memory", counter_mode=h._pt.counter_mode,
+                    blocks=len(h._pt.blocks._blocks), emm=len(h._pt.emm.entries),
+                    edb_rows=len(h._pt.edb.rows), index_keys=len(h._pt.index._index))
 
     # ---- 密文写入（Host 的唯一动作）----
     def rpc_apply_block_updates(self, req) -> Dict[str, Any]:
@@ -436,44 +459,49 @@ class HostService:
         updates = {bytes.fromhex(k): bytes.fromhex(v)
                    for k, v in req["updates"].items()}
         if self.backend is not None:
-            # PG 模式：**一次批量写入**（executemany），当前事务内
+            # COPY opaque blocks inside the active P2 transaction.
             n = h._pt.blocks.put_many(updates)
         else:
             h.apply_block_updates(updates)
             n = len(updates)
-        self._apply_count = getattr(self, "_apply_count", 0) + 1
-        self._applied_blocks = getattr(self, "_applied_blocks", 0) + n
         return {"applied": n, "storage": "postgresql" if self.backend else "memory"}
-
-    def rpc_apply_update(self, req) -> Dict[str, Any]:
-        h = self._require_host()
-        d = req["host_update"]
-        # SCEMM row payload only; no duplicate row store.
-        h._pt.emm.put(bytes.fromhex(d["u"]), bytes.fromhex(d["e"]))
-        return {"applied": True}
 
     def rpc_apply_updates(self, req) -> Dict[str, Any]:
         # Decode the complete request before writing. Duplicate addresses have
         # the same last-write-wins semantics as sequential SCEMM.Update calls.
         updates = {bytes.fromhex(u): bytes.fromhex(e) for u, e in req["updates"]}
-        self._require_host()._pt.emm.put_many(updates)
+        self._require_host().apply_updates(updates)
         return {"applied": len(updates)}
-
-    def rpc_apply_index_keywords(self, req) -> Dict[str, Any]:
-        h = self._require_host()
-        kw = {bytes.fromhex(k): bytes.fromhex(v)
-              for k, v in req["keywords"].items()}
-        h.apply_index_keywords(kw)
-        return {"applied": len(kw)}
 
     def rpc_search(self, req):
         host = self._require_host()
         token = _token_from_wire(req["token"], instance_token=id(host._f2))
-        steps = host._search_steps(token)
-        entries, payloads = next(steps)
-        self._after_send = steps
-        return {"entries": [_entry_to_wire(entry) for entry in entries],
-                "payloads": [[u.hex(), value.hex()] for u, value in payloads]}
+        steps = host._search_steps(token, with_payloads=False)
+        entries, _ = next(steps)
+        self._pending_search = steps, entries, 0
+        return self.rpc_search_next(req)
+
+    def rpc_search_next(self, req):
+        if self._pending_search is None:
+            raise IpcError("no pending search")
+        steps, entries, start = self._pending_search
+        end = min(start + _PAYLOAD_PAGE, len(entries))
+        page = entries[start:end]
+        rows = self._require_host().fetch_rows_by_token(e.rtk for e in page)
+        result = _entries_to_wire(page)
+        result.update(_rows_to_wire(rows[e.rtk] for e in page), more=end < len(entries))
+        if result["more"]:
+            self._pending_search = steps, entries, end
+        else:
+            # Alg. 4 l.11–12: resume Rebuilding only after writing the last page.
+            self._after_send, self._pending_search = steps, None
+        return result
+
+    def rpc_abort_search(self, req):
+        pending, self._pending_search = self._pending_search, None
+        if pending is not None:
+            pending[0].close()  # GeneratorExit rolls back the suspended transaction.
+        return {"aborted": True}
 
     def complete_response(self):
         """Algorithm 4 l.11 precedes l.12; no extra ACK or durable token map."""
@@ -574,40 +602,30 @@ class HostService:
             return {"released": True, "kind": "pg"}
         return {"released": True, "kind": "memory"}
 
-    # ---- 检索（Host 凭密态信息定位）----
-    def rpc_search_blocks(self, req) -> Dict[str, Any]:
-        h = self._require_host()
-        tok = _token_from_wire(req["token"],
-                               instance_token=id(self.host._f2))
-        entries = h.search_blocks(tok)
-        return {"entries": [_entry_to_wire(e) for e in entries]}
-
-    def rpc_fetch_rows_by_token(self, req) -> Dict[str, Any]:
-        h = self._require_host()
-        rtks = [bytes.fromhex(r) for r in req["rtks"]]
-        rows = h.fetch_rows_by_token(rtks)
-        return {"rows": [[u.hex(), e.hex()] for u, e in rows]}
-
-
 def serve_host(stdin=None, stdout=None) -> int:
     """Host 进程入口：阻塞读写管道，直到可信侧关闭。"""
     stdin = stdin or sys.stdin.buffer
     stdout = stdout or sys.stdout.buffer
     svc = HostService()
-    while True:
-        try:
-            req = _read_frame(stdin)
-        except IpcError:
-            return 2
-        if req is None:
-            return 0                                  # 可信侧关闭 -> 正常退出
-        _write_frame(stdout, svc.handle(req))
-        try:
-            svc.complete_response()
-        except Exception:
-            # The result frame was already delivered; maintenance failure
-            # cannot become a retroactive result/error message.
-            return 3
+    try:
+        while True:
+            try:
+                req = _read_frame(stdin)
+            except IpcError:
+                return 2
+            if req is None:
+                return 0
+            _write_frame(stdout, svc.handle(req))
+            try:
+                svc.complete_response()
+            except Exception:
+                return 3
+    finally:
+        svc.rpc_abort_search({})
+        if svc._after_send is not None:
+            svc._after_send.close()
+        if svc.backend is not None:
+            svc.backend.close()
 
 
 # 可信侧代理
@@ -683,6 +701,7 @@ class RemoteHost:
     def __init__(self, public, *, transport: Optional[SubprocessTransport] = None,
                  pg_dsn: Optional[str] = None,
                  pg_namespace: Optional[str] = None,
+                 initialize: bool = True,
                  ) -> None:
         """构造跨进程 Host 代理。
 
@@ -707,12 +726,17 @@ class RemoteHost:
         self.info: Dict[str, Any] = {}
         # 把**公开状态**（仅密文/公钥）交给 Host 进程
         self._transport.start()
-        init_req: Dict[str, Any] = {"public": serialize_public_state(public)}
+        init_req: Dict[str, Any] = {"public": serialize_public_state(public),
+                                    "initialize": initialize}
         if pg_dsn:
             # DSN 与 namespace 也放 init 消息里（子进程用 env 首选，这里作为显式来源）
             init_req["pg"] = {"dsn": pg_dsn, "namespace": pg_namespace}
-        self.info = self.call("init", init_req)
-        self.refresh_counter_state()
+        try:
+            self.info = self.call("init", init_req)
+            self.refresh_counter_state()
+        except BaseException:
+            self._transport.close()
+            raise
 
     # ---- 底层调用 ----
     def call(self, op: str, args: Optional[Mapping[str, Any]] = None
@@ -739,7 +763,6 @@ class RemoteHost:
                 {bytes.fromhex(k): bytes.fromhex(v)
                  for k, v in st["recipients"]["keys"].items()},
                 key_epoch=int(st["recipients"]["key_epoch"]))
-        self._pt.sme_counter_host if False else None
 
     @property
     def ct_db(self) -> Optional[SMESlots]:
@@ -758,42 +781,40 @@ class RemoteHost:
         self.call("apply_block_updates",
                   {"updates": {k.hex(): v.hex() for k, v in updates.items()}})
 
-    def apply_update(self, host_update: HostUpdate,
-                     keywords: Mapping[bytes, bytes]) -> None:
-        d = host_update.as_host_dict()
-        self.call("apply_update", {"host_update": {"u": d["u"].hex(),
-                                                   "e": d["e"].hex()}})
-        if keywords:
-            self.apply_index_keywords(keywords)
-
-    def apply_updates(self, host_updates) -> None:
+    def apply_updates(self, updates: Mapping[bytes, bytes]) -> None:
         self.call("apply_updates", {"updates": [
-            [u.address.u.hex(), u.payload.e.hex()] for u in host_updates]})
-
-    def apply_index_keywords(self, keywords: Mapping[bytes, bytes]) -> None:
-        self.call("apply_index_keywords",
-                  {"keywords": {k.hex(): v.hex() for k, v in keywords.items()}})
-
-    def search_blocks(self, token: SearchToken) -> List[Any]:
-        res = self.call("search_blocks", {"token": _token_to_wire(token)})
-        return [_entry_from_wire(e) for e in res["entries"]]
+            [address.hex(), payload.hex()] for address, payload in updates.items()]})
 
     def search(self, token):
-        result = self.call("search", {"token": _token_to_wire(token)})
-        return ([_entry_from_wire(e) for e in result["entries"]],
-                [(bytes.fromhex(u), bytes.fromhex(value)) for u,value in result["payloads"]])
+        entries, payloads = [], {}
+        for page, values in self.search_pages(token):
+            entries.extend(page)
+            payloads.update(values)
+        return entries, payloads
 
-    def search_delivery(self, token):
-        from contextlib import contextmanager
-        @contextmanager
-        def delivered():
-            yield self.search(token)
-        return delivered()
-
-    def fetch_rows_by_token(self, rtks: Iterable[bytes]) -> List[Tuple[bytes, bytes]]:
-        res = self.call("fetch_rows_by_token",
-                        {"rtks": [r.hex() for r in rtks]})
-        return [(bytes.fromhex(u), bytes.fromhex(e)) for u, e in res["rows"]]
+    def search_pages(self, token):
+        from concurrent.futures import ThreadPoolExecutor
+        try:
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="query-fetch") as worker:
+                result = self.call("search", {"token": _token_to_wire(token)})
+                while True:
+                    entries = _entries_from_wire(result)
+                    rows = _rows_from_wire(result, (e.rtk for e in entries))
+                    more = result["more"]
+                    if more and not entries:
+                        raise IpcError("empty intermediate search page")
+                    pending = worker.submit(self.call, "search_next") if more else None
+                    yield entries, rows
+                    if pending is None:
+                        break
+                    result = pending.result()
+            self.call('ping')  # Wait for successful rebuild/commit before returning success.
+        except BaseException:
+            try:
+                self.call('abort_search')
+            except Exception:
+                pass
+            raise
 
     def stats(self) -> Dict[str, Any]:
         return self.call("stats")

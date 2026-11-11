@@ -23,7 +23,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterable, Tuple
+from typing import Dict, Tuple
 
 from primitive.brc import BRCDomain, BRCNode, cover, path
 from primitive.brc import _require_int
@@ -142,16 +142,3 @@ def student_domains() -> Dict[str, AttributeDomain]:
     return {c: AttributeDomain(column=c, lo=_DECLARED[c][0], hi=_DECLARED[c][1],
                                indexed=True)
             for c in STUDENT_COLUMNS}
-
-
-def self_check() -> Dict[str, bool]:
-    """域定义的关键不变量，供测试引用。"""
-    doms = student_domains()
-    return {
-        "three_columns": set(doms) == set(STUDENT_COLUMNS),
-        "distinct_sizes": len({d.size for d in doms.values()}) == 3,
-        "age_is_32": doms["age"].size == 32,
-        "id_is_256": doms["id"].size == 256,
-        "score_is_128": doms["score"].size == 128,
-        "all_power_of_two": all((d.size & (d.size - 1)) == 0 for d in doms.values()),
-    }

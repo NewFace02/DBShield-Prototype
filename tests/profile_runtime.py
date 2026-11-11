@@ -43,9 +43,11 @@ def install_worker(timing):
     from dbshield.split import RemoteHost
     timing.wrap(p1p2, 'enclave_accept_p1', 'Enclave.P1')
     timing.wrap(p1p2, 'enclave_p2_maintain', 'Enclave.P2')
-    timing.wrap(Enclave, 'node_state', 'Enclave.node_state')
+    timing.wrap(Enclave, 'node_states', 'Enclave.node_states')
     timing.wrap(edb_block, 'index_entries', 'Enclave.index_entries')
     timing.wrap(query, 'execute', 'Enclave.query_plan')
+    timing.wrap(query, 'compute', 'Enclave.compute')
+    timing.wrap(Enclave, '_decrypt_row', 'Enclave.decrypt_row')
     timing.wrap(Enclave, 'process_block_entries', 'Enclave.filter_rows')
     timing.wrap(RemoteHost, 'call', lambda self, op, *a, **k: 'HostRPC.' + op)
     original = channel._serve
@@ -105,12 +107,26 @@ def install_worker(timing):
 
 def install_host(timing):
     from dbshield.split import HostService
+    from dbshield.roles import Host
+    from dbshield import edb_block
+    timing.wrap(Host, 'fetch_rows_by_token', 'Host.SCEMM_search')
+    timing.wrap(edb_block, 'index_entries', 'Host.rebuild_encode')
     from dbshield.pg_backend import PgBackend, PgBlockStore, PgEMM
     timing.wrap(HostService, 'handle', lambda self, req: 'Host.' + req['op'])
     timing.wrap(HostService, 'complete_response', 'Host.after_delivery')
     timing.wrap(PgBlockStore, 'put_many', 'PostgreSQL.blocks_bulk')
+    timing.wrap(PgBlockStore, 'put_items', 'PostgreSQL.blocks_stream')
+    timing.wrap(PgBlockStore, 'get', 'PostgreSQL.header_get')
+    timing.wrap(PgBlockStore, 'get_many', 'PostgreSQL.entries_get')
+    timing.wrap(PgBlockStore, 'delete_many', 'PostgreSQL.blocks_delete')
     timing.wrap(PgEMM, 'put_many', 'PostgreSQL.rows_bulk')
     timing.wrap(PgBackend, 'release_snapshot', 'PostgreSQL.release_commit')
+    timing.wrap(PgBackend, 'fetchmany', 'PostgreSQL.select_sql')
+    timing.wrap(PgBackend, '_fetch_reader', 'PostgreSQL.select_sql_parallel')
+    original_stats = HostService.rpc_stats
+    def stats(self, request):
+        return dict(original_stats(self, request), test_host_timing=timing.report())
+    HostService.rpc_stats = stats
 
 
 def install_client(timing):
@@ -119,7 +135,8 @@ def install_client(timing):
     from dbshield.multiclient import MultiClient
     from lake.reference_flow import ReferenceFlow
     from lake.rows import LakeRows
-    timing.wrap(ReferenceFlow, '_ingest', 'Lake.ingest')
+    timing.wrap(ReferenceFlow, '_prepare_ingest', 'Lake.prepare')
+    timing.wrap(ReferenceFlow, '_submit_ingest', 'Lake.submit')
     timing.wrap(ReferenceFlow, '_write_files', 'Lake.file_references')
     timing.wrap(ReferenceFlow, '_authenticated_file_metadata', 'Lake.authenticate_file')
     timing.wrap(LakeRows, 'put', 'Lake.encrypt_write_reference')

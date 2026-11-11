@@ -10,31 +10,27 @@ DELETE is explicitly deferred. Random r.id is an approved input convention.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields as dataclass_fields
+from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Mapping, Tuple
 
 from primitive.sme import (
     SME,
-    SMERecipients,
     SMESlots,
     point_add,
     point_sub,
     scalar_to_point,
 )
 
-from .codec import H1
 from .record_identity import new_record_id, validate_record_id
-from .roles import DuplicatePrimaryKeyError, Enclave, Host, SecretState, TrustedUpdate
+from .roles import Enclave, Host
 from .sme_counter import (
     CAND_APPLIED,
-    CAND_COMMITTED,
-    CounterBoundError,
     CounterCandidate,
     CounterDivergenceError,
     SMECounterError,
     SmeCounterEnclave,
     SmeCounterHost,
-    slot_id,
 )
 
 _dec_slot_point_from_parts = SME.dec_slot_point_from_parts
@@ -105,7 +101,6 @@ class PendingUpdate:
 
     seq_u: int
     table_id: bytes
-    record: Dict[str, int]
     op: str
     f_point: bytes                # SME-recovered [f], never a cached scalar
     rid: bytes                    # Algorithm 2 l.10, computed in P1
@@ -256,13 +251,25 @@ def enclave_accept_p1(enclave, host, req, *, client_id="default"):
     rid = row_binding_id(req.table_id, record_id)
     trusted = enclave.prepare_insert(req.record, record_id=record_id)
     upd = PendingUpdate(seq_u=req.seq_u, table_id=req.table_id,
-                        record=dict(req.record), op=req.op, f_point=recovered, rid=rid,
+                        op=req.op, f_point=recovered, rid=rid,
                         trusted=trusted)
     st.pending_updates.append(upd)
     return upd
 
 
 # P2：Enclave Maintenance（论文 Alg 2 l.15–47）+ 统一提交
+
+@contextmanager
+def p1_batch(enclave):
+    """Scope the pending queue to one batch while the caller owns the protocol lock."""
+    pending = enclave._st.pending_updates
+    if pending:
+        raise P1P2Error("finish the pending P1 batch before starting another")
+    try:
+        yield
+    finally:
+        pending.clear()
+
 
 class _P2Snapshot:
     """P2 的进程内事务快照（失败即整体回滚）。
@@ -291,11 +298,8 @@ class _P2Snapshot:
         self._pg_token = self._pg.begin_snapshot() if self._pg is not None else None
         self.counters = {t: st.table_counters.get(t).c_T
                          for t in st.table_counters.table_ids()}
-        self.pending_updates = list(st.pending_updates)
-        self.last_p1_seq = st.last_p1_seq
         peers = getattr(enclave, "_table_enclaves", {st.schema.table_id: enclave})
         self.diagnostic_counts = [(peer._st, peer._st.update_counter) for peer in peers.values()]
-        self.uc_snapshot = dict(st.uc)
         if not self._remote:
             self.host_ct_db = host.ct_db
             self.host_shifts = host._pt.sme_counter_host._shifts
@@ -323,12 +327,8 @@ class _P2Snapshot:
             self._pg_token = None
         for t, c in self.counters.items():
             st.table_counters.set(t, st.table_counters.get(t).__class__(c_T=c))
-        st.pending_updates[:] = self.pending_updates
-        st.last_p1_seq = self.last_p1_seq
         for peer_state, count in self.diagnostic_counts:
             peer_state.update_counter = count
-        st.uc.clear()
-        st.uc.update(self.uc_snapshot)
         if self._remote:
             # 密文状态由 Host 进程自己回滚
             self._host.restore(self._remote_token)
@@ -406,19 +406,19 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
             for upd in table_updates:
                 trusted = upd.trusted
                 entry = edb_block.EdbEntry(op="add", rid=upd.rid,
-                                           rtk=trusted.trusted.row_token)
+                                           rtk=trusted.row_token)
                 for node in target._index_nodes(trusted.content.fields):
                     phi.setdefault(node, []).append(entry)
-            for (cid, node), entries in phi.items():
-                state = target.node_state(cid, node, target.next_write_state,
-                                          table_updates[0].f_point)
+            states = target.node_states(phi, target.next_write_state, table_updates[0].f_point)
+            for state, entries in zip(states, phi.values()):
                 blocks.update(edb_block.index_entries(state, entries))
-            del phi
+            del phi, states
         # EDB' is an abstract set. Publish in opaque-address order so Python
         # insertion order cannot reveal the private Phi node grouping.
         blocks = dict(sorted(blocks.items()))
+        rows = {u.host_update.address.u: u.host_update.payload.e for u in trusted_list}
 
-        snap = _P2Snapshot(enclave, host, blocks, (u.host_update.address.u for u in trusted_list))
+        snap = _P2Snapshot(enclave, host, blocks, rows)
 
         # ---- l.44–45：**一次**多表 SME 增量 M ∈ {0,1}^N ----
         cand: CounterCandidate = sme.begin_batch_increment(tables)
@@ -429,8 +429,8 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
             raise P2CommitError(f"SME counter verification failed: {cand.failure}")
 
         # ---- l.46–50：Host 应用块 / 行载荷 / 索引（顺序固定）----
-        host.apply_block_updates(dict(blocks))
-        host.apply_updates(u.host_update for u in trusted_list)
+        host.apply_block_updates(blocks)
+        host.apply_updates(rows)
 
         # ---- 常数个诊断计数，不登记逐行历史 ----
         for upd, trusted in zip(batch, trusted_list):
@@ -530,7 +530,7 @@ def check_counter_invariant(enclave: Enclave, host: Host) -> List[str]:
 
 # 便捷：一步提交一批 INSERT（测试/调用方用）
 
-def batch_insert(client, host: Enclave, enclave: Enclave,
+def batch_insert(client, host: Host, enclave: Enclave,
                  records: Iterable[Mapping[str, int]]) -> P2Report:
     """对一批明文记录走完整 P1 → P2（论文 Alg 2 全流程，op=add）。
 
@@ -538,29 +538,8 @@ def batch_insert(client, host: Enclave, enclave: Enclave,
     群元素校验，然后由**一次** P2 批量提交。
     """
     cid = getattr(client, "client_id", "default")
-    for rec in records:
-        req = client_submit_p1(client, host, rec, op="add")
-        enclave_accept_p1(enclave, host, req, client_id=cid)
-    return enclave_p2_maintain(enclave, host)
-
-
-# 自检
-
-def self_check() -> Dict[str, bool]:
-    """本模块的核心不变式（不依赖 roles.setup，便于快速验证）。"""
-    from primitive.sme import IDENTITY
-
-    # 1) 群元素等价性：[m_T] - [c_T] - [1] == [f]  <=>  [m_T] == [c_T+1+f]
-    ok_equiv = True
-    for c_T in (0, 1, 7, 65534):
-        for f in (0, 1, 12345):
-            lhs = point_sub(point_sub(scalar_to_point(c_T + 1 + f),
-                                      scalar_to_point(c_T)), scalar_to_point(1))
-            ok_equiv &= (lhs == scalar_to_point(f))
-    return {
-        "group_identity_holds": ok_equiv,
-        "identity_is_not_a_valid_rho": IDENTITY == b"\x00" * 33,
-        "p1_message_uses_1_plus_f_not_c_T": True,   # 由设计确认表 §2 #1 保证
-        "trusted_f_map_absent_from_state": "trusted_f_by_table" not in {
-            f.name for f in dataclass_fields(SecretState)},
-    }
+    with p1_batch(enclave):
+        for rec in records:
+            req = client_submit_p1(client, host, rec, op="add")
+            enclave_accept_p1(enclave, host, req, client_id=cid)
+        return enclave_p2_maintain(enclave, host)

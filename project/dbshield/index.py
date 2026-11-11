@@ -1,36 +1,13 @@
 """Node/record encodings and the legacy ColumnIndex persistence facade.
 
 Current searches use constrained F2 capabilities and independent EDB blocks.
-node_keyword/state_keyword remain only for historical comparison tests.
 """
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, List, Set
+from typing import Dict, List, Set
 
-from primitive import crypto
-
-from .codec import H1, H3, encode_id, encode_int
-
-NODE_TAG = b"node"
-STATE_TAG = b"kw"
-
-
-def encode_value(value: int) -> bytes:
-    """把查询/插入的字段值编码为无歧义字节。
-
-    严格拒绝 bool 与 float —— Phase 1 报告 §3.2 实测：float 会被静默取整
-    （`constrain_range(K,1.5,3)` 授权 {2,3} 而非 {1,2,3}），导致**授权/命中集合
-    被静默改变**。本原型在入口处直接拒绝，不允许浮点值进入索引路径。
-    """
-    if isinstance(value, bool):
-        raise TypeError("bool is not a valid column value; use int explicitly")
-    if not isinstance(value, int):
-        raise TypeError(
-            f"column value must be int, got {type(value).__name__}={value!r}; "
-            "float would be silently truncated and change the match set"
-        )
-    return encode_int(value)
+from .codec import H1, H3, encode_id
 
 
 def node_id(col_id: bytes, node) -> bytes:
@@ -62,45 +39,6 @@ def node_id(col_id: bytes, node) -> bytes:
 def _require_index_int(v, what: str) -> None:
     if isinstance(v, bool) or not isinstance(v, int):
         raise TypeError(f"{what} must be int, got {type(v).__name__}")
-
-
-def node_keyword(col_key: bytes, col_id: bytes, node) -> bytes:
-    """【Phase 3.1 遗留 · 键函数形式】BRC 节点 -> Host 可见关键词。
-
-    Phase 3.2 起关键词改由 `k^eta -> st^eta_c` 的链式派生（见 `state_keyword`），
-    本函数保留用于对照/回归，**不再被数据库路径调用**。它对应"用属性密钥直接
-    键控节点"的简化形式，与论文 Alg 2 l.32 的位置相同但派生式不同。
-    """
-    if not isinstance(col_key, bytes) or len(col_key) != 32:
-        raise ValueError("col_key must be 32 bytes")
-    nid = node_id(col_id, node)
-    return crypto.prf(col_key, NODE_TAG, col_id, nid, out_len=32)
-
-
-def state_keyword(st: bytes) -> bytes:
-    """`st^eta_c` -> Host 可见索引关键词（Phase 3.2 正式路径）。
-
-    论文在 Alg 2 l.34-39 用 `st^eta_c` 派生 **EDB 块地址与条目地址**：
-
-        u     = H1(st^eta_c || 0)                       块头地址
-        u_t   = H1(st^eta_c || t || 0)                  第 t 条条目地址
-        e_t   = (op, r.id) XOR H2(st^eta_c || t || 1)   条目载荷
-
-    也就是说 **`st^eta_c` 本身就是该节点在该轮次的 EDB 定位状态**——Host 用受限
-    密钥算出它之后即可自行定位，不需要任何额外上下文。因此本函数**只需 st**：
-
-        keyword = prf(st, b"kw")
-
-    为什么不需要再掺入 col_id / node_id：`st^eta_c = F2(k^eta, c)`，而
-    `k^eta = F(K1, f_T || eta)` 已经含 `eta`（= `node_id`，其中又含 `col_id`）。
-    因此 `st` 在 (表, 属性, 节点, 轮次) 四元组上唯一；再拼一遍属于冗余，
-    且会让 Host 侧必须额外持有 col_id/node_id 才能算键——与论文"只给 st"矛盾。
-
-    本函数与 `node_keyword` 仅供历史对照测试，当前数据库查询不调用。
-    """
-    if not isinstance(st, bytes) or not st:
-        raise TypeError("st must be non-empty bytes")
-    return crypto.prf(st, STATE_TAG, out_len=32)
 
 
 def row_tag(r: bytes) -> bytes:
@@ -150,26 +88,5 @@ class ColumnIndex:
     def keyword_count(self) -> int:
         return len(self._index)
 
-    def debug_keywords(self) -> Iterable[bytes]:
-        """仅供测试：枚举所有关键词。
-
-        测试用它来断言"关键词不是明文、不可猜测、不含 BRC 节点标签字样"。
-        生产代码不应调用。
-        """
-        return self._index.keys()
-
     def to_dict(self) -> Dict[bytes, List[bytes]]:
         return {k: sorted(v) for k, v in self._index.items()}
-
-
-def build_plausible_brc_labels(domain_size: int) -> Set[bytes]:
-    """仅供测试：枚举一个域上**所有**可能的 BRC 裸节点标签。
-
-    测试用它断言 EDB 关键词与这些可枚举标签**没有任何交集**，
-    即 Phase 1 报告 §2.3 指出的泄露模式没有在本实现中复现。
-    """
-    labels: Set[bytes] = set()
-    for lo in range(domain_size):
-        for hi in range(lo, domain_size):
-            labels.add(f"N[{lo},{hi}]".encode("ascii"))
-    return labels

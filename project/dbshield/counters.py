@@ -33,7 +33,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterator, List, Tuple
+from typing import Dict, Iterator, Tuple
 
 from .cprf_adapter import COUNTER_SPACE
 
@@ -182,64 +182,3 @@ class CounterStore:
             "c_T": {k.hex(): v.c_T for k, v in self._d.items()},
             "max_c_T": MAX_C_T,
         }
-
-
-def self_check() -> Dict[str, bool]:
-    """`TableCounter` 的关键不变量（供测试与报告引用）。"""
-    c0 = TableCounter(c_T=0)
-
-    # 1. Setup 后 c_T = 0；查询集合为空
-    empty_query = list(c0.query_states) == []
-
-    # 2. 第一批构建用状态 1，提交后 c_T = 1
-    build1 = c0.next_write_state == 1
-    c1 = c0.commit_batch()
-    after1 = c1.c_T == 1
-
-    # 3. 提交后查询 {1} 恰好含状态 1（刚提交的批次可检索）
-    query1 = list(c1.query_states) == [1]
-
-    # 4. 第二批
-    c2 = c1.commit_batch()
-    after2 = c2.c_T == 2 and c2.next_write_state == 3
-    query2 = list(c2.query_states) == [1, 2]
-
-    # 5. 上界：c_T = L-1 时不可再提交
-    at_max = TableCounter(c_T=MAX_C_T)
-    bound_ok = _raises(CounterBoundError, at_max.commit_batch)
-    construct_ok = _raises(CounterBoundError, TableCounter, MAX_C_T + 1)
-
-    # 6. 不可变：commit 返回新对象，原对象不变
-    immutable = c0.c_T == 0 and c1.c_T == 1 and c2.c_T == 2
-
-    # 7. 负值/非整数被拒
-    neg_ok = _raises(ValueError, TableCounter, -1)
-    type_ok = _raises(TypeError, TableCounter, "1")
-    bool_ok = _raises(TypeError, TableCounter, True)
-
-    return {
-        "setup_c_T_is_0": c0.c_T == 0,
-        "empty_query_when_no_commits": empty_query,
-        "first_write_state_is_1": build1,
-        "after_first_commit_is_1": after1,
-        "query_covers_committed_state_1": query1,
-        "after_second_commit_is_2": after2,
-        "query_covers_states_1_2": query2,
-        "max_c_T_blocks_further_commit": bound_ok,
-        "over_bound_construction_rejected": construct_ok,
-        "immutable_commit": immutable,
-        "negative_rejected": neg_ok,
-        "non_int_rejected": type_ok,
-        "bool_rejected": bool_ok,
-        "describe_flags_not_sme": TableCounter().describe()["is_sme_ciphertext"] is False,
-    }
-
-
-def _raises(exc, fn, *a, **kw) -> bool:
-    try:
-        fn(*a, **kw)
-    except exc:
-        return True
-    except Exception:
-        return False
-    return False

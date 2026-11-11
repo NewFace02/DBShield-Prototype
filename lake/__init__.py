@@ -1,26 +1,4 @@
-"""Phase 5 —— 海洋加密数据湖
-
-本包把已完成的 DBShield（Phase 4.4：P1/P2 动态更新 + 真实 SME 密文计数器）
-应用到**海洋观测数据管理**场景，提供：
-
-    lake.ingest(dataset, metadata, files)     导入元数据 + 原始文件（真实 P1/P2）
-    lake.query(dataset, column, operator, …)  真实密态查询（EDB Block）
-    lake.get_object(dataset, object_id)       授权解密读取原始文件
-    lake.commit() / lake.close()              持久化与正常退出
-
-模块划分：
-
-    lake/schema.py      海洋元数据 Schema、整数编码与严格校验（拒绝浮点/越界）
-    lake/blobstore.py   原始文件的**分块认证加密**存储 + 存储后端抽象
-    lake/persist.py     DBShield 状态的持久化（公开密文层 / 口令保护的受信层）
-    lake/lake.py        端到端高级接口（数据集注册、导入、查询、取回、恢复）
-
-**不改变** DBShield 的任何密码学语义或密文格式；本包只做适配与存储。
-
-> ⚠️ **安全边界**：当前是**软件模拟 TEE**。`trusted.bin` 由口令派生的
-> AES-256-GCM 保护，但**不是** SGX sealing；也不防恶意 Host 的状态回滚
-> （没有外部单调计数器/远程认证）。
-"""
+"""加密 Lake 的文件存取、记录导入和持久化接口。"""
 
 from __future__ import annotations
 
@@ -84,13 +62,3 @@ __all__ = [
     "save_lake", "load_lake", "LoadedLake", "PersistError",
     "StateCorrupted", "StateAuthError",
 ]
-
-
-def self_check() -> dict:
-    """本包各层的自检汇总（供测试/环境验证引用）。"""
-    from . import blobstore as _b
-    from . import schema as _s
-    return {
-        "schema": _s.self_check(),
-        "blobstore": _b.self_check(),
-    }

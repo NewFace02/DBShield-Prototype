@@ -10,14 +10,17 @@ import time
 
 
 @contextmanager
-def private_postgres(prefix='dbshield-multi-'):
+def private_postgres(prefix='dbshield-multi-', root=None):
     # Keep stopped encrypted state for inspection, as the other scale drivers do.
-    root = Path(tempfile.mkdtemp(prefix=prefix, dir='/tmp'))
+    # root=... reuses a persistent cluster so a checkpoint can be resumed later.
+    root = Path(root) if root else Path(tempfile.mkdtemp(prefix=prefix, dir='/tmp'))
+    root.mkdir(parents=True, exist_ok=True)
     binary = Path(subprocess.check_output(['pg_config', '--bindir'], text=True).strip())
     cluster = root / 'pgdata'
-    with (root/'pg-init.log').open('w') as log:
-        subprocess.run([str(binary/'initdb'), '-D', str(cluster), '--auth-local=peer',
-                        '--auth-host=reject', '--no-locale'], check=True, stdout=log, stderr=subprocess.STDOUT)
+    if not cluster.exists():
+        with (root/'pg-init.log').open('w') as log:
+            subprocess.run([str(binary/'initdb'), '-D', str(cluster), '--auth-local=peer',
+                            '--auth-host=reject', '--no-locale'], check=True, stdout=log, stderr=subprocess.STDOUT)
     subprocess.run([str(binary/'pg_ctl'), '-D', str(cluster), '-l', str(root/'postgres.log'),
                     '-o', f"-k {root} -p 55432 -c listen_addresses=''", '-w', 'start'],
                    check=True, stdout=subprocess.DEVNULL)

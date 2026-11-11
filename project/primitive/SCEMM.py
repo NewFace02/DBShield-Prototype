@@ -30,7 +30,7 @@
         地址缺失返回 None。格式异常可能抛 TypeError 或 ValueError。
     search_many(tokens, with_op=True) -> dict：批量查询，返回 {r:查询结果}，
         语义与逐次 search 一致；空输入返回 {}，重复 token 合并为同一字典项。
-        后端若提供 get_many(keys,default=None)，则批量读取；否则逐键 get。
+        后端若提供 get_many(keys)，则批量读取；否则逐键 get。
         这是批量存储访问优化，不是把每条记录的掩码恢复改为一次密码运算。
 
 四、内部辅助函数与实际编码
@@ -96,6 +96,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple, Union
 
 from .MyHash import H1, H2
+from .crypto import xor_bytes
 
 
 OP_ADD = b"\x01"
@@ -111,7 +112,7 @@ def _xor_stream(data: bytes, seed: bytes) -> bytes:
         out.extend(H2(seed + counter.to_bytes(4, "big")))
         counter += 1
     mask = bytes(out[: len(data)])
-    return bytes(a ^ b for a, b in zip(data, mask))
+    return xor_bytes(data, mask)
 
 
 def _encode_payload(value: bytes, op: str) -> bytes:
@@ -156,10 +157,10 @@ class SCEMMUpdateToken:
 class SCEMM:
     """论文 Algorithm 2: Π_SCEMM 的服务端 EMM 映射 T_e。"""
 
-    def __init__(self, security_bytes: int = 16):
+    def __init__(self, security_bytes: int = 16, *, store=None):
         # Setup: T_e ← empty map; K=⊥, st=⊥。本对象只保存 Host 侧 EMM=T_e。
         self.security_bytes = int(security_bytes)
-        self._Te: Dict[bytes, bytes] = {}
+        self._Te = {} if store is None else store
 
     @staticmethod
     def setup(security_bytes: int = 16) -> "SCEMM":
@@ -193,7 +194,14 @@ class SCEMM:
             u, e = utk.u, utk.e
         else:
             u, e = utk["u"], utk["e"]
-        self._Te[u] = e
+        return self.update_many({u: e})
+
+    def update_many(self, updates):
+        """Apply u -> e tokens in the caller's existing storage transaction."""
+        if hasattr(self._Te, "put_many"):
+            self._Te.put_many(updates)
+        else:
+            self._Te.update(updates)
         return self
 
     @staticmethod
@@ -218,16 +226,7 @@ class SCEMM:
         if not isinstance(r, bytes):
             raise TypeError("SCEMM search token must be bytes")
 
-        u = H1(r)
-        e = self._Te.get(u)
-        if e is None:
-            return None if not with_op else (None, "del")
-
-        payload = _xor_stream(e, r)
-        value, op = _decode_payload(payload)
-        if with_op:
-            return value, op
-        return None if op == "del" else value
+        return self.search_many([r], with_op=with_op)[r]
 
     def search_many(self, tokens, *, with_op: bool = True):
         """Batch version of Search(EMM, tk).
@@ -235,7 +234,7 @@ class SCEMM:
         This is a protocol-preserving engineering optimization.  It computes the
         same result as repeated ``search(token, with_op=...)`` calls, but uses
         the backing store's ``get_many`` method when available, which is much
-        faster for SQLite-backed EMM in Q6 when thousands of row tokens must be
+        faster for PostgreSQL-backed EMM when thousands of row tokens must be
         resolved.
 
         Returns:
@@ -259,7 +258,7 @@ class SCEMM:
         keys = list(key_to_token.keys())
 
         if hasattr(self._Te, "get_many"):
-            values = self._Te.get_many(keys, default=None)
+            values = self._Te.get_many(keys)
         else:
             values = {u: self._Te.get(u) for u in keys}
 

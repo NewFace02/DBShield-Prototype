@@ -58,7 +58,6 @@
     dec(secret_keys, ciphertext) -> dict：解密给定私钥对应的 slot 子集。
 
 四、模块级工具函数
-    backend_info()：查看底层库、曲线及存储方式。
     scalar_to_point(m)：返回 mG 的编码；标量按群阶取模，支持零和负整数。
     validate_point(encoded, allow_identity=True)：校验编码并返回原 bytes。
     point_add、point_sub、point_neg：返回点加、点减、点求负结果的编码。
@@ -80,7 +79,7 @@ from importlib.metadata import version
 import secrets
 from threading import Lock
 from types import MappingProxyType
-from typing import Any, Dict, Hashable, Mapping, Optional, Tuple, Union
+from typing import Dict, Hashable, Mapping, Optional, Tuple, Union
 
 try:
     from coincurve import PublicKey
@@ -102,19 +101,6 @@ GENERATOR = bytes.fromhex(
 )
 Point = bytes  # Backward-compatible public encoding alias.
 Slot = Hashable
-
-def backend_info() -> Dict[str, Any]:
-    return {
-        "backend": "coincurve/libsecp256k1",
-        "coincurve_version": version("coincurve"),
-        "native": hasattr(_native_lib, "secp256k1_ec_pubkey_tweak_mul"),
-        "curve": "secp256k1",
-        "finite_point_bytes": POINT_SIZE,
-        "identity_encoding": "00" * POINT_SIZE,
-        "point_cache": True,
-        "vector_storage": "contiguous native pubkeys; lazy ECPoint views",
-        "optimization_version": "20261014-packed-v1",
-    }
 
 def _check_secret(sk: bytes) -> bytes:
     if not isinstance(sk, bytes):
@@ -160,10 +146,6 @@ class ECPoint(_Immutable):
     @classmethod
     def _from_native(cls, pk: Optional[PublicKey], encoded: Optional[bytes] = None) -> "ECPoint":
         return cls._from_raw(None if pk is None else pk.public_key, encoded, pk)
-
-    @property
-    def _pk(self):
-        return None if self._native is None else PublicKey(_ffi.new("secp256k1_pubkey *", self._native[0]))
 
     @classmethod
     def from_bytes(cls, encoded: bytes) -> "ECPoint":

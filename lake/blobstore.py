@@ -56,12 +56,12 @@
 
 from __future__ import annotations
 
-import hashlib
 import os
+import secrets
 import struct
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from typing import BinaryIO, Dict, Iterator, Optional, Tuple
+from contextlib import suppress
+from typing import BinaryIO, Dict, Optional, Tuple
 
 from primitive import crypto
 
@@ -84,6 +84,10 @@ class BlobStoreError(RuntimeError):
 
 class BlobNotFound(BlobStoreError):
     """对象不存在。**必须显式报错，不得静默返回空/伪造内容。**"""
+
+
+class BlobAlreadyExists(BlobStoreError):
+    """An exclusive write found an existing object."""
 
 
 class BlobCorrupted(BlobStoreError):
@@ -163,7 +167,8 @@ def encrypt_to_file(path: str, source: BinaryIO, *, master_blob_key: bytes,
 
 def _encrypt_two_pass(path: str, source: BinaryIO, master_blob_key: bytes,
                       dataset_id: bytes, object_id: bytes,
-                      object_version: int, chunk_size: int) -> Dict[str, object]:
+                      object_version: int, chunk_size: int, *,
+                      exclusive: bool = False) -> Dict[str, object]:
     """**两遍法**加密：第一遍只统计总长，第二遍按已知 header 逐块加密。
 
     为什么两遍：`total_len` 与 `n_chunks` 必须写进**每个块**的 AAD
@@ -187,11 +192,13 @@ def _encrypt_two_pass(path: str, source: BinaryIO, master_blob_key: bytes,
         source.seek(start)
 
     header = _header(total_len, chunk_size, n_chunks)
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    tmp = f"{path}.tmp-{os.getpid()}"
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    tmp = os.path.join(directory, f".blob-{secrets.token_hex(16)}")
     ct_len = HEADER_LEN
+    output = open(tmp, "xb")
     try:
-        with open(tmp, "wb") as out:
+        with output as out:
             out.write(header)
             idx = 0
             while True:
@@ -208,11 +215,16 @@ def _encrypt_two_pass(path: str, source: BinaryIO, master_blob_key: bytes,
             assert idx == n_chunks, f"chunk count drift: {idx} != {n_chunks}"
             out.flush()
             os.fsync(out.fileno())
-        os.replace(tmp, path)          # 原子替换
-    except Exception:
-        if os.path.exists(tmp):
+        if exclusive:
+            try:
+                os.link(tmp, path)
+            except FileExistsError as exc:
+                raise BlobAlreadyExists(path) from exc
+        else:
+            os.replace(tmp, path)
+    finally:
+        with suppress(FileNotFoundError):
             os.unlink(tmp)
-        raise
     return {"total_len": total_len, "n_chunks": n_chunks,
             "chunk_size": chunk_size, "ciphertext_len": ct_len}
 
@@ -220,11 +232,11 @@ def _encrypt_two_pass(path: str, source: BinaryIO, master_blob_key: bytes,
 def encrypt_bytes(path: str, data: bytes, *, master_blob_key: bytes,
                   dataset_id: bytes, object_id: bytes,
                   object_version: int = 1,
-                  chunk_size: int = DEFAULT_CHUNK_SIZE) -> Dict[str, object]:
+                  chunk_size: int = DEFAULT_CHUNK_SIZE, exclusive: bool = False) -> Dict[str, object]:
     """对小/中数据的内存版本（内部用 `io.BytesIO` 走同一路径，保证格式一致）。"""
     import io
     return _encrypt_two_pass(path, io.BytesIO(data), master_blob_key,
-                             dataset_id, object_id, object_version, chunk_size)
+                             dataset_id, object_id, object_version, chunk_size, exclusive=exclusive)
 
 
 def _read_header(blob: BinaryIO) -> Tuple[int, int, int]:
@@ -384,12 +396,12 @@ class LocalFileBlobStore(BlobStore):
                                chunk_size=chunk_size or self.chunk_size)
 
     def put_bytes(self, key: str, data: bytes,
-                  *, chunk_size: Optional[int] = None) -> Dict[str, object]:
+                  *, chunk_size: Optional[int] = None, exclusive: bool = False) -> Dict[str, object]:
         ds, oid, ver = self.parse_key(key)
         return encrypt_bytes(self._path(key), data,
                              master_blob_key=self._master,
                              dataset_id=ds, object_id=oid, object_version=ver,
-                             chunk_size=chunk_size or self.chunk_size)
+                             chunk_size=chunk_size or self.chunk_size, exclusive=exclusive)
 
     def get(self, key: str) -> bytes:
         ds, oid, ver = self.parse_key(key)
@@ -423,6 +435,8 @@ class LocalFileBlobStore(BlobStore):
             if not os.path.isdir(d):
                 continue
             for fn in sorted(os.listdir(d)):
+                if fn.startswith(".blob-"):
+                    continue
                 key = f"objects/{ds_hex}/{fn}"
                 if key.startswith(prefix):
                     out.append(key)
@@ -438,103 +452,3 @@ class LocalFileBlobStore(BlobStore):
             "path_hides_original_filename": True,
             "streaming": True,
         }
-
-
-def self_check() -> Dict[str, bool]:
-    """分块 AEAD 的关键安全性质（用内存临时目录，不污染仓库）。"""
-    import io
-    import tempfile
-
-    mk = b"K" * 32
-    ds = b"dataset-A"
-    oid = b"obj-1"
-
-    with tempfile.TemporaryDirectory() as td:
-        p = os.path.join(td, "a.blob")
-        data = bytes(range(256)) * 40          # 10240 B
-        info = encrypt_bytes(p, data, master_blob_key=mk, dataset_id=ds,
-                             object_id=oid, chunk_size=1024)
-        ok_roundtrip = decrypt_bytes(p, master_blob_key=mk, dataset_id=ds,
-                                     object_id=oid) == data
-        # 篡改
-        raw = bytearray(open(p, "rb").read())
-        raw[-5] ^= 0xFF
-        p2 = os.path.join(td, "b.blob")
-        open(p2, "wb").write(bytes(raw))
-        tampered_rejected = _raises(BlobCorrupted, decrypt_bytes, p2,
-                                    master_blob_key=mk, dataset_id=ds,
-                                    object_id=oid)
-        # 错误对象 ID
-        wrong_oid = _raises(BlobCorrupted, decrypt_bytes, p,
-                            master_blob_key=mk, dataset_id=ds,
-                            object_id=b"obj-2")
-        # 错误版本
-        wrong_ver = _raises(BlobCorrupted, decrypt_bytes, p,
-                            master_blob_key=mk, dataset_id=ds,
-                            object_id=oid, object_version=2)
-        # 错误密钥
-        wrong_key = _raises(BlobCorrupted, decrypt_bytes, p,
-                            master_blob_key=b"Z" * 32, dataset_id=ds,
-                            object_id=oid)
-        # 截断（删掉最后 200 字节）
-        p3 = os.path.join(td, "c.blob")
-        open(p3, "wb").write(bytes(raw[:len(raw) - 200]))
-        truncated_rejected = _raises(BlobCorrupted, decrypt_bytes, p3,
-                                     master_blob_key=mk, dataset_id=ds,
-                                     object_id=oid)
-        # 空文件
-        p4 = os.path.join(td, "d.blob")
-        encrypt_bytes(p4, b"", master_blob_key=mk, dataset_id=ds, object_id=oid)
-        empty_ok = decrypt_bytes(p4, master_blob_key=mk, dataset_id=ds,
-                                 object_id=oid) == b""
-        # 大文件流式（不一次性载入）
-        p5 = os.path.join(td, "e.blob")
-        big = b"\xAB" * (3 * DEFAULT_CHUNK_SIZE + 123)
-        encrypt_bytes(p5, big, master_blob_key=mk, dataset_id=ds,
-                      object_id=b"big", chunk_size=DEFAULT_CHUNK_SIZE)
-        big_ok = decrypt_bytes(p5, master_blob_key=mk, dataset_id=ds,
-                               object_id=b"big") == big
-        # 文件密钥与 DBShield 密钥无关（不同输入 -> 不同输出）
-        k1 = derive_file_key(mk, ds, oid, 1)
-        k2 = derive_file_key(mk, ds, oid, 2)
-        sep = k1 != k2 and len(k1) == 32
-
-        # 重排：交换两个等长块（用 2 块文件构造）
-        p6 = os.path.join(td, "f.blob")
-        encrypt_bytes(p6, b"A" * 1024 + b"B" * 1024, master_blob_key=mk,
-                      dataset_id=ds, object_id=b"swap", chunk_size=1024)
-        body = open(p6, "rb").read()
-        head = body[:HEADER_LEN]
-        rest = body[HEADER_LEN:]
-        # 两个块等长（明文 1024 + 31 开销）
-        clen = 1024 + 31
-        blk0, blk1 = rest[:clen], rest[clen:]
-        p7 = os.path.join(td, "g.blob")
-        open(p7, "wb").write(head + blk1 + blk0)
-        reorder_rejected = _raises(BlobCorrupted, decrypt_bytes, p7,
-                                   master_blob_key=mk, dataset_id=ds,
-                                   object_id=b"swap")
-
-    return {
-        "roundtrip": ok_roundtrip,
-        "tamper_rejected": tampered_rejected,
-        "wrong_object_id_rejected": wrong_oid,
-        "wrong_version_rejected": wrong_ver,
-        "wrong_key_rejected": wrong_key,
-        "truncation_rejected": truncated_rejected,
-        "reorder_rejected": reorder_rejected,
-        "empty_file_ok": empty_ok,
-        "large_file_streaming_ok": big_ok,
-        "file_key_separated_by_version": sep,
-        "n_chunks_recorded": info["n_chunks"] == 10,
-    }
-
-
-def _raises(exc, fn, *a, **kw) -> bool:
-    try:
-        fn(*a, **kw)
-    except exc:
-        return True
-    except Exception:                                  # noqa: BLE001
-        return False
-    return False

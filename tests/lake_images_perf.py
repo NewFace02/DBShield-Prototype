@@ -19,7 +19,7 @@ from lake.rows import ROW_COLUMN
 from lake.tabular import parse_template
 
 
-def run(source, output, count, batch, pipeline=True):
+def run(source, output, count, batch):
     manifest = json.loads((source / 'manifest.json').read_text())
     files = manifest['files'][:count]
     if len(files) != count or len({f['sha256'] for f in files}) != count:
@@ -32,7 +32,7 @@ def run(source, output, count, batch, pipeline=True):
     schemas, domains, grants = parse_template(template)
     password = os.urandom(32)
     result = dict(completed=False, images=count, batch=batch, hardware_tee=False,
-                  source=manifest['source_page'], pipeline=pipeline, checks={}, timings={})
+                  source=manifest['source_page'], pipeline=True, checks={}, timings={})
     checks, timings = result['checks'], result['timings']
     with private_postgres(prefix='dbshield-images-') as (state, dsn):
         result['state_directory'] = str(state)
@@ -63,8 +63,7 @@ def run(source, output, count, batch, pipeline=True):
             batches = ([(dict(id=i, file_bytes=(inputs / files[i]['file']).stat().st_size),
                          [inputs / files[i]['file']]) for i in range(left, min(left+batch, count))]
                        for left in range(0, count, batch))
-            reports = (app.ingest_batches('photos', batches, client=client, commit=False) if pipeline else
-                       (app.batch_ingest('photos', rows, client=client, commit=False) for rows in batches))
+            reports = app.ingest_batches('photos', batches, client=client, commit=False)
             with closing(reports):
                 for report in reports:
                     receipts.extend(report['items'])
@@ -126,8 +125,7 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--images', type=int, default=4096)
     parser.add_argument('--batch', type=int, default=128)
-    parser.add_argument('--serial', action='store_true', help='disable lookahead for a serial comparison')
     args = parser.parse_args()
     if args.images < 1 or args.batch < 1:
         parser.error('images and batch must be positive')
-    raise SystemExit(run(args.source.resolve(), args.output.resolve(), args.images, args.batch, not args.serial))
+    raise SystemExit(run(args.source.resolve(), args.output.resolve(), args.images, args.batch))
