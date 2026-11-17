@@ -16,6 +16,8 @@ SGX SDK 式的可信／不可信隔离。
 - 业务 Host 在普通 Linux 进程，只有 Host 接收 PostgreSQL 连接配置并访问数据库。
 - Lake 的文件加密和引用管理在应用侧，使用真实 Client 会话提交记录；文件及引用行先落为密文，再执行 DBShield 插入。Lake 不持有远程 Enclave/Host 对象，也不读取秘密计数器。
 
+`project/dbshield/split.py` 编码跨进程调用，Host 按页交付候选标识和行密文；本次候选交付完成后才执行所需的索引重建。Client 可并发准备请求，P1/P2 与查询仍由全库协议锁依次提交。
+
 Direct 依赖可信本机 OS 和本机连接。SGX 模式只改变 worker 的执行环境；当前 Manager 仍在普通进程完成 Setup，并通过管道发送初始秘密和口令。尚未建立远程证明后的密钥交付及认证加密通道，因此不能把 `--sgx` 当作已完成的端到端机密计算部署。本地监听端口不可作为公网接口。
 
 PostgreSQL 连接角色需具有数据库的 `TEMP` 权限，供批量删除和冲突回退使用。临时表只包含不透明地址及密文，提交时清空行。COPY 通过现有连接的 STDIN 发送。
@@ -97,4 +99,4 @@ python manage.py --sgx --root /path/to/dbshield query 'SELECT COUNT(*) FROM line
 
 ## 保留测试
 
-Q6 和图片性能入口的命令及计时范围见 [tests/README.md](../tests/README.md)。
+Q6 和图片性能入口的命令及计时范围见[性能结果](../benchmarks/results/README.md)。

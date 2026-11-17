@@ -20,4 +20,21 @@
 - P2 先按节点汇集本批记录，再用原生 GGM 批量求值。Host 按密文地址排序，通过二进制 `COPY` 批量写入 PostgreSQL。 [P2](../../project/dbshield/p1p2.py) · [PostgreSQL 写入](../../project/dbshield/pg_backend.py)
 - 查询计划先合并同列范围条件，再生成 BRC 查询令牌。Host 批量读取同一节点的索引条目，Enclave 解密候选行后完成过滤和聚合。 [查询计划](../../project/dbshield/query.py) · [索引读取](../../project/dbshield/roles.py)
 
-精确计时和校验值见 [测量记录](measurements.json) · [测试运行方法](../../tests/README.md)
+精确计时和校验值见[测量记录](measurements.json)。
+
+## 重现测试
+
+在 Linux 上安装 `requirements-integration.txt`，按[运行说明](../../docs/GRAMINE_RUNTIME.md)编译 `_ggm`。TPC-H 输入由 [DBGEN](https://github.com/databricks/tpch-dbgen) 的提交 `6985da461c641fd0d255b214f2d693f1bf08bc33` 生成；65,536 行取 SF=0.1 的前 65,536 条不同 LINEITEM，百万行用 SF=1。测试与 `manage.py init` 共用 [LINEITEM 模板](../templates/lineitem.json)。
+
+```bash
+git clone https://github.com/databricks/tpch-dbgen.git /tmp/tpch-dbgen
+cd /tmp/tpch-dbgen
+git checkout 6985da461c641fd0d255b214f2d693f1bf08bc33
+make MACHINE=LINUX DATABASE=ORACLE WORKLOAD=TPCH
+./dbgen -s 0.1 -T L -f
+cd /path/to/DBShield-Prototype
+python -B tests/multiuser_perf.py --data-dir /tmp/tpch-dbgen --output logs/q6 --restart
+python -B tests/lake_images_perf.py --output logs/images-4096
+```
+
+测试入口均使用 Lake 流水线，默认 batch=128；`--records`、`--batch` 可调整规模和批大小。Q6 筛选 1994 年发货、5%～7% 折扣、数量小于 24，Enclave 计算 `SUM(价格×折扣)`；价格以分计、折扣以整数百分数计，结果除以 10,000。明文 SQLite 单独核对结果。Lake 单件上传和取回、重启验证在 Q6 计时之外；测试不清空系统缓存，也不代表完整 TPC-H 套件性能。

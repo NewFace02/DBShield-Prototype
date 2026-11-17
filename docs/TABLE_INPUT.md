@@ -179,4 +179,4 @@ API 推荐使用 `DirectRuntime.open(checkpoint=path, ...)`：退出 `with` 或�
 业务主键为 32 位无符号整数；其他列按模板单独声明值域。计数域 L=2^32，每表 c_T 上限为 4,294,967,295，按成功批次递增，不按行数递增。lake_row_id 仍为既有正 63 位随机定位号，协议 r.id 为独立 256 位随机身份，三者用途不同。
 修改模板不会迁移已存在库；恢复使用原认证配置。旧版本或不兼容计数域不能靠修改常量直接加载。
 
-保留的两项规模测试见 [tests/README.md](../tests/README.md)。
+保留的两项规模测试见[性能结果](../benchmarks/results/README.md)。
