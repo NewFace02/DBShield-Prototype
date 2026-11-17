@@ -1,19 +1,21 @@
 """Encrypted original input records and object references, never query answers.
 
 The caller receives a positive int64 row number BEFORE DBShield Update. The
-number is ordinary input data in a declared DBShield column. BlobStore's existing
-authenticated encryption protects both this reference list and the raw files.
+number is ordinary input data in a declared DBShield column. New rows are
+authenticated ciphertexts in SQLite. Older rows use BlobStore.
 """
 import json
 import secrets
-from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 
-from .blobstore import LocalFileBlobStore, BlobAlreadyExists, BlobCorrupted
+from primitive import crypto
+from .blobstore import LocalFileBlobStore, BlobCorrupted, derive_file_key
 
 ROW_COLUMN = 'lake_row_id'
 ROW_PREFIX = b'LAKEROW1'
 MAX_ROW_ID = (1 << 63)-1
+_ROW_AAD = b'LakeSQLiteRow1'
 
 
 def reference_schema(schema):
@@ -34,8 +36,10 @@ def reference_domains(domains):
 
 
 class LakeRows:
-    def __init__(self, blobs):
+    def __init__(self, blobs, master_key):
         self.blobs = blobs
+        self.master_key = master_key
+        self.path = Path(blobs.root) / 'rows.sqlite3'
 
     @staticmethod
     def key(dataset_id, row_id):
@@ -45,36 +49,66 @@ class LakeRows:
         return LocalFileBlobStore.make_key(dataset_id,object_id,1)
 
     def put(self, dataset_id, objects, *, record=None):
-        document = dict(format='LakeRow1', objects=objects)
-        if record is not None:
-            document.update(format='LakeRow2', record=dict(record))
-        data = json.dumps(document, sort_keys=True, separators=(',', ':')).encode()
-        while True:
-            row_id = secrets.randbelow(MAX_ROW_ID) + 1
-            try:
-                self.blobs.put_bytes(self.key(dataset_id, row_id), data, exclusive=True)
-            except BlobAlreadyExists:
-                continue
-            return row_id
+        return self.put_many(dataset_id, [(objects, record)])[0]
+
+    def _connect(self, *, write=False):
+        import sqlite3
+
+        db = sqlite3.connect(self.path, timeout=30)
+        try:
+            if write:
+                db.execute('PRAGMA synchronous=EXTRA')
+                db.execute('CREATE TABLE IF NOT EXISTS lake_rows ('
+                           'dataset BLOB NOT NULL, row_id INTEGER NOT NULL, payload BLOB NOT NULL, '
+                           'PRIMARY KEY (dataset, row_id))')
+        except BaseException:
+            db.close()
+            raise
+        return db
+
+    def _row_key(self, dataset_id, row_id):
+        return derive_file_key(self.master_key, dataset_id, _ROW_AAD + row_id.to_bytes(8, 'big'), 1)
 
     def put_many(self, dataset_id, rows):
-        """Sync encrypted rows concurrently and return their IDs in input order."""
-        if len(rows) <= 1:
-            return [self.put(dataset_id, objects, record=record) for objects, record in rows]
-        writes = []
-        try:
-            with ThreadPoolExecutor(max_workers=8, thread_name_prefix='lake-row') as pool:
-                for objects, record in rows:
-                    writes.append(pool.submit(self.put, dataset_id, objects, record=record))
-            return [write.result() for write in writes]
-        except BaseException:
-            for write in writes:
-                if write.exception() is None:
-                    self.delete(dataset_id, write.result())
-            raise
+        """Commit encrypted Lake rows together before returning their locators."""
+        if not rows:
+            return []
+        numbers = []
+        with closing(self._connect(write=True)) as db, db:
+            for objects, record in rows:
+                document = dict(format='LakeRow1', objects=objects)
+                if record is not None:
+                    document.update(format='LakeRow2', record=dict(record))
+                data = json.dumps(document, sort_keys=True, separators=(',', ':')).encode()
+                while True:
+                    row_id = secrets.randbelow(MAX_ROW_ID) + 1
+                    if self.blobs.exists(self.key(dataset_id, row_id)):
+                        continue
+                    sealed = crypto.sym_encrypt(self._row_key(dataset_id, row_id), data, aad=_ROW_AAD)
+                    inserted = db.execute('INSERT INTO lake_rows VALUES (?, ?, ?) '
+                                          'ON CONFLICT(dataset, row_id) DO NOTHING', (dataset_id, row_id, sealed))
+                    if inserted.rowcount:
+                        numbers.append(row_id)
+                        break
+        return numbers
 
     def read(self, dataset_id, row_id):
-        document = json.loads(self.blobs.get(self.key(dataset_id,row_id)))
+        key = self.key(dataset_id, row_id)
+        stored = None
+        if self.path.is_file():
+            with closing(self._connect()) as db:
+                stored = db.execute('SELECT payload FROM lake_rows WHERE dataset=? AND row_id=?',
+                                    (dataset_id, row_id)).fetchone()
+        if stored is None:
+            data = self.blobs.get(key)
+        else:
+            from cryptography.exceptions import InvalidTag
+
+            try:
+                data = crypto.sym_decrypt(self._row_key(dataset_id, row_id), stored[0], aad=_ROW_AAD)
+            except (InvalidTag, ValueError) as exc:
+                raise BlobCorrupted('Lake row authentication failed') from exc
+        document = json.loads(data)
         fields = {'format', 'objects'}
         if document.get('format') == 'LakeRow2':
             fields.add('record')
@@ -86,13 +120,20 @@ class LakeRows:
             raise BlobCorrupted('invalid encrypted Lake row')
         seen = set()
         for item in document['objects']:
-            if set(item) != {'object_id','version','plaintext_len','source_sha256'}:
+            fields = {'object_id', 'version'}
+            if set(item) == fields | {'ciphertext_sha256'}:
+                digest = bytes.fromhex(item['ciphertext_sha256'])
+            elif set(item) == fields | {'plaintext_len', 'source_sha256'}:
+                digest = bytes.fromhex(item['source_sha256'])
+                if type(item['plaintext_len']) is not int or item['plaintext_len'] < 0:
+                    raise BlobCorrupted('invalid object length')
+            else:
                 raise BlobCorrupted('invalid object reference fields')
-            oid, digest = bytes.fromhex(item['object_id']),bytes.fromhex(item['source_sha256'])
+            oid = bytes.fromhex(item['object_id'])
             if len(oid)!=32 or oid.startswith(ROW_PREFIX) or len(digest)!=32:
                 raise BlobCorrupted('invalid object identifier/digest')
-            if type(item['version']) is not int or not 1 <= item['version'] < (1 << 32) or type(item['plaintext_len']) is not int or item['plaintext_len']<0:
-                raise BlobCorrupted('invalid object version/length')
+            if type(item['version']) is not int or not 1 <= item['version'] < (1 << 32):
+                raise BlobCorrupted('invalid object version')
             pair = item['object_id'],item['version']
             if pair in seen: raise BlobCorrupted('duplicate object reference')
             seen.add(pair)
@@ -102,6 +143,10 @@ class LakeRows:
         return self.read(dataset_id, row_id)['objects']
 
     def numbers(self,dataset_id):
+        if self.path.is_file():
+            with closing(self._connect()) as db:
+                found = db.execute('SELECT row_id FROM lake_rows WHERE dataset=?', (dataset_id,)).fetchall()
+            yield from (row_id for row_id, in found)
         for key in self.blobs.list_keys('objects/'+dataset_id.hex()+'/'):
             ds,oid,version = LocalFileBlobStore.parse_key(key)
             if ds==dataset_id and len(oid)==32 and oid.startswith(ROW_PREFIX) and oid[16:]==bytes(16) and version==1:
@@ -109,7 +154,15 @@ class LakeRows:
                 if 0 < number <= MAX_ROW_ID: yield number
 
     def delete(self,dataset_id,row_id):
-        return self.blobs.delete(self.key(dataset_id,row_id))
+        key = self.key(dataset_id, row_id)
+        return bool(self.delete_many(dataset_id, [row_id])) or self.blobs.delete(key)
+
+    def delete_many(self, dataset_id, row_ids):
+        if not row_ids or not self.path.is_file():
+            return 0
+        with closing(self._connect(write=True)) as db, db:
+            return db.executemany('DELETE FROM lake_rows WHERE dataset=? AND row_id=?',
+                                  ((dataset_id, row_id) for row_id in row_ids)).rowcount
 
 
 class FilePermissions:

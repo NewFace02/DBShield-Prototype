@@ -51,7 +51,50 @@ python manage.py query 'SELECT * FROM people' --client B
 PostgreSQL 模式在初始化指定 `--pg-namespace`，并在每次操作设置 `DBSHIELD_PG_DSN`。
 Direct 不提供硬件 SGX 隔离；这个入口没有改变此限制。
 
-## 文件输入与取回
+## 用户端加密上传与解密
+
+新附件可在用户设备上加密。Lake 保存文件密文与收件人的密钥包，DBShield 仍使用 `lake_row_id`
+检查用户能否访问关联记录。表权限和文件解密权限分别检查。同一张表里的用户只有被上传者选为收件人，
+并持有对应的文件私钥，才能解密原件。文件私钥与 DBShield 的 `k_C` 各自独立。
+
+在用户设备上用 Python 3.10 或更新版本安装 `python -m pip install pyhpke==0.6.5`。
+A 和 B 各自在自己的设备执行 `python lake/sealed_file.py keygen A.key > A.pub`
+或 `python lake/sealed_file.py keygen B.key > B.pub`，为私钥设独立口令。使用 Windows PowerShell 时可用
+`python lake/sealed_file.py keygen A.key | Set-Content -Encoding ascii A.pub` 保存公钥。只交换 `.pub` 公钥，
+通过已认证的渠道用 `python lake/sealed_file.py fingerprint B.pub` 等命令核验公钥指纹和身份的绑定。
+私钥、私钥口令和原件保留在用户设备。
+
+A 在自己的设备上封装文件。示例使用项目模板中 A 和 B 都有权限的 `orders` 表，记录主键为 `3`。
+
+```bash
+python lake/sealed_file.py seal photo.png photo.sealed --private A.key \
+  --table orders --record-id 3 --to A=A.pub --to B=B.pub
+```
+
+Manager 收到 `photo.sealed` 和符合表模板的 `metadata.json`（示例为 `{"id":3,"amount_cents":1200}`），将密文导入 Lake。
+
+```bash
+python manage.py import orders --client A --metadata metadata.json --sealed-file photo.sealed
+python manage.py query 'SELECT * FROM orders WHERE id = 3' --client B
+python manage.py download orders --client B --sealed --lake-row-id "$LAKE_ROW_ID" \
+  --object-id "$OBJECT_ID" --output photo-for-b.sealed
+```
+
+`LAKE_ROW_ID` 取自 B 的授权查询结果。`OBJECT_ID` 来自 A 的封装回执，可用导入回执核对。
+Manager 只为 B 导出文件密文和 B 的密钥包。B 在自己的设备上使用独立核验过的 A 公钥解密。
+
+```bash
+python lake/sealed_file.py open photo-for-b.sealed restored.png --private B.key --user B \
+  --sender-public A.pub --table orders --record-id 3 --object-id "$OBJECT_ID"
+```
+
+每个文件版本使用随机文件密钥和 AES-256-GCM 分块加密，HPKE 认证模式为每位收件人封装文件密钥。
+客户端核验上传者、表、业务记录 ID、对象 ID、版本和密文摘要。包的公开信息包括表名、对象标识、版本、
+文件长度、上传公钥指纹和所含密钥包的收件人标识。用于查询的业务列仍由 DBShield 处理。
+目前封装从版本 1 开始，适用于单表记录的新附件。旧附件仍按原方式读取，需要在可信设备上另行迁移。
+新格式按对象发放密钥，跨表同内容的权限联动和撤权后的换钥尚未实现。已经取得的明文由收件人保管。
+
+## 旧版文件输入与取回
 
 单条元数据存为 JSON，例如 `benchmarks/templates/file-metadata.json` 的 `{"id":3,"age":22}`。
 它可以关联一张图片、文档或任意二进制文件；`--file` 可重复：
@@ -87,24 +130,28 @@ python manage.py download people --client A \
   --lake-row-id <行号> --object-id <对象标识> --output /data/recovered.png
 ```
 
-下载先通过现有 DBShield 查询确认授权行及文件引用，再认证解密并校验摘要，输出文件不覆盖已有文件。
+命令行和 Python 接口都需要 `lake_row_id` 和对象标识。DBShield 按 `lake_row_id` 等值查询，
+确认授权行及文件引用后再认证解密并校验摘要，输出文件不覆盖已有文件。
 当前下载调用返回完整字节，因此占用与文件大小相应的内存；上传沿用分块文件加密。
 Python 接口可直接调用 `Lake.ingest(table, metadata, files, ...)` 或 `batch_ingest`，
 `files` 支持路径、字节或可定位的二进制流，不要求使用 JSON/CSV 适配器。
+这两个方法通过同一上传入口处理一个批次。
 
 连续批次使用 `Lake.ingest_batches(table, batches, client=client, commit=False)`。
 它按顺序返回已提交批次的回执；用 `with contextlib.closing(...) as reports` 消费迭代器，
 保证提前退出时先结束预处理线程、清理未提交文件，再执行运行时 checkpoint。
 
-采用**可信输入端先加密、存储端保存密文**的方式，复用已有分块认证加密；没有新增加密算法。
+旧入口由可信 Manager 加密和解密文件，复用原有分块认证加密。
 如果传入的文件本身已经被外部工具加密，它会作为不透明字节再次用 Lake 加密，下载还原的是原始外部密文，
 不会代替外部工具解密。当前存储后端仍是本地加密文件，本次没有新增 S3 或网络上传服务。
 
 ## 数据与协议流程
 
 CSV/JSONL 先完整扫描校验（不积累全文件内存），文件路径也先检查存在，再重新读取、默认每 128 条提交一次。
-输入元数据和原始文件在导入期间应保持不变。先加密保存各文件，再把元数据与文件引用存入 Lake 加密行（`LakeRow2`），
+输入元数据和附件在导入期间应保持不变。Lake 先保存附件密文，再把元数据与文件引用存入加密行（`LakeRow2`），
 取得行号后才调用现有 Client P1/P2。DBShield 的业务列之外增加 `lake_row_id`，与该原始行对应。
+Lake 将本批行密文写入 `blobs/rows.sqlite3`，用一个 SQLite 事务持久化。表标识和行号用于定位，业务列和文件引用保存在认证密文中。
+已有的独立行密文文件仍可读取，附件沿用各自的文件加密格式。
 命令行导入使用两阶段流水线：一个线程最多提前准备下一批 Lake 文件和引用，主线程顺序提交当前批次。
 预处理线程不读取全库计数、不构造 P1；Client 在轮到该批提交时才按现有协议取得公开状态。
 每批的 Lake 写入仍先于本批 P1/P2；DBShield 的全库锁、计数更新与每批一次 P2 保持不变。

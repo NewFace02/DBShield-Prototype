@@ -8,18 +8,27 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import hashlib
 import os
+from pathlib import Path
 import sys
 
 from dbshield import identity as identity_mod, p1p2
 from . import persist
 from .blobstore import LocalFileBlobStore, BlobNotFound, BlobCorrupted
-from .rows import ROW_COLUMN, reference_domains
+from .rows import ROW_COLUMN, ROW_PREFIX, reference_domains
 from .schema import validate_metadata
+from .sealed_file import copy_package, new_file, read_package
+
+
+@dataclass(frozen=True)
+class SealedAttachment:
+    path: Path
+    allowed_recipients: frozenset[str]
 
 
 @dataclass
 class _PreparedBatch:
     rows: list = field(default_factory=list)
+    row_ids: list = field(default_factory=list)
     items: list = field(default_factory=list)
     written: list = field(default_factory=list)
     verified_objects: dict = field(default_factory=dict)
@@ -34,10 +43,29 @@ class ReferenceFlow:
         data = self.blobs.get(key)
         return dict(plaintext_len=len(data), source_sha256=hashlib.sha256(data).hexdigest())
 
+    def _write_sealed_file(self, ds, item, written):
+        from .lake import AssociationError, ObjectAccessDenied
+        with item.path.open('rb') as source:
+            manifest = read_package(source)
+            file = manifest['file']
+            oid = bytes.fromhex(file['object_id'])
+            if file['table'] != ds.name or oid.startswith(ROW_PREFIX):
+                raise AssociationError('sealed file table or object identifier does not match the upload')
+            if manifest['keys'].keys() - item.allowed_recipients:
+                raise ObjectAccessDenied('a sealed file recipient lacks access to this table')
+            key = LocalFileBlobStore.make_key(ds.dataset_id, oid, file['version'])
+            self.blobs.put_ciphertext(key, source, manifest)
+            written.append(key)
+        return dict(object_id=file['object_id'], version=file['version'],
+                    ciphertext_sha256=manifest['ciphertext_sha256'])
+
     def _write_files(self,ds,files,versions,written,verified_objects):
         from .lake import ObjectHandle, new_object_id, LakeError
         result = []
         for item,version in zip(files,versions):
+            if isinstance(item, SealedAttachment):
+                result.append(self._write_sealed_file(ds, item, written))
+                continue
             if type(version) is not int or not 1 <= version < (1 << 32):
                 raise LakeError('object version must be a positive integer')
             if isinstance(item,ObjectHandle):
@@ -79,13 +107,14 @@ class ReferenceFlow:
         return result
 
     def ingest(self,dataset,metadata,files=(),*,object_versions=None,commit=True,client=None):
-        files=list(files)
-        versions=list(object_versions) if object_versions is not None else [1]*len(files)
-        report=self._ingest(dataset,[(metadata,files)],commit,client,[versions])
+        records = [(metadata, list(files))]
+        versions = None if object_versions is None else [list(object_versions)]
+        report, = self._ingest_batches(dataset, ((records, versions),), commit, client)
         return dict(report['items'][0],dataset=dataset,c_T=report['c_T_after'],p2_updates=report['p2_updates'])
 
     def batch_ingest(self,dataset,records,*,commit=True,client=None):
-        return self._ingest(dataset,records,commit,client,None)
+        report, = self.ingest_batches(dataset, (records,), commit=commit, client=client)
+        return report
 
     def ingest_batches(self,dataset,batches,*,commit=True,client=None):
         """Yield committed reports; overlap only the next Lake batch with P1/P2.
@@ -93,50 +122,46 @@ class ReferenceFlow:
         Consume fully or close this iterator before checkpoint/stop. Closing
         waits for preparation and discards files that never reached DBShield.
         """
-        ds,resolved=self._ingest_target(dataset,commit,client)
-        batches=iter(batches)
-        end=object()
-        current=pending=None
-        with ThreadPoolExecutor(max_workers=1,thread_name_prefix='lake-prepare') as worker:
-            try:
-                batch=next(batches,end)
-                if batch is end:return
-                pending=worker.submit(self._prepare_ingest,ds,batch)
-                while pending is not None:
-                    waiting,pending=pending,None
-                    current=waiting.result()
-                    batch=next(batches,end)
-                    if batch is not end:
-                        pending=worker.submit(self._prepare_ingest,ds,batch)
-                    ready,current=current,None  # Submission now owns failure handling.
-                    report=self._submit_ingest(ds,resolved,ready,commit)
-                    del ready,waiting
-                    yield report
-            finally:
-                error=sys.exc_info()[1]
-                try:
-                    if current is not None:self._discard_prepared(current)
-                    if pending is not None and not pending.cancel():
-                        self._discard_prepared(pending.result())
-                except BaseException as cleanup_error:
-                    if error is not None:raise error from cleanup_error
-                    raise
+        return self._ingest_batches(dataset, ((records, None) for records in batches), commit, client)
 
-    def _ingest_target(self,dataset,commit,client):
+    def _ingest_batches(self,dataset,batches,commit,client):
         from .lake import LakeError
         ds=self._ds(dataset)
         resolved=self._resolve_client(ds,client)
         if ds.enclave is None and commit:
             raise LakeError('external session: use commit=False and checkpoint the runtime explicitly')
         if hasattr(resolved,'authorized_table_ids'): resolved._resolve(ds.schema)
-        return ds,resolved
+        batches=iter(batches)
+        current=pending=None
+        with ThreadPoolExecutor(max_workers=1,thread_name_prefix='lake-prepare') as worker:
+            try:
+                batch=next(batches,None)
+                if batch is None:return
+                current=self._prepare_ingest(ds,*batch)
+                while current is not None:
+                    batch=next(batches,None)
+                    if batch is not None:
+                        pending=worker.submit(self._prepare_ingest,ds,*batch)
+                    ready,current=current,None  # Submission now owns failure handling.
+                    report=self._submit_ingest(ds,resolved,ready,commit)
+                    del ready
+                    yield report
+                    if pending is not None:
+                        waiting,pending=pending,None
+                        current=waiting.result()
+                        del waiting
+            finally:
+                error=sys.exc_info()[1]
+                try:
+                    if current is not None:self._discard_prepared(ds, current)
+                    if pending is not None and not pending.cancel():
+                        self._discard_prepared(ds, pending.result())
+                except BaseException as cleanup_error:
+                    if error is not None:raise error from cleanup_error
+                    raise
 
-    def _ingest(self,dataset,records,commit,client,versions):
-        ds,resolved=self._ingest_target(dataset,commit,client)
-        prepared=self._prepare_ingest(ds,records,versions)
-        return self._submit_ingest(ds,resolved,prepared,commit)
-
-    def _discard_prepared(self,prepared):
+    def _discard_prepared(self,ds,prepared):
+        self.rows.delete_many(ds.dataset_id, prepared.row_ids)
         for key in reversed(prepared.written):self.blobs.delete(key)
 
     def _prepare_ingest(self,ds,records,versions=None):
@@ -156,11 +181,11 @@ class ReferenceFlow:
                 lake_rows = []
                 for clean,(_,files),ver in zip(cleaned,records,versions):
                     objects=self._write_files(ds,files,ver,prepared.written,prepared.verified_objects)
-                    permissions_changed |= self.file_permissions.register(ds.name,objects,persist=False)
+                    legacy_objects = (obj for obj in objects if 'source_sha256' in obj)
+                    permissions_changed |= self.file_permissions.register(ds.name,legacy_objects,persist=False)
                     lake_rows.append((objects, clean))
-                numbers = self.rows.put_many(ds.dataset_id, lake_rows)
-                prepared.written.extend(self.rows.key(ds.dataset_id, number) for number in numbers)
-                for (objects, clean), number in zip(lake_rows, numbers):
+                prepared.row_ids = self.rows.put_many(ds.dataset_id, lake_rows)
+                for (objects, clean), number in zip(lake_rows, prepared.row_ids):
                     prepared.rows.append(dict(clean,**{ROW_COLUMN:number}))
                     pk=clean[ds.schema.primary_key]
                     rk=identity_mod.record_key_of(ds.dataset_id,pk)
@@ -172,7 +197,7 @@ class ReferenceFlow:
                 if permissions_changed:self.file_permissions.save()
             return prepared
         except BaseException:
-            self._discard_prepared(prepared)
+            self._discard_prepared(ds, prepared)
             raise
 
     def _submit_ingest(self,ds,resolved,prepared,commit):
@@ -192,7 +217,7 @@ class ReferenceFlow:
         except BaseException as exc:
             confirmed_failure=(isinstance(exc,Exception) and not getattr(exc,'outcome_unknown',False)
                                and ds.enclave is not None)
-            if not submitted or confirmed_failure:self._discard_prepared(prepared)
+            if not submitted or confirmed_failure:self._discard_prepared(ds, prepared)
             # Unknown/remote submission outcomes retain their encrypted files.
             raise
         if commit:self._commit_dataset(ds.name)
@@ -225,25 +250,24 @@ class ReferenceFlow:
         result=[self._result_item(ds,row) for row in rows]
         return sorted(result,key=lambda r:r['metadata'][ds.schema.primary_key])
 
-    def get_object(self,dataset,object_id,*,version=None,lake_row_id=None,client=None):
-        from .lake import AssociationError, ObjectHandle
+    def _locate_object(self,dataset,object_id,version,lake_row_id,client):
+        from .lake import AssociationError
         ds=self._ds(dataset);resolved=self._resolve_client(ds,client)
         oid=bytes.fromhex(object_id) if isinstance(object_id,str) else object_id
         if not isinstance(oid,bytes) or len(oid)!=32: raise AssociationError('invalid object identifier')
-        if lake_row_id is None:
-            # Legacy object-only API: locate references by a genuine authorized
-            # DB query, not a trusted reverse map. Prefer passing lake_row_id.
-            domain=ds.domains[ds.schema.primary_key]
-            candidates=self._do_query(resolved,dataset,ds,ds.schema.primary_key,'range',None,domain.lo,domain.hi)
-        else:
-            candidates=self._do_query(resolved,dataset,ds,ROW_COLUMN,'eq',lake_row_id,None,None)
-        found=None
+        oid_hex = oid.hex()
+        candidates=self._do_query(resolved,dataset,ds,ROW_COLUMN,'eq',lake_row_id,None,None)
         for row in candidates:
             for obj in self.rows.get(ds.dataset_id,row[ROW_COLUMN]):
-                if obj['object_id']==oid.hex() and (version is None or obj['version']==version):
-                    found=obj;break
-            if found is not None:break
-        if found is None: raise AssociationError('object is not referenced by an authorized DBShield row')
+                if obj['object_id']==oid_hex and (version is None or obj['version']==version):
+                    return ds, resolved, oid, obj
+        raise AssociationError('object is not referenced by an authorized DBShield row')
+
+    def get_object(self,dataset,object_id,*,lake_row_id,version=None,client=None):
+        from .lake import AssociationError, ObjectHandle
+        ds, _, oid, found = self._locate_object(dataset, object_id, version, lake_row_id, client)
+        if 'ciphertext_sha256' in found:
+            raise AssociationError('download this client-encrypted object with --sealed')
         handle=ObjectHandle(oid,found['version'],b'',found['plaintext_len'],bytes.fromhex(found['source_sha256']))
         if client is not None: self._check_object_permission(ds,handle,client)
         key=LocalFileBlobStore.make_key(ds.dataset_id,oid,found['version'])
@@ -252,6 +276,24 @@ class ReferenceFlow:
         if len(data)!=found['plaintext_len'] or hashlib.sha256(data).hexdigest()!=found['source_sha256']:
             raise BlobCorrupted('file differs from its authenticated Lake reference')
         return data
+
+    def get_sealed_object(self, dataset, object_id, output, *, lake_row_id, client):
+        from .lake import AssociationError, ObjectAccessDenied
+        ds, resolved, oid, ref = self._locate_object(dataset, object_id, None, lake_row_id, client)
+        if 'ciphertext_sha256' not in ref:
+            raise AssociationError('the referenced file uses legacy Lake encryption')
+        key = LocalFileBlobStore.make_key(ds.dataset_id, oid, ref['version'])
+        with self.blobs.open_ciphertext(key) as source:
+            manifest = read_package(source)
+            file = manifest['file']
+            if (file['table'], file['object_id'], file['version'], manifest['ciphertext_sha256']) != (
+                    ds.name, ref['object_id'], ref['version'], ref['ciphertext_sha256']):
+                raise BlobCorrupted('sealed file differs from its authenticated Lake reference')
+            user = getattr(resolved, 'client_id', None)
+            if user not in manifest['keys']:
+                raise ObjectAccessDenied('no file key was sealed for this recipient')
+            with new_file(output) as target:
+                return copy_package(source, target, dict(manifest, keys={user: manifest['keys'][user]}))
 
     def _object_tables(self,digest):
         return self.file_permissions.tables(digest)

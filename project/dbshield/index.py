@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Set
 
-from .codec import H1, H3, encode_id
+from .codec import H3, encode_id
 
 
 def node_id(col_id: bytes, node) -> bytes:
@@ -41,13 +41,6 @@ def _require_index_int(v, what: str) -> None:
         raise TypeError(f"{what} must be int, got {type(v).__name__}")
 
 
-def row_tag(r: bytes) -> bytes:
-    """由行 Token r 派生 EDB 中使用的行标签（label）。"""
-    if not isinstance(r, bytes):
-        raise TypeError("row token must be bytes")
-    return H1(r + b"row")
-
-
 def row_binding_id(table_id: bytes, r: bytes) -> bytes:
     """确定性行标识 `rid = H3(T.id || r.id)`（论文 Alg 2 line 12 / Alg 4 line 20）。
 
@@ -55,18 +48,13 @@ def row_binding_id(table_id: bytes, r: bytes) -> bytes:
         rid = H3(T.id || r.id)   —— 确定性、绑定到表，用于索引-行绑定（IRBP）
         rtk                      —— 新鲜随机的行 Token
     r.id 随认证加密行保存；解密后重新计算 rid，与候选索引条目核对。
-    原始 r.id 不作为公开 AAD。rtk 参与 SCEMM 掩码与标签派生。
+    rtk 用于定位 SCEMM 载荷并解除掩码。
     """
     if not isinstance(table_id, bytes):
         raise TypeError("table_id must be bytes")
     if not isinstance(r, bytes):
         raise TypeError("record identifier must be bytes")
     return H3(table_id + r)
-
-
-def make_label(r: bytes) -> bytes:
-    """生成 EDB 中实际存储的行标签。"""
-    return encode_id("L", row_tag(r))
 
 
 class ColumnIndex:

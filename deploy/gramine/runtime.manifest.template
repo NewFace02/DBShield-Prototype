@@ -21,6 +21,9 @@ fs.mounts = [
 ]
 sys.stack.size = "8M"
 sys.disallow_subprocesses = true
+sgx.enclave_size = "2G"
+sgx.max_threads = 16
+sgx.debug = false
 sgx.trusted_files = [
   "file:{{ gramine.runtimedir() }}/",
 {% for path in trusted_files.split('|') %}

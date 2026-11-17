@@ -4,7 +4,9 @@
 
 ## 协议与支持
 
-Manager 声明表结构、整数值域和表权限。Lake 先加密保存记录/任意文件并产生 `lake_row_id`，Client 再提交 P1，Enclave 执行 P1/P2，Host 保存密文与索引。查询校验权限、解密计算并重建索引。
+Manager 声明表结构、整数值域和表权限。Lake 先保存加密记录和附件密文并产生 `lake_row_id`，Client 再提交 P1，Enclave 执行 P1/P2，Host 保存密文与索引。查询校验权限、解密计算并重建索引。
+
+新 Lake 附件可由用户端加密上传，收件人用自己的文件私钥在本地解密。
 
 支持批量插入、整数等值/范围、受限 SQL 聚合/连接、授权文件下载及 checkpoint 正常停止恢复。业务编号和计数域为 32 位。输入层预取下一批 Lake 数据，P1/P2 仍按全库协议锁顺序提交。
 
@@ -25,20 +27,13 @@ python manage.py query 'SELECT * FROM people' --client A
 默认状态目录为 `state/`，命令自动启动、恢复、保存和停止；`init` 只执行一次。
 [模板与文件输入](docs/TABLE_INPUT.md) · [Gramine 与恢复](docs/GRAMINE_RUNTIME.md) · [架构](docs/ARCHITECTURE.md)
 
-## 保留的两项性能测试
+## 性能测试
 
 ```bash
 python -B tests/multiuser_perf.py --data-dir /tmp/tpch-dbgen --output logs/q6 --restart
 python -B tests/lake_images_perf.py --output logs/images-4096
 ```
 
-行测试现为 TPC-H LINEITEM 子集上的 Q6（生成方法见 tests/README.md），默认单客户端、一张 65,536 行表、batch=128、一轮；图片测试默认 4,096 张真实图片、batch=128。
-`benchmarks/templates/` 存放输入模板，`benchmarks/data/images/` 存放图片清单和本机原图，`benchmarks/results/` 存放随仓库发布的测量记录。
-测试用途、依赖和计时范围见 [tests/README.md](tests/README.md)。
+行测试默认用单客户端导入 65,536 行 TPC-H LINEITEM 并执行 Q6。图片测试默认使用 4,096 张真实图片。两项测试的默认批大小都是 128。输入准备和运行选项见 [测试说明](tests/README.md)。
 
-| 保留测量 | 结果 |
-|---|---|
-| TPC-H LINEITEM 100 万行，batch=128 | 上传 261.01 行/秒，首次 Q6 含重建 242.08 秒，重启后 Q6 31.24 秒 |
-| 4,096 图、权限表批量保存前后各一次 | 上传 102.08 → 43.06 秒；40.13 → 95.13 张/秒 |
-
-百万行的两次 Q6 均与明文 SQL 一致。图片测试通过授权下载、完整性和正常重启验证。 [图片测试记录](benchmarks/results/images-4096/README.md)
+上传吞吐、首次 Q6、融合索引复查及对应优化见 [性能结果](benchmarks/results/README.md)。

@@ -53,10 +53,6 @@ class F1AuthorizationError(P1P2Error):
     """F1 受限能力不含目标表，或求值返回 ⊥。"""
 
 
-class F1VerificationError(P1P2Error):
-    """Legacy exception name; no expected-f verification is performed."""
-
-
 class NoPendingUpdatesError(P1P2Error):
     """P2 时没有待处理更新。"""
 
@@ -398,7 +394,6 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
         # ---- l.17–42: collect Phi FIRST, then derive each distinct node once.
         # Phi is local to this table and this P2; never retained in trusted state.
         from . import edb_block
-        trusted_list = [u.trusted for u in batch]
         blocks = {}
         for table_id, table_updates in by_table.items():
             target = getattr(enclave, "_table_enclaves", {}).get(table_id, enclave)
@@ -411,12 +406,13 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
                     phi.setdefault(node, []).append(entry)
             states = target.node_states(phi, target.next_write_state, table_updates[0].f_point)
             for state, entries in zip(states, phi.values()):
-                blocks.update(edb_block.index_entries(state, entries))
+                blocks.update(edb_block.iter_index_entries(state, entries))
             del phi, states
         # EDB' is an abstract set. Publish in opaque-address order so Python
         # insertion order cannot reveal the private Phi node grouping.
         blocks = dict(sorted(blocks.items()))
-        rows = {u.host_update.address.u: u.host_update.payload.e for u in trusted_list}
+        host_updates = (upd.trusted.host_update for upd in batch)
+        rows = {update.u: update.e for update in host_updates}
 
         snap = _P2Snapshot(enclave, host, blocks, rows)
 
@@ -428,16 +424,14 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
         if not sme.verify_candidate(cand, ch):
             raise P2CommitError(f"SME counter verification failed: {cand.failure}")
 
-        # ---- l.46–50：Host 应用块 / 行载荷 / 索引（顺序固定）----
+        # ---- l.46–50：Host 写入 EDB 块和 EMM 载荷 ----
         host.apply_block_updates(blocks)
         host.apply_updates(rows)
 
-        # ---- 常数个诊断计数，不登记逐行历史 ----
-        for upd, trusted in zip(batch, trusted_list):
-            getattr(enclave, "_table_enclaves", {}).get(upd.table_id, enclave).commit_insert(trusted)
-
         # ---- l.43：每张**被更新表** c_T += 1（与记录条数无关）----
-        for t in tables:
+        for t, table_updates in by_table.items():
+            target = getattr(enclave, "_table_enclaves", {}).get(t, enclave)
+            target._st.update_counter += len(table_updates)
             st.table_counters.commit_batch(t)
 
         # ---- l.45：cr ← cr + [ρ']，committed += 1 ----

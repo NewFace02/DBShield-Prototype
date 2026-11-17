@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trusted Manager CLI: initialize, import, query and download through Gramine."""
+"""Manager CLI: initialize, import, query and download through Gramine."""
 import argparse
 from contextlib import ExitStack, closing
 import fcntl
@@ -17,6 +17,7 @@ sys.path[:0] = [str(ROOT / 'project'), str(ROOT)]
 from deploy.gramine.runtime import DirectRuntime
 from lake import Lake
 from lake.multi_persist import _seal, _unseal
+from lake.reference_flow import SealedAttachment
 from lake.tabular import parse_template, csv_batches, file_record, jsonl_batches
 
 AAD = b'DBShieldTableInput1'
@@ -28,6 +29,7 @@ def parse_args(argv=None):
     parser.add_argument('--root', type=Path,
                         default=Path(os.environ.get('DBSHIELD_HOME', ROOT / 'state')),
                         help='database directory (default: DBSHIELD_HOME or project/state)')
+    parser.add_argument('--sgx', action='store_true', help='launch the Enclave with Gramine SGX')
     commands = parser.add_subparsers(dest='command', required=True)
     create = commands.add_parser('init', help='create a database from its template')
     create.add_argument('template', type=Path)
@@ -39,8 +41,11 @@ def parse_args(argv=None):
     sources.add_argument('--csv', type=Path)
     sources.add_argument('--records', type=Path, help='JSONL: metadata and optional file paths')
     sources.add_argument('--metadata', type=Path, help='one JSON metadata record')
-    upload.add_argument('--file', type=Path, action='append', default=[],
-                        help='repeat for multiple files; requires --metadata')
+    attachments = upload.add_mutually_exclusive_group()
+    attachments.add_argument('--sealed-file', type=Path, action='append', default=[],
+                             help='client-encrypted file; repeat with --metadata')
+    attachments.add_argument('--file', type=Path, action='append', default=[],
+                             help='legacy Lake encryption; repeat with --metadata')
     upload.add_argument('--batch', type=int, default=128)
     query = commands.add_parser('query', help='execute an authorized SQL query')
     query.add_argument('sql')
@@ -51,10 +56,11 @@ def parse_args(argv=None):
     download.add_argument('--lake-row-id', type=int, required=True)
     download.add_argument('--object-id', required=True)
     download.add_argument('--output', type=Path, required=True)
+    download.add_argument('--sealed', action='store_true', help='return client-encrypted bytes and the recipient envelope')
     args = parser.parse_args(argv)
     if args.command == 'import':
-        if args.file and not args.metadata:
-            parser.error('--file requires --metadata; JSONL records carry their own files')
+        if (args.file or args.sealed_file) and not args.metadata:
+            parser.error('--file and --sealed-file require --metadata')
         if args.batch <= 0:
             parser.error('--batch must be positive')
     args.root = args.root.expanduser().resolve()
@@ -74,10 +80,12 @@ class StopRequest:
             raise SystemExit(128 + self.signum)
 
 
-def input_batches(args, schema, domains):
+def input_batches(args, schema, domains, recipients):
     if args.metadata:
         metadata = json.loads(args.metadata.read_text(encoding='utf-8-sig'))
-        yield [file_record(metadata, args.file, domains)]
+        record, paths = file_record(metadata, args.sealed_file or args.file, domains)
+        files = [SealedAttachment(path, recipients) for path in paths] if args.sealed_file else paths
+        yield [(record, files)]
         return
     path = args.csv or args.records
     with path.open(encoding='utf-8-sig', newline='') as source:
@@ -97,12 +105,20 @@ def run_operation(args, runtime, schemas, domains, password, stop):
     schema = schemas[args.table]
     client._resolve(schema)
     if args.command == 'import':
+        recipients = frozenset()
+        if args.sealed_file:
+            recipients = frozenset(user for user, session in runtime.sessions.items()
+                                   if schema.table_id in session.authorized_table_ids)
         # Validate the entire input before the first write, without retaining it.
-        for _ in input_batches(args, schema, domains[schema.table_id]):
+        for _ in input_batches(args, schema, domains[schema.table_id], recipients):
             stop.check()
     app = Lake(str(args.root / 'lake' / args.table), password)
     app.attach_session(client, [schema], domains)
     if args.command == 'download':
+        if args.sealed:
+            size = app.get_sealed_object(args.table, args.object_id, args.output,
+                                         lake_row_id=args.lake_row_id, client=client)
+            return dict(output=str(args.output), bytes=size)
         data = app.get_object(args.table, args.object_id,
                               lake_row_id=args.lake_row_id, client=client)
         with args.output.open('xb') as target:
@@ -110,7 +126,7 @@ def run_operation(args, runtime, schemas, domains, password, stop):
         return dict(output=str(args.output), bytes=len(data))
 
     completed = 0
-    batches = input_batches(args, schema, domains[schema.table_id])
+    batches = input_batches(args, schema, domains[schema.table_id], recipients)
     with closing(app.ingest_batches(schema.table_name, batches, client=client, commit=False)) as reports:
         for receipt in reports:
             completed += receipt['records']
@@ -135,6 +151,8 @@ def run_database(args, password, stop):
     schemas, domains, grants = parse_template(config['template'])
     options = dict(output=args.root / 'runtime', passphrase=password,
                    pg_dsn=os.environ.get('DBSHIELD_PG_DSN'), pg_namespace=config['namespace'])
+    if args.sgx:
+        options['sgx_key'] = Path.home() / '.config/gramine/enclave-key.pem'
     if args.command == 'init':
         options.update(schemas=list(schemas.values()), clients=grants, domains=domains)
     stop.check()

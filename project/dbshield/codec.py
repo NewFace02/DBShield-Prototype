@@ -1,32 +1,6 @@
-"""DBShield Phase 2 —— 统一编码与 Hash 角色模块（任务一.1 / 一.4）
-
-【本模块的地位：工程选型，不是论文原始算法】
-    论文只规定"三个 range 为 lambda 的安全 Hash：H1、H2、H3"（p.6 §V.A），
-    并没有给出它们的构造。原始 `MyHash.py` 未包含在交付包中（Phase 1 报告 §2.1），
-    其构造出自引用 [23]（不在工作区）。因此在 Phase 2 中我们**明确选定**以下
-    构造并固定下来，作为整个原型的唯一 Hash 约定：
-
-        H1(x) = SHA-256(b"DBShield-H1-v1" || x)                      -> 32B 定长
-        H2(x) = SHAKE-256(b"DBShield-H2-v1" || x, 64B)               -> 可变长掩码流
-        H3(x) = SHA-256(b"DBShield-H3-v1" || x)                      -> 32B 定长
-
-    **互操作限制（必须记录）**：任何按论文引用 [23] 实现的对手方，其 H1/H2/H3
-    与本文不同，因此**无法与本原型互操作**。若将来恢复原始定义，必须整体替换本
-    模块并重新生成全部既存索引与密文——索引地址与掩码都依赖这些常量。
-
-    与 `primitive/crypto.py` 的 `hash_bytes(domain, ...)` 关系：`crypto.hash_bytes`
-    是通用的域分离 Hash，其域标记形如 `"DBShield-H1"`，**与本模块的三条构造
-    实测不相等**（Phase 1 报告 §2.1 已验证）。本模块是 SCEMM 专用约定的唯一出口，
-    其余组件需要 Hash 时一律经由本模块，避免出现第二套约定。
-
-【ID 编码规则（任务一.4）】
-    统一用 `encode_id(kind, parts)` 生成带类型前缀的长度前缀编码，避免不同种类的
-    ID 在字节层面互相碰撞（例如表 ID 与列 ID 撞车）。所有 ID 都是 bytes：
-        "T" 表 ID      encode_id("T", table_name)
-        "C" 列 ID      encode_id("C", table_name, column_name)
-        "R" 记录 ID    encode_id("R", table_id, primary_key)
-        "N" 节点 ID    encode_id("N", column_id, lo, hi)
-"""
+"""DBShield H1/H2/H3 and unambiguous identifier encoding. The paper leaves the
+hash constructions to reference [23]; this prototype uses versioned SHA-256
+and SHAKE-256 domains. Changing them requires rebuilding stored addresses."""
 
 from __future__ import annotations
 

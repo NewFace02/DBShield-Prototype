@@ -79,16 +79,18 @@ class _CopyRows:
         self.count, self.done = 0, False
 
     def read(self, size=8192):
+        extend = self.buffer.extend
+        pack = struct.pack
         while len(self.buffer) < size and not self.done:
             item = next(self.items, None)
             if item is None:
-                self.buffer.extend(struct.pack('!h', -1))
+                extend(pack('!h', -1))
                 self.done = True
                 break
-            self.buffer.extend(struct.pack('!h', len(item)))
+            extend(pack('!h', len(item)))
             for value in item:
-                self.buffer.extend(struct.pack('!i', len(value)))
-                self.buffer.extend(value)
+                extend(pack('!i', len(value)))
+                extend(value)
             self.count += 1
         result = bytes(self.buffer[:size])
         del self.buffer[:size]
@@ -434,28 +436,24 @@ class PgBlockStore:
             removed += self._b.execute(f"DELETE FROM {T_BLOCKS} WHERE addr = ANY(%s)", (chunk,))
         return removed
 
-    def put_items(self, items, *, direct_copy=False):
-        """One streaming COPY/UPSERT, within the caller's existing transaction.
+    def put_items(self, make_items):
+        """Stream COPY in the caller's transaction; replay only on a key conflict."""
+        from psycopg2.errors import UniqueViolation
 
-        New update rounds and rebuilt addresses normally fit a direct COPY.
-        Keep one-shot iterators replayable for the existing upsert on conflict.
-        """
-        if direct_copy:
-            import psycopg2
-            if iter(items) is items:
-                items = list(items)
-            point = f"dbshield_copy_{os.urandom(4).hex()}"
-            self._b.execute(f"SAVEPOINT {point}")
-            stream = _CopyRows(items)
-            try:
-                with self._b.conn.cursor() as cur:
-                    cur.copy_expert(f'COPY {T_BLOCKS}(addr, block) FROM STDIN BINARY', stream)
-                self._b.execute(f"RELEASE SAVEPOINT {point}")
-                return stream.count
-            except psycopg2.errors.UniqueViolation:
-                self._b.execute(f"ROLLBACK TO SAVEPOINT {point}")
-                self._b.execute(f"RELEASE SAVEPOINT {point}")
-        stream = _CopyRows(items)
+        point = f"dbshield_copy_{os.urandom(4).hex()}"
+        self._b.execute(f"SAVEPOINT {point}")
+        stream = _CopyRows(make_items())
+        try:
+            with self._b.conn.cursor() as cur:
+                cur.copy_expert(f'COPY {T_BLOCKS}(addr, block) FROM STDIN BINARY', stream)
+        except UniqueViolation:
+            self._b.execute(f"ROLLBACK TO SAVEPOINT {point}")
+            self._b.execute(f"RELEASE SAVEPOINT {point}")
+        else:
+            self._b.execute(f"RELEASE SAVEPOINT {point}")
+            return stream.count
+
+        stream = _CopyRows(make_items())
         with self._b.conn.cursor() as cur:
             cur.execute('CREATE TEMP TABLE IF NOT EXISTS dbshield_block_batch '
                         '(addr BYTEA NOT NULL, block BYTEA NOT NULL) ON COMMIT DELETE ROWS')
@@ -467,7 +465,10 @@ class PgBlockStore:
         return stream.count
 
     def put_many(self, updates: Mapping[bytes, bytes]) -> int:
-        return self.put_items(updates.items(), direct_copy=True) if updates else 0
+        if not updates:
+            return 0
+        items = sorted(updates.items())
+        return self.put_items(lambda: items)
 
     def __len__(self) -> int:
         row = self._b.fetchone(f"SELECT count(*) FROM {T_BLOCKS}")

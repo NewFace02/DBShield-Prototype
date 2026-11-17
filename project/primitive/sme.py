@@ -1,79 +1,6 @@
-"""DBShield SME 模块导读
+"""Secp256k1 SME arithmetic for encrypted counters. Prepared masks are one-use;
+Host holds encrypted slots while the trusted side holds the factor and keys."""
 
-一、用途与数据约定
-    本模块实现可累加的多 slot 椭圆曲线加密，支持离线准备、在线加密、
-    密文累加、新增 slot 和按 slot 解密；底层为 coincurve/libsecp256k1。
-    slot 是可哈希的标签，例如表名、关键词编号；由上层统一约定其含义。
-    sk 为 32 字节私钥，pk 为 33 字节压缩公钥；消息是群元素 mG。
-    解密得到 mG 的编码，不直接恢复整数 m。IDENTITY 是单位元的特殊编码，
-    GENERATOR 是基点 G，ORDER 是群阶；Point 是 bytes 的类型别名。
-
-二、各个类的主要作用
-    ECPoint：不可变的单个点对象，缓存原生点与编码；提供 from_bytes、
-        from_scalar、to_bytes、add、sub、neg，is_identity 判断单位元。
-    SMESlots：Host 使用的密文 slot 向量，采用连续原生数组存储，不含随机
-        因子或私钥。构造时校验外部编码；point(slot) 读取点视图，slots
-        提供只读编码视图，to_dict() 导出 {slot: 点编码}。
-    SMECiphertext：完整数学密文，包含随机因子 c0 和 slot 向量。
-        c0/c0_point 分别返回随机因子编码/点对象，slots/slot_vector 分别
-        返回编码视图/向量对象；to_wire() 导出 (c0, slot 字典)。
-        实际 Host 通信使用 SMESlots，不直接发送整个 SMECiphertext。
-    SMERecipients：不可变的公钥注册表，缓存已解析公钥并绑定 key_epoch。
-        public_keys 返回公钥编码视图；compatible_with() 检查注册表兼容性。
-        公钥/slot 集合变更后需重建注册表；key_epoch 不是每批计数器版本。
-    SMEPrepared：仅供可信加密方保存的一次性预计算票据；由 prepare_enc
-        创建。used 查询消费状态，discard() 主动作废；不能复制或序列化。
-    SME：提供下述静态原语接口，本身不保存数据库状态。
-    SMEPrecomputePool：可选的离线票据池。fill(count) 补充材料；take()
-        返回 (票据, 是否命中)；encrypt(messages) 返回 (密文, 是否命中)。
-        recipients/on_empty 查看配置，stats 查看命中/耗尽/队列统计，clear()
-        作废池内票据。耗尽策略 raise 报错，generate 现场生成并计在线成本。
-    PreparedConsumedError：票据已消费或作废；RecipientMismatchError：slot、
-        公钥或 epoch 不匹配；PrecomputationUnavailableError：预计算池耗尽。
-    内部辅助类：_Immutable 阻止常规属性修改；_EncodedSlots 是公钥编码
-        只读视图；_SlotView 提供向量视图的公共容器方法；_PointSlots 和
-        _WireSlots 分别按需暴露点对象与编码。业务代码无需直接使用它们。
-
-三、SME 的主要接口
-    keygen() -> (sk, pk)：生成一个 slot 的密钥对。
-    init() -> SMECiphertext：生成空 slot 向量和新鲜随机因子。
-    prepare_enc(recipients) -> SMEPrepared：离线计算 rG、各 slot 的 rXi，
-        并缓存掩码编码；recipients 可传公钥字典或 SMERecipients 注册表。
-    finish_enc(ticket, messages, recipients) -> SMECiphertext：在线消费票据，
-        加入稀疏消息点；缺省 slot 视为零，仍需传入当前注册表检查绑定。
-        修改非零位置，但复制完整向量仍是 O(N)；校验失败也会消耗票据。
-    enc(public_keys, messages) -> SMECiphertext：一次完成离线和在线加密，
-        messages 必须显式包含全部 slot；需计入现场预计算成本。
-    shift_slots(left, right) -> SMESlots：累加两个相同 slot 集合的密文向量，
-        不处理随机因子；输入顺序可以不同，原输入保持不变。
-    shift(left, right) -> SMECiphertext：完整数学密文累加，同时累加随机因子。
-    expand_slots(new_sk, factor, slots) -> SMESlots：可信方使用当前随机因子
-        和新 slot 私钥增加零值密文；新旧 slot 集合必须互不重叠。
-    expand(new_sk, ciphertext) -> SMECiphertext：上述操作的完整密文版本。
-    dec_slot_point_from_parts(sk, factor, slots, slot) -> ECPoint：使用拆分
-        状态解密一个 slot；slots 可为 SMESlots 或编码字典。
-    dec_slot_from_parts(...) -> bytes：同上，但返回群元素编码。
-    dec_slot_point(sk, ciphertext, slot) / dec_slot(...)：从完整密文中解密
-        一个 slot，分别返回点对象/编码。
-    dec(secret_keys, ciphertext) -> dict：解密给定私钥对应的 slot 子集。
-
-四、模块级工具函数
-    scalar_to_point(m)：返回 mG 的编码；标量按群阶取模，支持零和负整数。
-    validate_point(encoded, allow_identity=True)：校验编码并返回原 bytes。
-    point_add、point_sub、point_neg：返回点加、点减、点求负结果的编码。
-    以下划线开头的函数用于内部校验、转换、原生运算或对象构建。
-
-五、DBShield 接入顺序与边界
-    可信方注册公钥并离线 prepare_enc -> 在线 finish_enc -> Host 导入并
-    shift_slots -> 可信方更新随机因子，按需 dec_slot_from_parts。
-    新增 slot 时由可信方 expand_slots，再同步公钥注册表与票据池。
-    Host 不接收私钥、随机因子或未消费的掩码票据；每个独立加密批次使用
-    新鲜的一次性票据。点视图保留底层数组所有者，避免内存提前释放。
-    本模块仅实现算术与本进程内误用防护；网络消息认证、状态版本同步、
-    持久化、崩溃恢复、SGX 边界及整数恢复由 DBShield 上层负责。
-"""
-
-from collections import deque
 from dataclasses import dataclass, field, FrozenInstanceError
 from importlib.metadata import version
 import secrets
@@ -262,9 +189,6 @@ def scalar_to_point(scalar: int) -> bytes:
 
 def point_add(left: PointInput, right: PointInput) -> bytes:
     return _as_point(left).add(right).to_bytes()
-
-def point_neg(point: PointInput) -> bytes:
-    return _as_point(point).neg().to_bytes()
 
 def point_sub(left: PointInput, right: PointInput) -> bytes:
     return _as_point(left).sub(right).to_bytes()
@@ -475,9 +399,6 @@ class PreparedConsumedError(RuntimeError):
     pass
 
 class RecipientMismatchError(ValueError):
-    pass
-
-class PrecomputationUnavailableError(LookupError):
     pass
 
 class SMEPrepared:
@@ -740,56 +661,3 @@ class SME:
         if any(slot not in ciphertext.slots for slot in secret_keys):
             raise KeyError("decryption recipient absent from ciphertext")
         return {slot: SME.dec_slot(sk, ciphertext, slot) for slot, sk in secret_keys.items()}
-
-class SMEPrecomputePool:
-    """Optional Client/TEE helper; use separate instances for each actor."""
-    def __init__(self, recipients: SMERecipients, on_empty: str = "raise"):
-        if not isinstance(recipients, SMERecipients):
-            raise TypeError("pool requires a persistent SMERecipients registry")
-        if on_empty not in ("raise", "generate"):
-            raise ValueError("on_empty must be 'raise' or 'generate'")
-        self._recipients = recipients
-        self._on_empty = on_empty
-        self._queue = deque()
-        self._lock = Lock()
-        self._hits = self._misses = 0
-
-    @property
-    def recipients(self) -> SMERecipients:
-        return self._recipients
-
-    @property
-    def on_empty(self) -> str:
-        return self._on_empty
-
-    def fill(self, count: int) -> None:
-        if not isinstance(count, int) or isinstance(count, bool) or count < 0:
-            raise ValueError("count must be a non-negative integer")
-        for _ in range(count):
-            item = SME.prepare_enc(self.recipients)
-            with self._lock:
-                self._queue.append(item)
-
-    def take(self) -> Tuple[SMEPrepared, bool]:
-        with self._lock:
-            if self._queue:
-                self._hits += 1
-                return self._queue.popleft(), True
-            self._misses += 1
-        if self.on_empty == "raise":
-            raise PrecomputationUnavailableError("fresh preprocessing pool is empty")
-        return SME.prepare_enc(self.recipients), False
-
-    def encrypt(self, messages: Mapping[Slot, PointInput]) -> Tuple[SMECiphertext, bool]:
-        item, hit = self.take()
-        return SME.finish_enc(item, messages, self.recipients), hit
-
-    @property
-    def stats(self) -> Dict[str, int]:
-        with self._lock:
-            return {"queued": len(self._queue), "hits": self._hits, "misses": self._misses}
-
-    def clear(self) -> None:
-        with self._lock:
-            while self._queue:
-                self._queue.popleft().discard()

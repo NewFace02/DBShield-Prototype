@@ -1,9 +1,9 @@
-"""Optional Gramine Direct runtime; no benchmark data or expected answers.
+"""Gramine runtime; Host stays outside the worker in both Direct and SGX modes.
 
 Manager control uses anonymous pipes; each Client has a separate, identity-bound
 local session using the existing SDK protocol. Host runs natively and alone
-receives the PostgreSQL DSN. This is trusted-OS development transport, NOT SGX
-provisioning, remote attestation or an authenticated network service.
+receives the PostgreSQL DSN. The SGX launcher does not provide attested secret
+provisioning or an authenticated network service.
 
 Checkpoints are administrative, quiescent snapshots. Trusted state is encrypted
 inside the worker before it leaves; Client credentials are saved separately.
@@ -301,14 +301,15 @@ def client_from_bundle(bundle, channel):
 
 
 class DirectRuntime:
-    """Trusted Manager launcher. Ordinary callers receive only client(id).
+    """Manager launcher. Ordinary callers receive only client(id).
 
     open(checkpoint=...) manages restore/create and saving on close. The low-level
     constructor retains explicit checkpoint/close behavior for existing callers.
     PG state remains in its original namespace; no power-loss recovery is implied.
     """
     def __init__(self, *, output, passphrase, schemas=None, clients=None, domains=None,
-                 pg_dsn=None, pg_namespace=None, checkpoint=None, native=False, host_argv=None):
+                 pg_dsn=None, pg_namespace=None, checkpoint=None, native=False,
+                 sgx_key=None, host_argv=None):
         from dbshield.multiclient import setup_database
         from dbshield.split import serialize_public_state
         from lake.persist import _ser_schema, _ser_domain, _serialize_trusted
@@ -319,9 +320,15 @@ class DirectRuntime:
             raise ValueError('Manager checkpoint passphrase must be at least 8 bytes')
         if bool(pg_dsn) != bool(pg_namespace):
             raise ValueError('PostgreSQL requires an explicit DSN and isolated namespace')
+        if native and sgx_key is not None:
+            raise ValueError('native and SGX modes are mutually exclusive')
+        if sgx_key is not None:
+            sgx_key = Path(sgx_key).expanduser().resolve()
+            if not sgx_key.is_file():
+                raise FileNotFoundError('Gramine SGX signing key not found: ' + str(sgx_key))
         self.output = Path(output).resolve()
         self.output.mkdir(parents=True, exist_ok=True)
-        self.native, self.passphrase = native, passphrase
+        self.native, self.sgx_key, self.passphrase = native, sgx_key, passphrase
         self.namespace = pg_namespace
         self.storage = 'postgresql' if pg_dsn else 'memory'
         if checkpoint is not None and any(v is not None for v in (schemas, clients, domains)):
@@ -397,8 +404,20 @@ class DirectRuntime:
                 (self.output / 'manifest-generation.log').write_text(result.stdout + result.stderr)
                 if result.returncode:
                     raise RuntimeError('manifest generation failed')
-                shutil.copy2(str(base) + '.manifest', self.output / 'dbshield.manifest')
-                argv = ['gramine-direct', str(base)]
+                if sgx_key is not None:
+                    signed = subprocess.run([
+                        'gramine-sgx-sign', '--manifest', str(base) + '.manifest',
+                        '--output', str(base) + '.manifest.sgx', '--key', str(sgx_key)],
+                        capture_output=True, text=True, timeout=300)
+                    (self.output / 'manifest-signing.log').write_text(signed.stdout + signed.stderr)
+                    if signed.returncode:
+                        raise RuntimeError('SGX manifest signing failed')
+                    shutil.copy2(str(base) + '.manifest.sgx', self.output / 'dbshield.manifest.sgx')
+                    shutil.copy2(str(base) + '.sig', self.output / 'dbshield.sig')
+                    argv = ['gramine-sgx', str(base)]
+                else:
+                    shutil.copy2(str(base) + '.manifest', self.output / 'dbshield.manifest')
+                    argv = ['gramine-direct', str(base)]
             worker_log = (self.output / 'worker.stderr').open('w')
             self._logs.append(worker_log)
             self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -456,10 +475,13 @@ class DirectRuntime:
 
     def process_info(self):
         def info(process):
+            maps = Path('/proc/%s/maps' % process.pid).read_text()
             return dict(pid=process.pid, executable=os.readlink('/proc/%s/exe' % process.pid),
-                        gramine_pal='/gramine/direct/libpal.so' in Path('/proc/%s/maps' % process.pid).read_text())
+                        gramine_pal=any('/gramine/' + mode + '/libpal.so' in maps
+                                        for mode in ('direct', 'sgx')))
         return dict(manager_pid=os.getpid(), host=info(self.host_process), enclave=info(self.process),
-                    mode='native' if self.native else 'gramine-direct', hardware_tee=False,
+                    mode='native' if self.native else 'gramine-sgx' if self.sgx_key else 'gramine-direct',
+                    hardware_tee=bool(self.sgx_key),
                     remote_attestation=False, trusted_os_transport=True)
 
     @contextmanager

@@ -56,14 +56,14 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 from primitive.sme import SMERecipients, SMESlots
 
 from . import edb_block as block_mod
+from .codec import H1_LEN
 from .cprf_adapter import F2PrefixCapability
 from .roles import EDB, EMM, Host, PublicState, Schema, SearchToken, PROTOCOL_FORMAT
 from .sme_counter import SmeCounterHost
 
 #: 协议魔数（防止把别的东西喂给 host 进程）
-IPC_MAGIC = b"DBIPC003"
+IPC_MAGIC = b"DBIPC004"
 _HEADER = len(IPC_MAGIC) + 4          # magic + 4 字节长度
-_PAYLOAD_PAGE = 4096                  # E/R pairs per Host response
 
 
 # ★ 信任边界：PublicState 的跨进程序列化
@@ -207,9 +207,36 @@ def _slots_from_wire(d: Mapping[str, str]) -> SMESlots:
     return SMESlots({bytes.fromhex(k): bytes.fromhex(v) for k, v in d.items()})
 
 
+_PAYLOAD_LENGTH = struct.Struct(">I")
+
+
+def _blocks_to_wire(updates: Mapping[bytes, bytes]) -> str:
+    """Pack fixed-size H1 addresses and length-prefixed ciphertexts in P2 order."""
+    data = b"".join(addr + _PAYLOAD_LENGTH.pack(len(block)) + block
+                    for addr, block in updates.items())
+    return base64.b64encode(data).decode("ascii")
+
+
+def _blocks_from_wire(encoded: str) -> Dict[bytes, bytes]:
+    data = base64.b64decode(encoded, validate=True)
+    updates = {}
+    at = 0
+    while at < len(data):
+        address_end = at + H1_LEN
+        payload_start = address_end + _PAYLOAD_LENGTH.size
+        if payload_start > len(data):
+            raise IpcError("incomplete block update")
+        (size,) = _PAYLOAD_LENGTH.unpack_from(data, address_end)
+        payload_end = payload_start + size
+        if payload_end > len(data):
+            raise IpcError("incomplete block update")
+        updates[data[at:address_end]] = data[payload_start:payload_end]
+        at = payload_end
+    return updates
+
+
 # Algorithm 4: E contains live (rid, rtk) pairs. R follows E's page order.
 _ENTRY_WIRE = block_mod.RID_LEN + block_mod.RTK_LEN
-_ROW_LENGTH = struct.Struct(">I")
 
 
 def _entries_to_wire(entries) -> Dict[str, Any]:
@@ -231,7 +258,7 @@ def _entries_from_wire(d: Mapping[str, Any]):
 
 
 def _rows_to_wire(rows: Iterable[bytes]) -> Dict[str, str]:
-    data = b"".join(_ROW_LENGTH.pack(len(row)) + row for row in rows)
+    data = b"".join(_PAYLOAD_LENGTH.pack(len(row)) + row for row in rows)
     return {"rows": base64.b64encode(data).decode("ascii")}
 
 
@@ -239,10 +266,10 @@ def _rows_from_wire(d: Mapping[str, Any], rtks: Iterable[bytes]) -> Dict[bytes, 
     data = base64.b64decode(d["rows"], validate=True)
     out, at = {}, 0
     for rtk in rtks:
-        if at + _ROW_LENGTH.size > len(data):
+        if at + _PAYLOAD_LENGTH.size > len(data):
             raise IpcError("bad row ciphertext page")
-        (size,) = _ROW_LENGTH.unpack_from(data, at)
-        at += _ROW_LENGTH.size
+        (size,) = _PAYLOAD_LENGTH.unpack_from(data, at)
+        at += _PAYLOAD_LENGTH.size
         end = at + size
         if end > len(data):
             raise IpcError("bad row ciphertext page")
@@ -254,14 +281,12 @@ def _rows_from_wire(d: Mapping[str, Any], rtks: Iterable[bytes]) -> Dict[bytes, 
 
 
 def _cap_to_wire(c: F2PrefixCapability) -> Dict[str, Any]:
-    """`F2PrefixCapability` -> JSON。`ck` 是 GGM `ConstrainedKey`（纯数据类）。"""
+    """Encode a constrained key over the F2 batch-counter domain."""
     ck = c.ck
     return {
         "ck": {"domain_size": int(ck.domain_size),
                "nodes": [[int(n.lo), int(n.hi), n.seed.hex()] for n in ck.nodes],
                "starts": [int(s) for s in ck.starts]},
-        # 【2026-10-20 协议整改 S5】不下发可逆 BRC 节点标签。
-        # 论文 Alg 3 l.17 的 qtk 只含受限能力 `ck^eta_c` 与 `c`。
         "c": int(c.c),
         "domain_size": int(c.domain_size),
     }
@@ -282,27 +307,20 @@ def _cap_from_wire(d: Mapping[str, Any], *, instance_token: int = 0
     # 但 Host 进程里的 F2 是**新实例**，id() 不可能与 Enclave 侧的相同。
     # 该能力是**已由可信 Enclave 授权并下发**的，因此 Host 侧把它绑定到
     # **自己的** F2 实例上是正确的语义（能力内容本身未变）。
-    return F2PrefixCapability(ck=ck, node_label=b"",
+    return F2PrefixCapability(ck=ck,
                               c=int(d["c"]),
                               domain_size=int(d["domain_size"]),
                               _instance_token=instance_token)
 
 
 def _token_to_wire(t: SearchToken) -> Dict[str, Any]:
-    """**注意**：`nodes` 与列名等诊断字段**不下发**（Host 不需要、且会泄漏结构）。"""
-    return {
-        "capabilities": [_cap_to_wire(c) for c in t.capabilities],
-    }
+    return {"capabilities": [_cap_to_wire(c) for c in t.capabilities]}
 
 
 def _token_from_wire(d: Mapping[str, Any], *,
                      instance_token: int = 0) -> SearchToken:
-    return SearchToken(
-        column_id=b"", keywords=(), table_id=b"",
-        capabilities=tuple(_cap_from_wire(c, instance_token=instance_token)
-                           for c in d["capabilities"]),
-        nodes=(),                                     # 结构性诊断信息不跨进程
-    )
+    return SearchToken(tuple(_cap_from_wire(c, instance_token=instance_token)
+                             for c in d["capabilities"]))
 
 
 # Host 侧服务（在 **Host 子进程** 中运行）
@@ -456,8 +474,7 @@ class HostService:
     # ---- 密文写入（Host 的唯一动作）----
     def rpc_apply_block_updates(self, req) -> Dict[str, Any]:
         h = self._require_host()
-        updates = {bytes.fromhex(k): bytes.fromhex(v)
-                   for k, v in req["updates"].items()}
+        updates = _blocks_from_wire(req["updates"])
         if self.backend is not None:
             # COPY opaque blocks inside the active P2 transaction.
             n = h._pt.blocks.put_many(updates)
@@ -476,31 +493,25 @@ class HostService:
     def rpc_search(self, req):
         host = self._require_host()
         token = _token_from_wire(req["token"], instance_token=id(host._f2))
-        steps = host._search_steps(token, with_payloads=False)
-        entries, _ = next(steps)
-        self._pending_search = steps, entries, 0
+        self._pending_search = host._search_pages(token)
         return self.rpc_search_next(req)
 
     def rpc_search_next(self, req):
-        if self._pending_search is None:
+        pages = self._pending_search
+        if pages is None:
             raise IpcError("no pending search")
-        steps, entries, start = self._pending_search
-        end = min(start + _PAYLOAD_PAGE, len(entries))
-        page = entries[start:end]
-        rows = self._require_host().fetch_rows_by_token(e.rtk for e in page)
+        page, rows, more = next(pages)
         result = _entries_to_wire(page)
-        result.update(_rows_to_wire(rows[e.rtk] for e in page), more=end < len(entries))
-        if result["more"]:
-            self._pending_search = steps, entries, end
-        else:
+        result.update(_rows_to_wire(rows[e.rtk] for e in page), more=more)
+        if not more:
             # Alg. 4 l.11–12: resume Rebuilding only after writing the last page.
-            self._after_send, self._pending_search = steps, None
+            self._after_send, self._pending_search = pages, None
         return result
 
     def rpc_abort_search(self, req):
         pending, self._pending_search = self._pending_search, None
         if pending is not None:
-            pending[0].close()  # GeneratorExit rolls back the suspended transaction.
+            pending.close()  # GeneratorExit rolls back the suspended transaction.
         return {"aborted": True}
 
     def complete_response(self):
@@ -654,7 +665,7 @@ class _PubStateShadow:
 
 
 class _BlocksShadow:
-    """仅暴露 `version_stamp`（`commit_pending` 用它做版本一致性校验）。"""
+    """向 P2 提供公开的 EDB 版本标识。"""
 
     def __init__(self, stamp) -> None:
         self.version_stamp = stamp
@@ -778,19 +789,11 @@ class RemoteHost:
 
     # ---- 与 roles.Host 兼容的接口 ----
     def apply_block_updates(self, updates: Mapping[bytes, bytes]) -> None:
-        self.call("apply_block_updates",
-                  {"updates": {k.hex(): v.hex() for k, v in updates.items()}})
+        self.call("apply_block_updates", {"updates": _blocks_to_wire(updates)})
 
     def apply_updates(self, updates: Mapping[bytes, bytes]) -> None:
         self.call("apply_updates", {"updates": [
             [address.hex(), payload.hex()] for address, payload in updates.items()]})
-
-    def search(self, token):
-        entries, payloads = [], {}
-        for page, values in self.search_pages(token):
-            entries.extend(page)
-            payloads.update(values)
-        return entries, payloads
 
     def search_pages(self, token):
         from concurrent.futures import ThreadPoolExecutor

@@ -139,7 +139,7 @@ def install_client(timing):
     timing.wrap(ReferenceFlow, '_submit_ingest', 'Lake.submit')
     timing.wrap(ReferenceFlow, '_write_files', 'Lake.file_references')
     timing.wrap(ReferenceFlow, '_authenticated_file_metadata', 'Lake.authenticate_file')
-    timing.wrap(LakeRows, 'put', 'Lake.encrypt_write_reference')
+    timing.wrap(LakeRows, 'put_many', 'Lake.row_batch_write')
     timing.wrap(MultiClient, 'insert_batch', 'Client.insert_batch')
     timing.wrap(p1p2, 'client_submit_p1', 'Client.P1')
     timing.wrap(ClientChannel, 'call', lambda self, op, **k: 'ClientRPC.' + op)

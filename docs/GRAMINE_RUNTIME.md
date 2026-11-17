@@ -1,6 +1,7 @@
-# Gramine Direct 应用入口与规模测试
+# Gramine 运行入口与 SGX 准备
 
 `manage.py` 是日常命令入口；`deploy/gramine/runtime.py` 提供其复用的 `DirectRuntime`。
+默认使用 Gramine Direct；显式传入 `--sgx` 后，启动器签名清单并使用 `gramine-sgx` 启动 Enclave worker。
 运行时不包含测试数据、预期查询结果或压测循环。正常启停和恢复由现有运行时管理；保留的两项性能入口也核对正常重启。
 
 ## 运行边界
@@ -15,7 +16,7 @@ SGX SDK 式的可信／不可信隔离。
 - 业务 Host 在普通 Linux 进程，只有 Host 接收 PostgreSQL 连接配置并访问数据库。
 - Lake 的文件加密和引用管理在应用侧，使用真实 Client 会话提交记录；文件及引用行先落为密文，再执行 DBShield 插入。Lake 不持有远程 Enclave/Host 对象，也不读取秘密计数器。
 
-Direct 依赖可信本机 OS 和本机连接。它不提供 SGX 硬件隔离、远程证明或证明后的认证加密通道；不应将这里的本地监听端口暴露为网络服务。
+Direct 依赖可信本机 OS 和本机连接。SGX 模式只改变 worker 的执行环境；当前 Manager 仍在普通进程完成 Setup，并通过管道发送初始秘密和口令。尚未建立远程证明后的密钥交付及认证加密通道，因此不能把 `--sgx` 当作已完成的端到端机密计算部署。本地监听端口不可作为公网接口。
 
 PostgreSQL 连接角色需具有数据库的 `TEMP` 权限，供批量删除和冲突回退使用。临时表只包含不透明地址及密文，提交时清空行。COPY 通过现有连接的 STDIN 发送。
 
@@ -63,9 +64,9 @@ Lake 接入前必须使用 `reference_schema` / `reference_domains` 声明引用
 这些文件与 PostgreSQL 之间没有跨存储原子提交、防回滚或掉电恢复保证。操作系统必须给保存和退出留足时间；SIGKILL、突然断电或保存中途被强制结束不属于正常停机。管理口令不是 SGX 密封密钥。
 
 
-## 必需的 GGM 原生模块
+## 必需的原生模块
 
-主密钥求值和受限叶子求值统一调用原生路径循环；HMAC-SHA512、输入编码和状态不变，不再提供 Python 叶子求值回退。授权范围构造和树遍历仍由 Python 实现。需要 C 编译器、当前 Python 的开发头文件及 OpenSSL 3 开发包（Ubuntu 系统包：`build-essential python3-dev libssl-dev`；自带 Python 需使用其匹配的头文件）。安装 requirements 后，在项目根目录、运行项目的同一个 Python 环境中编译（更换 Python ABI 或平台后重编译）：
+同一个 `_ggm` 模块提供 GGM 叶子求值、SCEMM 掩码和单表 `SUM(a*b)`。算法输入、密文格式及计数器不变。需要 C 编译器、当前 Python 的开发头文件及 OpenSSL 3 开发包（Ubuntu 系统包：`build-essential python3-dev libssl-dev`；自带 Python 需使用其匹配的头文件）。安装 requirements 后，在项目根目录、运行项目的同一个 Python 环境中编译（更换 Python ABI 或平台后重编译）：
 
 ```bash
 python - <<'PY'
@@ -78,7 +79,21 @@ subprocess.run(['cc', '-O3', '-shared', '-fPIC',
 PY
 ```
 
-编译产物不提交 Git；启动时 Gramine 将模块及其 libcrypto 依赖纳入可信文件清单。构建在启动前完成，Enclave 内不执行编译器。模块缺失或加载失败会直接报错，需要重新构建；checkpoint 格式不变。
+编译产物不提交 Git；启动时 Gramine 将模块及其 libcrypto 依赖纳入可信文件清单。构建在启动前完成，Enclave 内不执行编译器。模块缺失或加载失败会直接报错；checkpoint 格式不变。修改源码或重编模块后必须重新生成 SGX 签名，不能复用旧的测量值。
+
+## SGX 启动准备
+
+在具备 SGX 的 Linux 主机上安装与 Python 3.9 匹配的依赖和 Gramine SGX，先运行 `is-sgx-available`。签名密钥在该主机上生成并保留，不放进项目目录或 Git：
+
+```bash
+gramine-sgx-gen-private-key
+python manage.py --sgx --root /path/to/dbshield init benchmarks/templates/lineitem.json --pg-namespace q6
+python manage.py --sgx --root /path/to/dbshield query 'SELECT COUNT(*) FROM lineitem' --client user1
+```
+
+`--sgx` 读取当前用户的 `~/.config/gramine/enclave-key.pem`。`DirectRuntime` 的 Python API 也可传 `sgx_key=Path(...)`。普通 Host 与 PostgreSQL 留在 SGX 外；worker 的 `.manifest.sgx`、`.sig` 和签名日志保存在运行输出目录供核对。签名的代码及依赖包括本次编译的 `_ggm` 模块。模板中的 2 GiB Enclave 地址空间和 16 个线程槽是启动配置，实际内存需求需在目标机器上核验。
+
+现有 LINEITEM Q6 入口可用 `python tests/multiuser_perf.py --sgx --data-dir /path/to/dbgen --output /path/to/new-output --records 256 --restart` 做小规模启动与恢复检查。只有 SGX 实例上的实际启动、硬件状态和 Quote 核验完成后，才能报告硬件隔离和证明结果；当前检查点仍使用管理口令加密，不具备 SGX 防回滚保证。
 
 ## 保留测试
 

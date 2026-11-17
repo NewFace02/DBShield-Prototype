@@ -1,0 +1,67 @@
+{
+  "runtime": "gramine-direct",
+  "hardware_tee": false,
+  "storage": "postgresql",
+  "batch": 128,
+  "lineitem": {
+    "dataset": "TPC-H DBGEN 2.17.2 LINEITEM Q6 subset",
+    "revenue_divisor": 10000,
+    "runs": [
+      {
+        "date": "2026-11-13",
+        "rows": 32768,
+        "upload_wall_s": 52.60967562700003,
+        "upload_segments": [
+          {"first": 0, "end_exclusive": 4096, "seconds": 6.474542999000022},
+          {"first": 4096, "end_exclusive": 16384, "seconds": 19.528214085000002},
+          {"first": 16384, "end_exclusive": 32768, "seconds": 26.606918543000006}
+        ],
+        "first_q6_s": 0.970302141000019,
+        "revenue": 6964562529,
+        "matches_plaintext": true,
+        "restart_verified": true
+      },
+      {
+        "date": "2026-11-03",
+        "rows": 65536,
+        "selected_rows_sha256": "9dfb53dcea2f0fb039081b4e4b9f9cabb7f56d786e03186acb7b50215f0f00f1",
+        "upload_wall_s": 553.668620143,
+        "first_q6_s": 7.424855910000019,
+        "revenue": 13191224798,
+        "matches_plaintext": true,
+        "restart_verified": true
+      },
+      {
+        "date": "2026-11-10",
+        "rows": 1000000,
+        "selected_rows_sha256": "d8008e61bbc0d9dd4f205bb356cddb973d2d09d9c9a75b4f14385e3892cda782",
+        "diagnostic_timing": true,
+        "upload_wall_s": 3831.2393851039997,
+        "first_q6_s": 242.08254727699978,
+        "revenue": 207991267367,
+        "matches_plaintext": true,
+        "restart_verified": true
+      },
+      {
+        "date": "2026-11-10",
+        "rows": 1000000,
+        "query_state": "already fused, second query after restoring the test database",
+        "repeat_q6_s": 26.377365825,
+        "revenue": 207991267367,
+        "matches_plaintext": true
+      }
+    ]
+  },
+  "images": {
+    "date": "2026-10-29",
+    "count": 4096,
+    "input_manifest_sha256": "a34455118a49786d8c113de2fcf64c473b0c237256d5b056a9456d8fe398b653",
+    "plaintext_bytes": 172635419,
+    "upload_wall_s": 43.057157972,
+    "authorized_download_sum_s": 36.4878539459998,
+    "all_metadata_query_s": 0.33484799499998985,
+    "authorized_download_verified": true,
+    "unauthorized_download_denied": true,
+    "restart_integrity_verified": true
+  }
+}

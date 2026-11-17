@@ -34,13 +34,13 @@ static PyObject *evaluate(PyObject *args, int batch) {
         OSSL_PARAM_construct_end()
     };
     int ok = 0;
-    if (!ctx)
+    if (!ctx || !EVP_MAC_CTX_set_params(ctx, params))
         goto done;
     for (Py_ssize_t offset = 0; offset < length; offset += 32) {
         memcpy(seed, keys + offset, sizeof(seed));
         for (unsigned int bit = depth; bit > 0; --bit) {
             size_t size = 0;
-            if (!EVP_MAC_init(ctx, seed, sizeof(seed), params) ||
+            if (!EVP_MAC_init(ctx, seed, sizeof(seed), NULL) ||
                 !EVP_MAC_update(ctx, (const unsigned char *)"GGM-PRG-v1", 10) ||
                 !EVP_MAC_final(ctx, expanded, &size, sizeof(expanded)) || size != 64)
                 goto done;
@@ -179,6 +179,68 @@ static PyObject *h2_xor_many(PyObject *self, PyObject *args) {
     return result;
 }
 
+/* SCEMM's existing H2(seed || be32(counter)) stream, 64 bytes per block. */
+static PyObject *scemm_xor(PyObject *self, PyObject *args) {
+    (void)self;
+    const unsigned char *data, *seed, *domain;
+    Py_ssize_t length, seed_len, domain_len;
+    if (!PyArg_ParseTuple(args, "y#y#y#", &data, &length, &seed, &seed_len,
+                          &domain, &domain_len)) return NULL;
+    if (seed_len > 4096 || domain_len > 4096 ||
+        (unsigned long long)((length + 63) / 64) > 0x100000000ULL) {
+        PyErr_SetString(PyExc_ValueError, "invalid SCEMM stream length");
+        return NULL;
+    }
+    PyObject *result = PyBytes_FromStringAndSize(NULL, length);
+    EVP_MD_CTX *ctx = EVP_MD_CTX_new();
+    if (!result || !ctx) {
+        Py_XDECREF(result); EVP_MD_CTX_free(ctx);
+        PyErr_NoMemory(); return NULL;
+    }
+    unsigned char mask[64], counter[4];
+    unsigned char *out = (unsigned char *)PyBytes_AS_STRING(result);
+    for (Py_ssize_t offset = 0; offset < length; offset += 64) {
+        unsigned int n = (unsigned int)(offset / 64);
+        counter[0] = (unsigned char)(n >> 24); counter[1] = (unsigned char)(n >> 16);
+        counter[2] = (unsigned char)(n >> 8); counter[3] = (unsigned char)n;
+        if (!EVP_DigestInit_ex(ctx, EVP_shake256(), NULL) ||
+            !EVP_DigestUpdate(ctx, domain, (size_t)domain_len) ||
+            !EVP_DigestUpdate(ctx, seed, (size_t)seed_len) ||
+            !EVP_DigestUpdate(ctx, counter, sizeof(counter)) ||
+            !EVP_DigestFinalXOF(ctx, mask, sizeof(mask))) {
+            EVP_MD_CTX_free(ctx); OPENSSL_cleanse(mask, sizeof(mask)); Py_DECREF(result);
+            PyErr_SetString(PyExc_RuntimeError, "OpenSSL SCEMM stream failed");
+            return NULL;
+        }
+        Py_ssize_t size = length - offset < 64 ? length - offset : 64;
+        for (Py_ssize_t i = 0; i < size; ++i) out[offset+i] = data[offset+i] ^ mask[i];
+    }
+    EVP_MD_CTX_free(ctx); OPENSSL_cleanse(mask, sizeof(mask));
+    return result;
+}
+
+/* Single-table SUM(a*b), retaining Python integers and their exact precision. */
+static PyObject *sum_product_rows(PyObject *self, PyObject *args) {
+    (void)self;
+    PyObject *rows, *left, *right;
+    if (!PyArg_ParseTuple(args, "OOO", &rows, &left, &right)) return NULL;
+    PyObject *seq = PySequence_Fast(rows, "rows must be a sequence");
+    if (!seq) return NULL;
+    Py_ssize_t count = PySequence_Fast_GET_SIZE(seq);
+    if (!count) { Py_DECREF(seq); Py_RETURN_NONE; }
+    PyObject *total = PyLong_FromLong(0);
+    for (Py_ssize_t i = 0; total && i < count; ++i) {
+        PyObject *row = PySequence_Fast_GET_ITEM(seq, i);
+        PyObject *a = PyObject_GetItem(row, left), *b = PyObject_GetItem(row, right);
+        PyObject *product = a && b ? PyNumber_Multiply(a, b) : NULL;
+        PyObject *next = product ? PyNumber_Add(total, product) : NULL;
+        Py_XDECREF(a); Py_XDECREF(b); Py_XDECREF(product);
+        Py_DECREF(total); total = next;
+    }
+    Py_DECREF(seq);
+    return total;
+}
+
 static PyMethodDef methods[] = {
     {"leaf", leaf, METH_VARARGS, "Derive a GGM leaf from a 32-byte seed."},
     {"leaves", leaves, METH_VARARGS, "Derive the same leaf index for packed independent seeds."},
@@ -186,6 +248,8 @@ static PyMethodDef methods[] = {
      "Batch H1: SHA256(prefix || be32(start+i) || tag) for consecutive i."},
     {"h2_xor_many", h2_xor_many, METH_VARARGS,
      "Batch H2 XOR: item i XOR SHAKE256(prefix || be32(start+i) || tag, item_len)."},
+    {"scemm_xor", scemm_xor, METH_VARARGS, "SCEMM H2 stream XOR."},
+    {"sum_product_rows", sum_product_rows, METH_VARARGS, "Exact SUM(a*b) over decrypted rows."},
     {NULL, NULL, 0, NULL}
 };
 static struct PyModuleDef module = {

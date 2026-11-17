@@ -158,15 +158,15 @@ def path(domain: BRCDomain, value: int) -> Tuple[BRCNode, ...]:
     domain.validate_value(value)
 
     result = []
-    node = domain.root
-    while True:
-        result.append(node)
-        if node.is_leaf:
-            break
-
-        left, right = _children(node)
-        node = left if left.contains(value) else right
-
+    lo, hi = domain.lo, domain.hi
+    while lo < hi:
+        result.append(BRCNode(lo, hi))
+        mid = (lo + hi) // 2
+        if value <= mid:
+            hi = mid
+        else:
+            lo = mid + 1
+    result.append(BRCNode(lo, hi))
     return tuple(result)
 
 

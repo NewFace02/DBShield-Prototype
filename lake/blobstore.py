@@ -64,6 +64,7 @@ from contextlib import suppress
 from typing import BinaryIO, Dict, Optional, Tuple
 
 from primitive import crypto
+from .sealed_file import copy_package, new_file
 
 #: 文件格式魔数与版本（**一旦发布不可更改**，改了旧文件就读不出来）
 BLOB_MAGIC = b"DBLOB01"
@@ -414,6 +415,21 @@ class LocalFileBlobStore(BlobStore):
                                master_blob_key=self._master,
                                dataset_id=ds, object_id=oid,
                                object_version=ver)
+
+    def put_ciphertext(self, key, source, manifest):
+        path = self._path(key)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            with new_file(path) as target:
+                copy_package(source, target, manifest)
+        except FileExistsError as exc:
+            raise BlobAlreadyExists(key) from exc
+
+    def open_ciphertext(self, key):
+        try:
+            return open(self._path(key), 'rb')
+        except FileNotFoundError as exc:
+            raise BlobNotFound(key) from exc
 
     def exists(self, key: str) -> bool:
         return os.path.isfile(self._path(key))

@@ -42,30 +42,19 @@ from .updates import (
     EMM,
     ENVELOPE_MAGIC,
     HostUpdate,
-    MaskedPayload,
     RowContent,
-    SCEMMAddress,
     TrustedUpdate,
 )
 
-ROW_TOKEN_BYTES = 16
 PROTOCOL_FORMAT = "independent-kv-point-prf-random-id-DS4-st5-counter32"
 
 #: 未融合 capability 的旧轮次块头按批读取（仍是 Alg.4 的逐轮逻辑，只是批内并发）。
 _HEADER_BATCH = 4096
+_PAYLOAD_PAGE = 4096
 
 
 class F1AuthorizationError(TableNotAuthorized):
     """Client F1 request material is missing or outside its capability."""
-
-
-class DuplicatePrimaryKeyError(ValueError):
-    """插入的记录主键已存在（任务 3.0.1）。
-
-    Phase 3 采用"拒绝重复主键"的简单一致语义，不允许静默覆盖：Phase 2 的覆盖
-    会留下旧行密文与孤儿索引关键词（旧行永久不可达但占用存储），而真正的
-    UPDATE 需要论文 P1/P2 的 Replace r.id = t 与索引清理，留到 Phase 4。
-    """
 
 
 # Setup（任务三 / 论文 Algorithm 1）
@@ -334,34 +323,11 @@ def setup(schema: Optional[Schema] = None, *,
     return public, secret, client
 
 
-@dataclass
+@dataclass(frozen=True)
 class SearchToken:
-    """查询令牌（任务 3.1.4 / 3.2.3 / 3.4）。
+    """Algorithm 3 query token carrying the F2 prefix capabilities for Host."""
 
-    令牌同时携带两种表示，**语义不同**：
-
-      * `capabilities`：`ck^eta_c = F2.Cons(k^eta, {1..c})`（论文 Alg 3 l.17）。
-        **这是唯一交给 Host 的密码学凭据**；Host 用它求 `st^eta_j` 再自行定位 EDB。
-        Host **拿不到** `k^eta` 本身，因此无法计算未来轮次 `c+1, c+2, ...`。
-      * `keywords`：Enclave 用 `K1` 直接算出的定位键（论文 Alg 3 l.16 的等价位）。
-        保留它是为了让**本阶段的字典索引**能被检索，同时让测试可以断言
-        "Host 用受限密钥独立算出的键 == Enclave 算出的键"——这正是受限密钥
-        可用的证明。Phase 3.3 换成 EDB Block 后，Host 将直接用 `st` 寻址，
-        不再需要 `keywords`。
-
-    `nodes` 仅供审计/对比，**不下发**：Host 从头到尾不知道每个条目对应哪个 BRC 节点。
-    """
-    column_id: bytes
-    keywords: Tuple[bytes, ...]
-    table_id: bytes
-    capabilities: Tuple[F2PrefixCapability, ...] = ()
-    nodes: Tuple[Any, ...] = ()
-
-
-    @property
-    def c(self) -> int:
-        """本令牌对应的计数器轮次（第一批为 1）。"""
-        return self.capabilities[0].c if self.capabilities else 0
+    capabilities: tuple[F2PrefixCapability, ...]
 
 
 class Enclave:
@@ -400,12 +366,10 @@ class Enclave:
         fields = self._validate_record(record)
         record_id = validate_record_id(record_id)
         # Reference [23], p.7527/Algorithm 4: Sym.Enc(row), then SCEMM.UpdToken.
-        envelope = self._encrypt_row(record_id, b"", fields)
+        envelope = self._encrypt_row(record_id, fields)
         utk = self._sc_emm.update_token(record_id, envelope, "add")
-        row_token = utk["r"]
-        host_update = HostUpdate(SCEMMAddress(utk["u"]), MaskedPayload(utk["e"]),
-                                 index_mod.make_label(row_token))
-        return TrustedUpdate(RowContent(row_token, fields), host_update)
+        host_update = HostUpdate(u=utk["u"], e=utk["e"])
+        return TrustedUpdate(RowContent(utk["r"], fields), host_update)
 
     def _validate_record(self, record: Mapping[str, int]) -> Dict[str, int]:
         if not isinstance(record, Mapping):
@@ -469,7 +433,7 @@ class Enclave:
         return out
 
 
-    def _encrypt_row(self, record_id, row_token, fields):
+    def _encrypt_row(self, record_id, fields):
         """Reference [23] encrypts the row BEFORE making its SCEMM token.
 
         Reuse the existing row key and randomized symmetric primitive. No raw
@@ -480,7 +444,7 @@ class Enclave:
         plaintext = validate_record_id(record_id) + self._encode_fields(fields)
         return ENVELOPE_MAGIC + crypto.sym_encrypt(self._st.keys.sk_db, plaintext)
 
-    def _decrypt_row(self, envelope, expected_rid=None, expected_token=None):
+    def _decrypt_row(self, envelope, expected_rid=None):
         if not isinstance(envelope, bytes) or not envelope.startswith(ENVELOPE_MAGIC):
             raise ValueError("unsupported row format; pre-random-ID rows require explicit migration")
         plaintext = crypto.sym_decrypt(self._st.keys.sk_db, envelope[len(ENVELOPE_MAGIC):])
@@ -490,11 +454,6 @@ class Enclave:
             if expected_rid != index_mod.row_binding_id(self._st.schema.table_id, record_id):
                 raise ValueError("candidate rid does not match the decrypted record")
         return fields
-
-    def commit_insert(self, trusted):
-        """No row/rtk/rid map or version ledger survives the current batch."""
-        self._st.update_counter += 1
-        return trusted.host_update.label
 
     def _domain(self, column: str) -> AttributeDomain:
         try:
@@ -528,14 +487,6 @@ class Enclave:
         **这是写入用的；查询上界是 `c_T`，不是它。**
         """
         return self._st.table_counter.next_write_state
-
-
-    def commit_pending(self, host):
-        if not self._st.pending_updates:
-            return False
-        from .p1p2 import enclave_p2_maintain
-        enclave_p2_maintain(self,host)
-        return True
 
 
     def check_client_sequence(self, client_id: str, seq_u: int, *,
@@ -608,37 +559,27 @@ class Enclave:
             for node in nodes:
                 yield cid, node
 
-    def issue_prefix_capabilities(self, column, lo, hi, *, f=None):
+    def issue_range_token(self, column, lo, hi, *, f=None):
         if f is None:
             raise F1AuthorizationError("missing Client F1 output")
-        if self.counter < 1:
-            return ()
         cid = self._st.schema.column_id(column)
         domain = self._domain(column)
-        domain.check_range(lo,hi)
-        if not domain.indexed and lo != hi:
-            raise ValueError("non-range column supports equality only")
-        nodes = domain.cover(lo,hi) if domain.indexed else (encode_int(lo),)
+        if domain.indexed:
+            nodes = domain.cover(lo, hi)
+        else:
+            domain.check_range(lo, hi)
+            if lo != hi:
+                raise ValueError("non-range column supports equality only")
+            nodes = (encode_int(lo),)
+        counter = self.counter
+        if counter == 0:
+            return SearchToken(())
         from .query import canonical_capabilities
-        return canonical_capabilities(self._st.f2.constrain_prefix(self.node_key(cid,node,f),self.counter,b"")
-                                      for node in nodes)
-
-    # 查询路径
-    def issue_range_token(self, column, lo, hi, include_keywords=False, *, f=None):
-        if f is None:
-            raise F1AuthorizationError("missing Client F1 output; no trusted fallback")
-        if include_keywords:
-            raise ValueError("legacy keyword tokens have been removed")
-        schema = self._st.schema
-        cid = schema.column_id(column)
-        domain = self._domain(column)
-        domain.check_range(lo,hi)
-        if not domain.indexed and lo != hi:
-            raise ValueError("non-range column supports equality only")
-        nodes = domain.cover(lo,hi) if domain.indexed else (encode_int(lo),)
-        caps = self.issue_prefix_capabilities(column, lo, hi, f=f)
-        return SearchToken(column_id=cid, keywords=(), table_id=schema.table_id,
-                           capabilities=caps, nodes=tuple(nodes) if caps else ())
+        capabilities = canonical_capabilities(
+            self._st.f2.constrain_prefix(self.node_key(cid, node, f), counter)
+            for node in nodes
+        )
+        return SearchToken(capabilities)
 
     # 任务 3.3：从 EDB Block 条目还原查询结果
     def process_block_entries(self, column, lo, hi, pages):
@@ -703,8 +644,7 @@ class Host:
     def apply_block_updates(self, updates: Mapping[bytes, bytes]) -> None:
         """落库块更新：`{块地址: 块密文}`。
 
-        版本一致性由**调用方**（`Enclave.commit_pending`，持印记）先校验，
-        本方法只负责落库 —— Host 不持印记（它只是存储）。
+        P2 在调用此方法前校验协议版本。
         """
         for addr, blk in updates.items():
             self._pt.blocks.put(addr, blk)
@@ -712,14 +652,14 @@ class Host:
     def apply_updates(self, updates: Mapping[bytes, bytes]) -> None:
         SCEMM(store=self.emm).update_many(updates)
 
-    def _search_steps(self, token, with_payloads=True):
+    def _search_pages(self, token):
         """Algorithm 4, insert scope: consume queried KV, SCEMM, rebuild.
 
         Newest-to-oldest follows the fusion-at-latest-state / stop-at-fusion
         semantics (Fig.3); never skip a newer update after encountering fusion.
         Only this query's node candidates are transiently retained by Host.
         Q2 uses the user-approved c+1 write numbering correction.
-        With a remote Enclave, HostService fetches each page's row ciphertexts.
+        Rebuilding follows delivery of the last page of row ciphertexts.
         """
         store = self._pt.blocks
         backend = getattr(store, "pg_backend", None)
@@ -810,35 +750,31 @@ class Host:
                 rebuild.append((latest, list(node_entries.values())))
         entries = list(candidates.values())
         del candidates
-        if with_payloads:
-            payloads = self.fetch_rows_by_token(e.rtk for e in entries)
-        else:
-            payloads = {}
-        # Parse/fetch succeeds before publishing the storage transaction. There
-        # is no full-DB snapshot, Enclave mirror, or cross-query answer cache.
         updates, previous = {}, {}
         if backend is None:
             keys = (block_mod.block_address(state) if n == 0 else block_mod.entry_address(state, n)
                     for state, group in rebuild for n in range(len(group) + 1))
             previous = store.get_many(key for key in keys if key not in consumed)
-        transaction = (backend.begin_snapshot()
-                       if backend is not None and (rebuild or to_delete) else None)
+        transaction = backend.begin_snapshot() if backend is not None and (rebuild or to_delete) else None
         try:
+            for start in range(0, max(len(entries), 1), _PAYLOAD_PAGE):
+                end = min(start + _PAYLOAD_PAGE, len(entries))
+                page = entries[start:end]
+                payloads = self.fetch_rows_by_token(e.rtk for e in page)
+                yield page, payloads, end < len(entries)
             if to_delete:
                 store.delete_many(to_delete)
-            yield entries, payloads
-            # Algorithm 4 l.11-12: send candidates before computing Rebuilding.
-            # The ordinary Host can rebuild while Enclave decrypts those rows.
-            if backend is not None:
-                if rebuild:
-                    store.put_items((item for latest, group in rebuild
-                                     for item in block_mod.iter_index_entries(latest, group, flag=0)),
-                                    direct_copy=True)
-            else:
+            if backend is None:
                 for latest, group in rebuild:
                     updates.update(block_mod.index_entries(latest, group, flag=0))
                 for key, value in updates.items():
                     store.put(key, value)
+            elif rebuild:
+                def rebuilt_items():
+                    for latest, group in rebuild:
+                        yield from block_mod.iter_index_entries(latest, group, flag=0)
+
+                store.put_items(rebuilt_items)
             if transaction is not None:
                 backend.release_snapshot(transaction)
         except BaseException:
@@ -853,13 +789,9 @@ class Host:
             raise
 
     def search_pages(self, token):
-        with closing(self._search_steps(token)) as steps:
-            yield next(steps)
-            next(steps, None)
-
-    def search(self, token):
-        data, = self.search_pages(token)
-        return data
+        with closing(self._search_pages(token)) as pages:
+            for entries, payloads, _ in pages:
+                yield entries, payloads
 
 
     def fetch_rows_by_token(self, rtks: Iterable[bytes]) -> Dict[bytes, bytes]:
@@ -928,30 +860,12 @@ class Client:
         self._f1 = f1
         self._registry = registry
 
-    def stage_insert(self, enclave, host, record):
-        from . import p1p2
-        enclave._validate_record(record)
-        req=p1p2.client_submit_p1(self,host,record)
-        prepared=p1p2.enclave_accept_p1(enclave,host,req,client_id=self.client_id)
-        return prepared.trusted.host_update.as_host_dict()
-
-
-    def insert(self, enclave, host, record):
-        from .p1p2 import p1_batch
-        with p1_batch(enclave):
-            result = self.stage_insert(enclave, host, record)
-            enclave.commit_pending(host)
-            return result
-
-
     def query_equal(self, enclave: "Enclave", host: "Host",
                     column: str, value: int) -> List[Dict[str, int]]:
         """等值查询：`WHERE column = value`（任务 3.5 建议接口）。"""
         return self.query_range(enclave, host, column, value, value)
 
-    def query_range(self, enclave, host, column, lo, hi, use_blocks=True):
-        if not use_blocks:
-            raise ValueError("legacy dictionary query path has been removed")
+    def query_range(self, enclave, host, column, lo, hi):
         if self._k_C is None or self._f1 is None:
             raise F1AuthorizationError("Client has no F1 capability")
         f = self._f1.eval_constrained(self._k_C, self.table_id, self._registry)

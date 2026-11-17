@@ -181,9 +181,9 @@ class Lake(ReferenceFlow):
             os.path.join(self.root, "blobs"), self._blob_master,
             chunk_size=chunk_size)
         self.datasets: Dict[str, Dataset] = {}
-        self.rows = LakeRows(self.blobs)
+        self.rows = LakeRows(self.blobs, self._blob_master)
         self.file_permissions = FilePermissions(self.root,self._blob_master,
-            existing_data=(os.path.exists(os.path.join(self.root,'lake_registry.json'))
+            existing_data=(self.rows.path.is_file() or os.path.exists(self._registry_path())
                            or bool(self.blobs.list_keys())))
         #: 【Phase 8.1/A3】可选的多客户端 `Database`（None = 单客户端兼容模式）。
         #: 由 `attach_database()` 注入；**Lake 不复制、不重建**其权限状态。

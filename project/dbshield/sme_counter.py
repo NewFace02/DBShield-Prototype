@@ -1,66 +1,6 @@
-"""DBShield Phase 4.3 —— **真实 SME 密文计数器**
-
-================================================================================
-【本模块是什么 / 不是什么】
-================================================================================
-✅ **是**：一个**真实**的、由 `primitive.sme` 承载的**数据库级密文计数器**。
-    在 Setup 时真实执行 `SME.init` / `SME.keygen` / `SME.expand_slots`，
-    在更新时真实执行 `SME.prepare_enc` / `SME.finish_enc` / `SME.shift_slots` /
-    `point_add` / `dec_slot_from_parts`。
-
-❌ **不是**论文 Algorithm 2 的完整 P1/P2 更新协议。
-    本模块**没有**实现：`M` 向量的构造、`f = [m_T] − [c_T] − [1]` 的恢复、
-    `σ` 多用户授权证明、`seq_u` 会话、`cr ← cr + [ρ′]` 中 `ρ′` 的生成与验证、
-    以及把计数器推进与业务批次提交绑定的正式提交路径。
-    —— 这些属于 Phase 4.4。**不得**把本模块称为"已实现 Alg 2"。
-
-================================================================================
-【论文对照（详见 review/sme-counter-design.md §1）】
-================================================================================
-    Alg 1 l.5   `(cr, ct_∅) ← SME.Init(...)`
-    Alg 1 l.12  `(pk|DB, sk|DB) ← SME.Setup(1^λ)`         —— 每张表一对
-    Alg 1 l.20  `ct_DB ← SME.Expand(pk|DB, (cr, ct_∅))`
-    Alg 1 l.21  `st = (uc, Σ, cr, sk|DB)` 交给 Enclave
-    Alg 2 l.43  `Σ[T] = (Σ_T, c + 1)`
-    Alg 2 l.45  `cr ← cr + [ρ′]`
-
-================================================================================
-【状态拆分：为什么 Host 只拿槽位、Enclave 只拿因子】
-================================================================================
-`primitive.sme` 的 `SME.init()` 返回 `SMECiphertext(c0, slots={})` ——
-把"随机因子"和"槽位向量"装在同一个对象里。但论文的所有权是**分开**的：
-
-    Host    : ct_DB（槽位向量，密文）
-    Enclave : cr（因子点） 与 sk|DB（私钥）
-
-而 `SME.shift_slots(left, right)` **只需要两个槽位向量**，
-既不需要 `c0` 也不需要 `sk`（因为它就是对每个槽位做点加）。
-因此本模块做**所有权拆分**（不重写任何密码运算）：
-
-    SmeCounterHost.ct_db      : SMESlots        （Host 侧，密文）
-    SmeCounterEnclave.cr      : bytes           （Enclave 侧，33B 压缩点编码）
-
-数学依据：`slots[i] = msg_i + sk_i · c0`，故
-
-    shift_slots(A, B)[i] = (msgA_i + msgB_i) + sk_i · (c0A + c0B)
-
-即"槽位相加"自动对应"消息相加 + 因子相加"。Host 做前者，Enclave 做后者。
-
-================================================================================
-【`cr` 不是什么（题目反复强调）】
-================================================================================
-    cr  ≠ 计数器值
-    cr  ≠ Python 整数轮次
-    cr  ≠ `commit_round: int`（把后者重命名成 cr 是**错误**的）
-    cr  = secp256k1 群上的一个**随机因子点**，只有与 Host 槽位严格同步才能解密
-
-================================================================================
-【当前数据库模式】
-================================================================================
-数据库 Setup 只接受 mode="sme"，ct_db 是真实 SMESlots。
-P2 同步推进可信计数、密文向量和 cr；直接推进 Enclave 计数会被拒绝。
-PublicState 与 checkpoint 仍保留模式标识，用于校验恢复状态。
-"""
+"""SME counter state shared between Host and Enclave. Host holds encrypted slots;
+Enclave holds the factor point cr, secret keys, and committed table counters.
+P2 advances them together after validating each candidate."""
 
 from __future__ import annotations
 
@@ -166,9 +106,6 @@ class SmeCounterHost:
     def slot_count(self) -> int:
         return len(self.ct_db)
 
-    def public_keys(self) -> Dict[bytes, bytes]:
-        return dict(self.recipients.public_keys)
-
     # ---- Host 的唯一动作：密文 Shift ----
     def apply_shift(self, delta_slots: SMESlots) -> SMESlots:
         """`ct_next = SME.shift_slots(ct_db, delta_slots)`（论文 Alg 2 l.45 的 Host 侧）。
@@ -197,11 +134,6 @@ class SmeCounterHost:
             raise SlotMismatchError("adopt: slot sets differ")
         self.ct_db = ct_db
 
-    def adopt_recipients(self, recipients: SMERecipients, ct_db: SMESlots) -> None:
-        """新增表后同时更新公钥注册表与密文向量。"""
-        self.recipients = recipients
-        self.ct_db = ct_db
-
     def describe(self) -> Dict[str, object]:
         return {
             "role": "host",
@@ -227,7 +159,6 @@ CAND_PENDING = "PENDING"        # 增量已生成，Host 尚未计算
 CAND_APPLIED = "APPLIED"        # Host 已算出候选密文，尚未验证
 CAND_COMMITTED = "COMMITTED"    # 验证通过并已采纳
 CAND_REJECTED = "REJECTED"      # 验证失败
-CAND_ABORTED = "ABORTED"        # 主动放弃
 
 
 @dataclass
@@ -236,8 +167,6 @@ class CounterCandidate:
 
     状态机：
         PENDING --host_apply--> APPLIED --verify--> COMMITTED / REJECTED
-           |
-           +--abort--> ABORTED
 
     **未提交**时：`c_T` 不推进、`cr` 不采纳、不声称 Host 已更新。
     """
@@ -257,10 +186,8 @@ class CounterCandidate:
     #: 验证失败原因
     failure: str = ""
     #: Phase 4.4：本批**全部**受影响槽位（论文 Alg 2 l.44 的 `M ∈ {0,1}^N`）。
-    #: `begin_increment` 时等于 `(slot,)`；`begin_batch_increment` 时为多表元组。
     affected_slots: Tuple[bytes, ...] = ()
     #: Phase 4.4：每槽位的**精确增量** `{slot: +n}`。这是验证与提交的唯一依据。
-    #: 单表 `begin_increment(amount=k)` -> `{slot: k}`；
     #: 多表 `begin_batch_increment`  -> `{s: 1 for s in affected}`。
     increments: Dict[bytes, int] = field(default_factory=dict)
 
@@ -329,53 +256,11 @@ class SmeCounterEnclave:
         return dict(self.committed)
 
     # ---- 生成加密增量 ----
-    def begin_increment(self, slot: bytes, amount: int = 1,
-                        request_id: Optional[bytes] = None) -> CounterCandidate:
-        """为指定槽位生成**加密增量**（目标表 `+amount`，其他表 `+0`）。
-
-        使用 `SME.prepare_enc` + `SME.finish_enc`（**稀疏**消息 API）。
-        返回的候选**尚未应用**：`cr` 与 `c_T` 都不变。
-        """
-        if slot not in self.secret_keys:
-            raise SlotMismatchError(f"unknown slot {slot.hex()}")
-        if isinstance(amount, bool) or not isinstance(amount, int):
-            raise TypeError("amount must be int")
-        if amount <= 0:
-            raise ValueError("amount must be positive")
-        cur = self.committed[slot]
-        if cur + amount > MAX_C_T:
-            raise CounterBoundError(
-                f"slot {slot.hex()}: c_T + amount = {cur + amount} > MAX_C_T={MAX_C_T}"
-            )
-        if request_id is None:
-            request_id = os.urandom(16)
-
-        prepared = SME.prepare_enc(self._recipients_from_secrets())
-        delta = SME.finish_enc(prepared, {slot: scalar_to_point(amount)},
-                               self._recipients_from_secrets())
-
-        cand = CounterCandidate(
-            request_id=request_id,
-            slot=slot,
-            amount=amount,
-            delta_c0=delta.c0,
-            delta_slots=delta.slot_vector,
-            cr_before=self.cr,
-            committed_before=dict(self.committed),
-            affected_slots=(slot,),
-            increments={slot: amount},
-        )
-        # Enclave 侧算候选因子（点加法）
-        cand.cr_candidate = point_add(self.cr, delta.c0)
-        self._pending[request_id] = cand
-        return cand
-
     def begin_batch_increment(self, slots: Iterable[bytes],
                               request_id: Optional[bytes] = None) -> CounterCandidate:
         """**多表**批量增量（论文 Alg 2 l.44 的 `M ∈ {0,1}^N`）。
 
-        与 `begin_increment` 的唯一区别：一次为**多张表**各加密一个 `[1]`，
-        其余表为 `[0]`。对应论文 P2 中"同一批次可能更新多张表"：
+        一次为本批更新的每张表各加密一个 `[1]`，其余表为 `[0]`：
 
             M[i] = [1]  若 T_i ∈ DBu（本批被更新表）
             M[i] = [0]  其他表
@@ -540,14 +425,6 @@ class SmeCounterEnclave:
         self._pending.pop(cand.request_id, None)
         return dict(self.committed)
 
-    def abort_candidate(self, cand: CounterCandidate) -> bool:
-        """放弃候选：`c_T`、`cr`、Host 密文**全部零变化**。"""
-        if cand.state == CAND_COMMITTED:
-            return False
-        cand.state = CAND_ABORTED
-        self._pending.pop(cand.request_id, None)
-        return True
-
     def describe(self) -> Dict[str, object]:
         return {
             "role": "enclave",
@@ -671,81 +548,3 @@ def setup_counters(table_names: Sequence[str],
         version_stamp=version_stamp,
     )
     return host, enclave, report
-
-
-# 动态新增表
-
-def add_table(host: SmeCounterHost, enclave: SmeCounterEnclave,
-              table_name: str) -> Dict[str, object]:
-    """动态新增一张表并扩展其密文槽位（`SME.expand_slots`）。
-
-    必须由**可信侧**（Enclave/Manager）执行 —— Host **不能**自己生成私钥。
-    新增后：
-        * 新表计数器初始化为 0（用当前 `cr` 扩展，故解密为 `[0]`）
-        * 旧表计数器保持正确
-        * `key_epoch += 1`，使**旧的预计算票据失效**
-        * 公钥注册表与实际槽位集合保持一致
-
-    Raises:
-        SlotMismatchError: 表已存在。
-    """
-    sid = slot_id(table_name)
-    if sid in enclave.secret_keys:
-        raise SlotMismatchError(f"table {table_name!r} already registered")
-
-    sk, pk = SME.keygen()
-    # 用**当前** cr 扩展新槽位 -> 解密为 0
-    new_slots = SME.expand_slots({sid: sk}, enclave.cr, host.ct_db)
-
-    # 验证新槽位为 0，且旧槽位未被破坏
-    zero_point = scalar_to_point(0)
-    got = _dec_slot_point_from_parts(sk, enclave.cr, new_slots, sid).to_bytes()
-    if got != zero_point:
-        raise SMECounterError("expand verification failed: new slot is not [0]")
-    for old_sid, old_sk in enclave.secret_keys.items():
-        pt = _dec_slot_point_from_parts(old_sk, enclave.cr, new_slots, old_sid).to_bytes()
-        if pt != scalar_to_point(enclave.committed[old_sid]):
-            raise SMECounterError(
-                f"expand corrupted existing slot {old_sid.hex()}"
-            )
-
-    # 更新两侧状态（epoch 递增 => 旧票据失效）
-    new_epoch = enclave.key_epoch + 1
-    old_sk, old_pk = dict(enclave.secret_keys), dict(host.public_keys())
-    old_sk[sid], old_pk[sid] = sk, pk
-    new_recipients = SMERecipients(old_pk, key_epoch=new_epoch)
-
-    enclave.secret_keys = old_sk
-    enclave.committed[sid] = 0
-    enclave.key_epoch = new_epoch
-    host.adopt_recipients(new_recipients, new_slots)
-
-    return {
-        "table": table_name,
-        "slot": sid.hex(),
-        "key_epoch": new_epoch,
-        "new_counter": 0,
-        "old_counters": {s.hex(): v for s, v in enclave.committed.items() if s != sid},
-        "slot_count": len(new_slots),
-        "old_precomputation_invalidated": True,
-        "impl": f"sme-counter-v{SME_COUNTER_VERSION}",
-    }
-
-
-# 一步完成的增量（便捷封装，仍走完整的候选流程）
-
-def increment(host: SmeCounterHost, enclave: SmeCounterEnclave,
-              table_name: str, amount: int = 1,
-              request_id: Optional[bytes] = None) -> CounterCandidate:
-    """完整走一遍：准备 -> Host Shift -> 验证 -> 提交。
-
-    返回已提交的候选（`state == CAND_COMMITTED`）。
-    **这是组件级封装，不是 P2 协议**：没有 ACK、没有幂等键、没有 σ 授权证明。
-    """
-    sid = slot_id(table_name)
-    cand = enclave.begin_increment(sid, amount=amount, request_id=request_id)
-    # Host 只做密文运算
-    cand.candidate_slots = host.apply_shift(cand.delta_slots)
-    cand.state = CAND_APPLIED
-    enclave.commit_candidate(cand, host)
-    return cand

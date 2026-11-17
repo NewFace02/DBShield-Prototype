@@ -196,6 +196,14 @@ def query_ranges(basic_queries, worlds):
 
 def compute(plan, rows):
     sources = plan['sources']
+    if (len(sources) == 1 and not plan['joins'] and not plan['group_by'] and
+            len(plan['aggregates']) == 1):
+        aggregate = plan['aggregates'][0]
+        field = aggregate['field']
+        if aggregate['op'] == 'sum' and field and field.get('op') == 'mul':
+            from primitive._ggm import sum_product_rows
+            return {aggregate['alias']: sum_product_rows(
+                rows[sources[0]], field['left']['column'], field['right']['column'])}
     def value(context, ref): return context[ref['table_id']][ref['column']]
     contexts = []
     for values in itertools.product(*(rows[t] for t in sources)):
@@ -257,7 +265,7 @@ def execute(worlds, host, client_id, seq_u, plan, predicates, basic_queries):
         enclave = worlds[bytes.fromhex(table_id)].enclave
         if interval is not None:
             caps.extend(enclave.issue_range_token(column,*interval,f=f).capabilities)
-    token = SearchToken(column_id=b'',keywords=(),table_id=b'',capabilities=canonical_capabilities(caps),nodes=())
+    token = SearchToken(canonical_capabilities(caps))
     first.check_client_sequence(client_id,seq_u,operation='query')
     rows = {t:[] for t in sources}
     from contextlib import closing

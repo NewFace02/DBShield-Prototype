@@ -309,7 +309,6 @@ class F2PrefixCapability:
     只覆盖 `{1, ..., c}`；Host 无法求值未来轮次 `c+1, c+2, ...`。
     """
     ck: ConstrainedKey
-    node_label: bytes
     c: int
     domain_size: int
     _instance_token: int
@@ -398,7 +397,7 @@ class F2:
         return self._prf.eval_master_many(keys, c)
 
     # ---- ck^eta_c = F2.Cons(k^eta, {1..c})（论文 Alg 3 l.17） ----
-    def constrain_prefix(self, k_eta: bytes, c: int, node_label: bytes) -> F2PrefixCapability:
+    def constrain_prefix(self, k_eta: bytes, c: int) -> F2PrefixCapability:
         """生成发给 Host 的前缀受限密钥。
 
         **`c == L` 会被拒绝**（题目 3.2.3 明确要求，且 Phase 1 报告 D-05 实测：
@@ -418,7 +417,7 @@ class F2:
                 "it would hand the F2 root key to the host (Phase 1 finding D-05)"
             )
         ck = self._prf.constrain_prefix(k_eta, c)
-        return F2PrefixCapability(ck=ck, node_label=node_label, c=c,
+        return F2PrefixCapability(ck=ck, c=c,
                                   domain_size=self._L, _instance_token=id(self))
 
     # ---- Host 侧：用受限密钥求历史状态（论文 Alg 4 l.6） ----

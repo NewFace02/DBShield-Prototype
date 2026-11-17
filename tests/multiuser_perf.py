@@ -44,11 +44,13 @@ def run_once(args,rows,originals,oracle,number):
             from profile_runtime import diagnostic_launch
             adaptation=diagnostic_launch(output/'runtime')
         common=dict(output=output/'runtime',passphrase=passphrase,pg_dsn=dsn,
-                    pg_namespace='q6',native=args.native)
+                    pg_namespace='q6',native=args.native,
+                    sgx_key=(Path.home()/'.config/gramine/enclave-key.pem' if args.sgx else None))
         with adaptation as host_argv:
             runtime=(DirectRuntime(checkpoint=checkpoint,host_argv=host_argv,**common) if resume else
                      DirectRuntime(schemas=list(schemas.values()),domains=domains,clients=grants,
                                    host_argv=host_argv,**common))
+        result['hardware_tee'] = runtime.process_info()['hardware_tee']
         try:
             client=runtime.client('user1')
             if not resume:
@@ -117,7 +119,8 @@ def run_once(args,rows,originals,oracle,number):
             assert result['exit_codes']==[0,0]
             if not resume and args.restart:
                 with DirectRuntime(output=output/'restart',passphrase=passphrase,
-                                   checkpoint=checkpoint,pg_dsn=dsn,pg_namespace='q6',native=args.native) as restored:
+                                   checkpoint=checkpoint,pg_dsn=dsn,pg_namespace='q6',native=args.native,
+                                   sgx_key=common['sgx_key']) as restored:
                     assert restored.client('user1').query_sql(result['query_sql'])==oracle
                 result['restart_verified']=True
             result.update(completed=True,validation_passed=True)
@@ -137,7 +140,10 @@ def main():
     parser.add_argument('--mode',choices=('timing','diagnostic'),default='timing')
     parser.add_argument('--restart',action='store_true')
     parser.add_argument('--native',action='store_true',help='development only; default is Gramine Direct')
+    parser.add_argument('--sgx',action='store_true',help='sign and run the worker with Gramine SGX')
     args=parser.parse_args()
+    if args.native and args.sgx:
+        parser.error('--native and --sgx are mutually exclusive')
     if args.output.exists() or not 1<=args.records<=1000000 or args.batch<1 or args.repeats<1:
         parser.error('new output directory, 1..1000000 records and positive batch/repeats required')
     args.output.mkdir(parents=True)
@@ -163,7 +169,7 @@ def main():
     save(args.output/'summary.json',dict(validation_passed=True,source_hashes=hashes,
         records=len(rows),batch=args.batch,runs=len(runs),
         q6_seconds=[r['q6_s'] for r in runs],upload_seconds=[r['upload_wall_s'] for r in runs],
-        q6_result=oracle,revenue_divisor=10000,hardware_tee=False))
+        q6_result=oracle,revenue_divisor=10000,hardware_tee=all(r['hardware_tee'] for r in runs)))
 
 
 if __name__=='__main__':
