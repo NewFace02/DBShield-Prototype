@@ -11,17 +11,19 @@ from __future__ import annotations
 
 from contextlib import closing
 from dataclasses import dataclass, field
+import struct
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from primitive import crypto
 from primitive.SCEMM import SCEMM
+from primitive.sme import ECPoint
 
 from . import index as index_mod
 from . import edb_block as block_mod
 from . import scalar_field
 from .sme_counter import CounterDivergenceError
 from .counters import CounterStore, TableCounter
-from .codec import H1_LEN, encode_id, encode_int
+from .codec import H1_LEN, encode_id, equality_node
 from .cprf_adapter import (
     F1,
     F2,
@@ -30,7 +32,7 @@ from .cprf_adapter import (
     TableRegistry,
     derive_f1_key,
 )
-from .domain import AttributeDomain, student_domains
+from .domain import AttributeDomain, TextDomain, student_domains
 from .keys import (
     EnclaveKeys,
     KEY_LEN,
@@ -41,12 +43,13 @@ from .updates import (
     EDB,
     EMM,
     ENVELOPE_MAGIC,
+    TEXT_ENVELOPE_MAGIC,
     HostUpdate,
     RowContent,
     TrustedUpdate,
 )
 
-PROTOCOL_FORMAT = "independent-kv-point-prf-random-id-DS4-st5-counter32"
+PROTOCOL_FORMAT = "independent-kv-point-prf-random-id-DS4-st5-counter32-scemm-tail1"
 
 #: 未融合 capability 的旧轮次块头按批读取（仍是 Alg.4 的逐轮逻辑，只是批内并发）。
 _HEADER_BATCH = 4096
@@ -61,11 +64,7 @@ class F1AuthorizationError(TableNotAuthorized):
 
 @dataclass
 class Schema:
-    """最小 Schema 描述：单表 + 整数字段。
-
-    【简化】论文的 Schema 由 Manager 从 CREATE TABLE 构造；本原型只支持
-    单表与 INTEGER 列，且**不支持 NULL**（未实现的语义必须拒绝，而不是假装支持）。
-    """
+    """单表的名称、列顺序与主键，字段类型及取值约束由属性域声明。"""
     table_name: str
     columns: tuple = ()          # 列名顺序
     primary_key: str = "id"
@@ -349,6 +348,16 @@ class Enclave:
                 f"no attribute domain declared for columns {missing}; "
                 "each attribute's domain must be declared separately (task 3.1.2)"
             )
+        self._column_names = frozenset(secret.schema.columns)
+        self._text_columns = tuple(c for c in secret.schema.columns if isinstance(self._domains[c], TextDomain))
+        # Pascal fields carry a one-byte length and fixed padding. The Host
+        # sees a fixed row size for a schema, independent of text length.
+        self._field_codec = struct.Struct(">" + "".join(
+            f"{self._domains[c].max_bytes + 1}p" if c in self._text_columns else "q"
+            for c in secret.schema.columns
+        ))
+        self._row_magic = TEXT_ENVELOPE_MAGIC if self._text_columns else ENVELOPE_MAGIC
+        self._table_id = secret.schema.table_id
         self.search_count = 0
 
 
@@ -357,7 +366,7 @@ class Enclave:
         return self._st.schema
 
     # 插入路径
-    def prepare_insert(self, record: Mapping[str, int], *, record_id: bytes) -> TrustedUpdate:
+    def prepare_insert(self, record: Mapping[str, int | str], *, record_id: bytes) -> TrustedUpdate:
         """P1: validate, Sym.Enc(row), then call the actual SCEMM.UpdToken.
 
         Reference [23] separates row encryption from SCEMM masking. There is
@@ -371,66 +380,40 @@ class Enclave:
         host_update = HostUpdate(u=utk["u"], e=utk["e"])
         return TrustedUpdate(RowContent(utk["r"], fields), host_update)
 
-    def _validate_record(self, record: Mapping[str, int]) -> Dict[str, int]:
+    def _validate_record(self, record: Mapping[str, int | str]) -> Dict[str, int | str]:
         if not isinstance(record, Mapping):
-            raise TypeError("record must be a mapping of column -> int")
+            raise TypeError("record must be a mapping of column names to values")
         schema = self._st.schema
-        missing = [c for c in schema.columns if c not in record]
-        if missing:
-            raise ValueError(f"record missing columns: {missing}")
-        unknown = [k for k in record if k not in schema.columns]
-        if unknown:
+        if record.keys() != self._column_names:
+            missing = [c for c in schema.columns if c not in record]
+            if missing:
+                raise ValueError(f"record missing columns: {missing}")
+            unknown = [k for k in record if k not in self._column_names]
             raise ValueError(f"record has unknown columns: {unknown} (NULL not supported)")
-        out: Dict[str, int] = {}
-        for c in schema.columns:
-            v = record[c]
-            # 拒绝 bool 与 float，避免静默取整。
-            if isinstance(v, bool) or not isinstance(v, int):
-                raise TypeError(
-                    f"column {c!r} must be int (not bool/float), got "
-                    f"{type(v).__name__}={v!r}; float would be silently truncated"
-                )
-            # 先检查该属性的值域，再编码，避免越域被报成 int64 编码溢出。
-            self._domain(c).check_value(v)
-            out[c] = v
-        return out
+        return {c: self._domains[c].check_value(record[c]) for c in schema.columns}
 
-    def _encode_fields(self, fields: Mapping[str, int]) -> bytes:
-        """字段序列化：定长 8 字节大端**有符号**整数，按 schema 列序。
+    def _encode_fields(self, fields: Mapping[str, int | str]) -> bytes:
+        if self._text_columns:
+            fields = dict(fields)
+            for column in self._text_columns:
+                fields[column] = fields[column].encode("utf-8")
+        try:
+            return self._field_codec.pack(*(fields[c] for c in self._st.schema.columns))
+        except struct.error as exc:
+            raise ValueError("record values must fit the signed int64 field encoding") from exc
 
-        选择定长而不是变长，是为了让解密端可以无歧义地切分——Phase 1 报告
-        §3.1 已说明变长编码必须依赖长度前缀才无歧义，这里直接用定长最省事且
-        不可能解析错。
-
-        **取值范围必须显式校验**：定长 8 字节有符号的上界是 int64。
-        若不校验，超出范围的整数会在 `int.to_bytes` 处抛出底层
-        `OverflowError: int too big to convert`（实测），消息既不指向列名也不
-        说明合法范围。这里提前拦截并给出可诊断的错误。
-        """
-        body = bytearray()
-        for c in self._st.schema.columns:
-            v = fields[c]
-            if not (-(2 ** 63) <= v <= 2 ** 63 - 1):
-                raise ValueError(
-                    f"column {c!r} value {v} is outside the int64 range supported by "
-                    "this prototype's fixed-width field encoding "
-                    "[-2^63, 2^63-1]"
-                )
-            body += int(v).to_bytes(8, "big", signed=True)
-        return bytes(body)
-
-    def _decode_fields(self, body: bytes) -> Dict[str, int]:
+    def _decode_fields(self, body: bytes) -> Dict[str, int | str]:
         """`_encode_fields` 的逆操作；长度不符即报错（不猜测）。"""
         cols = self._st.schema.columns
-        expected = 8 * len(cols)
+        expected = self._field_codec.size
         if len(body) != expected:
             raise ValueError(
                 f"field body length {len(body)} != expected {expected}"
             )
-        out: Dict[str, int] = {}
-        for i, c in enumerate(cols):
-            out[c] = int.from_bytes(body[8 * i: 8 * i + 8], "big", signed=True)
-        return out
+        fields = dict(zip(cols, self._field_codec.unpack(body)))
+        for column in self._text_columns:
+            fields[column] = fields[column].decode("utf-8")
+        return fields
 
 
     def _encrypt_row(self, record_id, fields):
@@ -442,16 +425,16 @@ class Enclave:
         # r.id is part of the authenticated plaintext, never public AAD. It is
         # sufficient to verify the candidate binding after any clean restart.
         plaintext = validate_record_id(record_id) + self._encode_fields(fields)
-        return ENVELOPE_MAGIC + crypto.sym_encrypt(self._st.keys.sk_db, plaintext)
+        return self._row_magic + crypto.sym_encrypt(self._st.keys.sk_db, plaintext)
 
     def _decrypt_row(self, envelope, expected_rid=None):
-        if not isinstance(envelope, bytes) or not envelope.startswith(ENVELOPE_MAGIC):
+        if not isinstance(envelope, bytes) or not envelope.startswith(self._row_magic):
             raise ValueError("unsupported row format; pre-random-ID rows require explicit migration")
-        plaintext = crypto.sym_decrypt(self._st.keys.sk_db, envelope[len(ENVELOPE_MAGIC):])
+        plaintext = crypto.sym_decrypt(self._st.keys.sk_db, envelope[len(self._row_magic):])
         record_id = validate_record_id(plaintext[:RECORD_ID_BYTES])
         fields = self._decode_fields(plaintext[RECORD_ID_BYTES:])
         if expected_rid is not None:
-            if expected_rid != index_mod.row_binding_id(self._st.schema.table_id, record_id):
+            if expected_rid != index_mod.row_binding_id(self._table_id, record_id):
                 raise ValueError("candidate rid does not match the decrypted record")
         return fields
 
@@ -542,11 +525,13 @@ class Enclave:
         eta = (encode_id("E", col_id, node) if isinstance(node, bytes)
                else index_mod.node_id(col_id, node))
         key = self._st.column_key(col_id)
-        if isinstance(f, bytes):
+        if isinstance(f, (bytes, ECPoint)):
             return self._st.f2.node_key_from_point(key, f, eta)
         return self._st.f2.node_key(key, f, eta)
 
     def node_states(self, nodes, c, f=None):
+        if isinstance(f, bytes):
+            f = ECPoint.from_bytes(f)
         return self._st.f2.states((self.node_key(cid,node,f) for cid,node in nodes), c)
 
     # 任务 3.3：论文式 EDB Block
@@ -555,7 +540,7 @@ class Enclave:
         for col in self._st.schema.columns:
             dom = self._domain(col)
             cid = self._st.schema.column_id(col)
-            nodes = dom.path(fields[col]) if dom.indexed else (encode_int(fields[col]),)
+            nodes = dom.path(fields[col]) if dom.indexed else (equality_node(fields[col]),)
             for node in nodes:
                 yield cid, node
 
@@ -570,7 +555,7 @@ class Enclave:
             domain.check_range(lo, hi)
             if lo != hi:
                 raise ValueError("non-range column supports equality only")
-            nodes = (encode_int(lo),)
+            nodes = (equality_node(lo),)
         counter = self.counter
         if counter == 0:
             return SearchToken(())
@@ -731,10 +716,8 @@ class Host:
             round_number = cap.c - 1
             while round_number > 0 and not done:
                 first = max(1, round_number - _HEADER_BATCH + 1)
-                rounds = list(range(round_number, first - 1, -1))
-                states = [self._f2.eval_constrained(cap, j) for j in rounds]
-                if any(state is None for state in states):
-                    raise ValueError("state outside constrained capability")
+                rounds = range(round_number, first - 1, -1)
+                states = self._f2.eval_constrained_window(cap, first, round_number)
                 addresses = [block_mod.block_address(state) for state in states]
                 headers = store.get_many(addresses)
                 for j, state, address in zip(rounds, states, addresses):
@@ -861,7 +844,7 @@ class Client:
         self._registry = registry
 
     def query_equal(self, enclave: "Enclave", host: "Host",
-                    column: str, value: int) -> List[Dict[str, int]]:
+                    column: str, value: int | str) -> List[Dict[str, int | str]]:
         """等值查询：`WHERE column = value`（任务 3.5 建议接口）。"""
         return self.query_range(enclave, host, column, value, value)
 

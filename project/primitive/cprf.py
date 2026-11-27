@@ -56,8 +56,7 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 from .brc import BRCDomain, cover, _require_int
-from ._ggm import leaf as _native_leaf
-from ._ggm import leaves as _native_leaves
+from ._ggm import leaf as _native_leaf, leaves as _native_leaves, leaf_window
 
 
 # ============================================================
@@ -158,48 +157,12 @@ class GGMCPRF:
     # ========================================================
 
     def _derive_node_seed(self, key, target):
-        """
-        从 root seed 推导某个 BRC 节点的 seed。
-        """
-
-        lo = 0
-        hi = self.L - 1
-        seed = key
-
-        # Phase 1 报告 01:F2 实测：目标节点若完全落在树外（例如 BRCNode(-1,0)、
-        # (4,4) 在 L=4 时），原实现会在 HMAC 循环里**永不终止**（子进程 3s 强杀证明），
-        # 因为 while True 里既到不了目标、也从不触发 else 分支。
-        # 这里在进入循环前先把"目标是否为本树合法节点"判死（Phase 2 修复 D-02）。
-        if not (0 <= target.lo <= target.hi <= self.L - 1):
-            raise ValueError(
-                f"target node [{target.lo},{target.hi}] is not a valid node of "
-                f"domain [0,{self.L - 1}]"
-            )
-
-        while True:
-
-            if lo == target.lo and hi == target.hi:
-                return seed
-
-            mid = (lo + hi) // 2
-
-            left_seed, right_seed = self._expand(seed)
-
-            if target.hi <= mid:
-
-                seed = left_seed
-                hi = mid
-
-            elif target.lo > mid:
-
-                seed = right_seed
-                lo = mid + 1
-
-            else:
-                raise ValueError(
-                    "target is not a valid GGM tree node"
-                )
-
+        """An aligned subtree root is a leaf in the tree truncated at that depth."""
+        width = target.hi - target.lo + 1
+        if (not 0 <= target.lo <= target.hi < self.L or width & (width - 1)
+                or target.lo % width):
+            raise ValueError("target is not a valid GGM tree node")
+        return self._derive_leaf(key, 0, self.L // width - 1, target.lo // width)
 
     def _derive_leaf(self, seed, lo, hi, target):
         """Native GGM path; chunk unusually large domains without truncation."""
@@ -499,6 +462,37 @@ class GGMCPRF:
             node.hi,
             target
         )
+
+    def eval_window(self, ck, first, last):
+        """Evaluate a fully authorized interval, newest leaf first."""
+        if ck.domain_size != self.L:
+            raise ValueError("constrained key domain mismatch")
+        left = _require_int(first, "first") - 1
+        right = _require_int(last, "last") - 1
+        if not 0 <= left <= right < self.L:
+            raise ValueError("invalid GGM evaluation window")
+        states = []
+        pos = bisect_right(ck.starts, right) - 1
+        while pos >= 0:
+            node = ck.nodes[pos]
+            if not node.lo <= right <= node.hi:
+                break
+            lo = max(left, node.lo)
+            size = node.hi - node.lo + 1
+            if size & (size - 1):
+                raise ValueError("invalid GGM subtree")
+            depth = size.bit_length() - 1
+            if depth <= 64:
+                packed = leaf_window(node.seed, depth, lo - node.lo, right - lo + 1)
+                states.extend(packed[i:i + 32] for i in range(0, len(packed), 32))
+            else:
+                states.extend(self._derive_leaf(node.seed, node.lo, node.hi, target)
+                              for target in range(right, lo - 1, -1))
+            if lo == left:
+                return states
+            right = lo - 1
+            pos -= 1
+        raise ValueError("state outside constrained capability")
 
 
     # ========================================================

@@ -381,7 +381,8 @@ class PgBlockStore:
         """**批量读取**块（Phase 6.3）。
 
         把 N 次 `SELECT ... WHERE addr = %s` 压成 ⌈N/batch_size⌉ 次
-        `WHERE addr = ANY(%s)`，并在查询期把各批分给只读连接并行执行。
+        地址 JOIN，并在查询期把各批分给只读连接并行执行。
+        返回批内序号代替重复回传完整地址，随后用请求列表恢复键。
         **只读取被请求的地址**，不会全表加载
         （任务书禁止"为减少 SQL 次数而一次加载整个数据库"）。
 
@@ -392,21 +393,14 @@ class PgBlockStore:
         Returns:
             `{addr: block}`，缺失的地址不出现在结果里（与 `get()` 返回 None 等价）。
         """
-        seen: List[bytes] = []
-        _dedup = set()
-        for a in addresses:
-            if a not in _dedup:
-                _dedup.add(a)
-                seen.append(a)
-        out: Dict[bytes, bytes] = {}
+        seen = list(dict.fromkeys(addresses))
         chunks = [seen[i:i + batch_size] for i in range(0, len(seen), batch_size)]
         batches = self._b.fetchmany_parallel(
-            f"SELECT addr, block FROM {T_BLOCKS} WHERE addr = ANY(%s)",
+            f"SELECT q.pos, b.block FROM unnest(%s::bytea[]) WITH ORDINALITY q(addr,pos) "
+            f"JOIN {T_BLOCKS} b ON b.addr = q.addr",
             [(chunk,) for chunk in chunks])
-        for rows in batches:
-            for addr, blk in rows:
-                out[bytes(addr)] = bytes(blk)
-        return out
+        return {chunk[pos - 1]: bytes(block)
+                for chunk, rows in zip(chunks, batches) for pos, block in rows}
 
     def delete(self, address: bytes) -> bool:
         return self._b.execute(
@@ -506,14 +500,16 @@ class PgEMM:
         return None if row is None else bytes(row[0])
 
     def get_many(self, us: Iterable[bytes]) -> Dict[bytes, bytes]:
-        us = list(us)
+        us = list(dict.fromkeys(us))
         if not us:
             return {}
         chunks = [us[i:i + READ_CHUNK] for i in range(0, len(us), READ_CHUNK)]
         batches = self._b.fetchmany_parallel(
-            f"SELECT u, e FROM {T_EMM} WHERE u = ANY(%s)",
+            f"SELECT q.pos, b.e FROM unnest(%s::bytea[]) WITH ORDINALITY q(u,pos) "
+            f"JOIN {T_EMM} b ON b.u = q.u",
             [(chunk,) for chunk in chunks])
-        return {bytes(u): bytes(e) for rows in batches for u, e in rows}
+        return {chunk[pos - 1]: bytes(e)
+                for chunk, rows in zip(chunks, batches) for pos, e in rows}
 
     def __len__(self) -> int:
         row = self._b.fetchone(f"SELECT count(*) FROM {T_EMM}")

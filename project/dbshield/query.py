@@ -8,6 +8,30 @@ collections below belong to this query only and are discarded on return.
 from __future__ import annotations
 
 import itertools
+import re
+from decimal import Decimal, localcontext
+
+from .domain import TextDomain, encode_decimal
+
+
+_NUMBER = r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?'
+_IDENTIFIER = r'[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?'
+_STRING = r"'(?:[^']|'')*'"
+_SQL_TOKEN = re.compile(r'\s*(' + '|'.join((_IDENTIFIER, _NUMBER, _STRING, r'<=|>=|!=|<>|[(),*=<>;]')) + ')')
+
+
+def _scale(domains, ref):
+    return domains[bytes.fromhex(ref['table_id'])][ref['column']].scale if domains else 0
+
+
+def _check_arguments(domain, op, args):
+    if isinstance(domain, TextDomain) or (domain is None and any(isinstance(v, str) for v in args)):
+        if op not in ('=', '=='):
+            raise ValueError("text columns support equality only")
+        if domain is not None:
+            domain.check_value(args[0])
+    elif any(type(v) is not int for v in args):
+        raise TypeError("query values must match the declared column type")
 
 
 def canonical_capabilities(capabilities):
@@ -19,7 +43,8 @@ def canonical_capabilities(capabilities):
     return tuple(unique[key] for key in sorted(unique))
 
 
-def prepare(schemas, where=(), select=None, aggregates=None, group_by=(), joins=(), distinct=False):
+def prepare(schemas, where=(), select=None, aggregates=None, group_by=(), joins=(), distinct=False,
+            *, domains=None):
     """Client-side translation into F and basic queries (public schema only)."""
     schemas = list(schemas)
     by_name = {s.table_name: s for s in schemas}
@@ -51,10 +76,14 @@ def prepare(schemas, where=(), select=None, aggregates=None, group_by=(), joins=
                 raise ValueError("between requires two bounds")
         elif op not in ('=', '==', '!=', '<', '<=', '>', '>=') or len(args) != 1:
             raise ValueError("unsupported predicate")
-        if any(type(v) is not int for v in args):
-            raise TypeError("query values must be integers")
+        domain = domains[bytes.fromhex(ref['table_id'])][ref['column']] if domains else None
+        if domain is not None and domain.scale:
+            if any(isinstance(v, str) for v in args):
+                raise TypeError("decimal predicates require numeric literals")
+            args = [encode_decimal(v, domain.scale) for v in args]
+        _check_arguments(domain, op, args)
         predicates.append(dict(ref, op=op.lower(), args=args))
-    if select is None and len(schemas)>1:
+    if select is None and len(schemas)>1 and not aggregates:
         select=[s.table_name+'.'+c for s in schemas for c in s.columns]
     selections = None if select is None else [dict(reference(c), alias=c if isinstance(c,str) else c[1]) for c in select]
     aggregate_plan = []
@@ -88,6 +117,7 @@ def validate(plan, predicates, worlds):
     def ref(r):
         if r['table_id'] not in sources or r['column'] not in worlds[bytes.fromhex(r['table_id'])].schema.columns:
             raise ValueError("plan references a column outside its sources")
+        return worlds[bytes.fromhex(r['table_id'])].enclave._domain(r['column'])
 
     aliases = []
     for r in (plan['select'] or []) + plan['group_by']:
@@ -104,8 +134,11 @@ def validate(plan, predicates, worlds):
             for operand in (field['left'], field['right']):
                 if not isinstance(operand, dict) or set(operand) != {'table_id','column'}:
                     raise ValueError("multiplication requires two column references")
-                ref(operand)
-        elif field is not None: ref(field)
+                if isinstance(ref(operand), TextDomain):
+                    raise ValueError("SUM requires numeric operands")
+        elif field is not None:
+            if isinstance(ref(field), TextDomain) and a['op'] != 'count':
+                raise ValueError(f"{a['op'].upper()} requires a numeric column")
         elif a['op'] != 'count': raise ValueError("only Count accepts *")
         aliases.append(a['alias'])
     aliases += [r['alias'] for r in plan['group_by']]
@@ -116,13 +149,16 @@ def validate(plan, predicates, worlds):
         raise ValueError("use group_by for aggregate grouping columns")
     if plan['group_by'] and not plan['aggregates']:
         raise ValueError("group_by requires aggregate output")
-    for j in plan['joins']: ref(j['left']); ref(j['right'])
+    for j in plan['joins']:
+        if isinstance(ref(j['left']), TextDomain) != isinstance(ref(j['right']), TextDomain):
+            raise ValueError("text joins require two text columns")
     for p in predicates:
-        ref(p)
+        domain = ref(p)
         if p['op'] not in ('=','==','!=','<','<=','>','>=','between'):
             raise ValueError("invalid predicate operator")
-        if len(p['args']) != (2 if p['op']=='between' else 1) or any(type(v) is not int for v in p['args']):
+        if len(p['args']) != (2 if p['op']=='between' else 1):
             raise ValueError("invalid predicate values")
+        _check_arguments(domain, p['op'], p['args'])
     return sources
 
 
@@ -194,7 +230,7 @@ def query_ranges(basic_queries, worlds):
     return ranges
 
 
-def compute(plan, rows):
+def compute(plan, rows, domains=None):
     sources = plan['sources']
     if (len(sources) == 1 and not plan['joins'] and not plan['group_by'] and
             len(plan['aggregates']) == 1):
@@ -204,44 +240,107 @@ def compute(plan, rows):
             from primitive._ggm import sum_product_rows
             return {aggregate['alias']: sum_product_rows(
                 rows[sources[0]], field['left']['column'], field['right']['column'])}
-    def value(context, ref): return context[ref['table_id']][ref['column']]
-    contexts = []
-    for values in itertools.product(*(rows[t] for t in sources)):
-        context = dict(zip(sources,values))
-        if all(value(context,j['left']) == value(context,j['right']) for j in plan['joins']):
-            contexts.append(context)
+    single_table = len(sources) == 1 and not plan['joins']
+    if single_table:
+        contexts = rows[sources[0]]
+
+        def value(row, ref):
+            return row[ref['column']]
+    else:
+        def value(context, ref):
+            return context[ref['table_id']][ref['column']]
+
+        comparisons = []
+        for join in plan['joins']:
+            left, right = join['left'], join['right']
+            places = _scale(domains, left) - _scale(domains, right)
+            comparisons.append((left, right, (10**max(0, -places), 10**max(0, places)) if places else None))
+        products = (dict(zip(sources, values)) for values in itertools.product(*(rows[t] for t in sources)))
+        contexts = (c for c in products if all(
+            value(c, left) == value(c, right) if factors is None
+            else value(c, left)*factors[0] == value(c, right)*factors[1]
+            for left, right, factors in comparisons))
+
     if plan['aggregates']:
-        groups = {}
-        for context in contexts:
-            key = tuple(value(context,r) for r in plan['group_by'])
-            groups.setdefault(key,[]).append(context)
-        if not plan['group_by'] and not contexts: groups[()] = []
+        if plan['group_by']:
+            groups = {}
+            for context in contexts:
+                key = tuple(value(context, r) for r in plan['group_by'])
+                groups.setdefault(key, []).append(context)
+        else:
+            groups = {(): contexts if single_table else list(contexts)}
         output = []
         for key, group in groups.items():
             result = {r['alias']:v for r,v in zip(plan['group_by'],key)}
             for a in plan['aggregates']:
                 field = a['field']
-                if a['op'] == 'sum' and field.get('op') == 'mul':
+                op = a['op']
+                if op == 'count':
+                    result[a['alias']] = len(group)
+                    continue
+                if op == 'sum' and field.get('op') == 'mul':
                     result[a['alias']] = (sum(value(c,field['left']) * value(c,field['right'])
                                              for c in group) if group else None)
                     continue
-                values = [value(c,a['field']) for c in group] if a['field'] is not None else [1]*len(group)
-                op = a['op']
-                result[a['alias']] = (len(values) if op=='count' else None if not values else
-                    sum(values) if op=='sum' else sum(values)/len(values) if op=='avg' else
-                    min(values) if op=='min' else max(values))
+                values = (value(c, field) for c in group)
+                if op == 'avg' and group and _scale(domains, field):
+                    with localcontext() as ctx:
+                        ctx.prec = 28
+                        result[a['alias']] = str(Decimal(sum(values)) / len(group))
+                    continue
+                result[a['alias']] = (
+                    None if not group else sum(values) if op == 'sum'
+                    else sum(values)/len(group) if op == 'avg'
+                    else min(values) if op == 'min' else max(values)
+                )
             output.append(result)
         return output if plan['group_by'] else output[0]
     result = []
-    seen = set()
+    seen = set() if plan['distinct'] else None
     for context in contexts:
         if plan['select'] is None:
-            row = dict(context[sources[0]]) if len(sources)==1 else {
-                t+'.'+c:v for t,fields in context.items() for c,v in fields.items()}
+            if len(sources) == 1:
+                row = dict(context if single_table else context[sources[0]])
+            else:
+                row = {t+'.'+c: v for t, fields in context.items() for c, v in fields.items()}
         else:
             row = {r['alias']:value(context,r) for r in plan['select']}
-        key = tuple(row.items())
-        if not plan['distinct'] or key not in seen: result.append(row);seen.add(key)
+        if seen is not None:
+            key = tuple(row.items())
+            if key in seen:
+                continue
+            seen.add(key)
+        result.append(row)
+    return result
+
+
+def decode_decimals(plan, result, domains):
+    """Restore decimal units client-side; protocol results stay JSON-safe."""
+    if not domains:
+        return result
+    places = {r['alias']: _scale(domains, r) for r in plan['group_by']}
+    for aggregate in plan['aggregates']:
+        field = aggregate['field']
+        if aggregate['op'] == 'count':
+            continue
+        if field.get('op') == 'mul':
+            scale = _scale(domains, field['left']) + _scale(domains, field['right'])
+        else:
+            scale = _scale(domains, field)
+        places[aggregate['alias']] = scale
+    if plan['select'] is not None:
+        places.update({r['alias']: _scale(domains, r) for r in plan['select']})
+    elif not plan['aggregates']:
+        places.update({c: d.scale for c, d in domains[bytes.fromhex(plan['sources'][0])].items()})
+    decimal_fields = [(field, scale) for field, scale in places.items() if scale]
+    if not decimal_fields:
+        return result
+    for row in result if isinstance(result, list) else (result,):
+        for field, scale in decimal_fields:
+            number = row[field]
+            if number is not None:
+                sign, digits, exponent = Decimal(str(number)).as_tuple()
+                row[field] = Decimal((sign, digits, exponent-scale))
     return result
 
 
@@ -268,6 +367,11 @@ def execute(worlds, host, client_id, seq_u, plan, predicates, basic_queries):
     token = SearchToken(canonical_capabilities(caps))
     first.check_client_sequence(client_id,seq_u,operation='query')
     rows = {t:[] for t in sources}
+    targets = []
+    for t in sources:
+        enclave = worlds[bytes.fromhex(t)].enclave
+        targets.append((enclave._decrypt_row, enclave._validate_record,
+                        tuple(p for p in predicates if p['table_id'] == t), rows[t]))
     from contextlib import closing
     seen = set()
     with closing(host.search_pages(token)) as pages:
@@ -277,19 +381,20 @@ def execute(worlds, host, client_id, seq_u, plan, predicates, basic_queries):
                 if key in seen: continue
                 seen.add(key)
                 envelope = payloads[entry.rtk]
-                located = False
-                for t in sources:
-                    enclave = worlds[bytes.fromhex(t)].enclave
+                for decrypt, validate_row, filters, matched in targets:
                     try:
-                        row = enclave._decrypt_row(envelope,expected_rid=entry.rid)
-                        enclave._validate_record(row)
+                        row = decrypt(envelope,expected_rid=entry.rid)
+                        validate_row(row)
                     except (ValueError,TypeError,InvalidTag):
                         continue
-                    located = True
-                    if all(matches(row,p) for p in predicates if p['table_id']==t): rows[t].append(row)
+                    if all(matches(row,p) for p in filters): matched.append(row)
                     break
-                if not located: raise ValueError("candidate does not bind to any requested table")
-    result = compute(plan,rows)
+                else:
+                    raise ValueError("candidate does not bind to any requested table")
+    needs_scales = plan['joins'] or any(a['op'] == 'avg' for a in plan['aggregates'])
+    domains = {bytes.fromhex(t): worlds[bytes.fromhex(t)].enclave.domains
+               for t in sources} if needs_scales else None
+    result = compute(plan,rows,domains)
     return result
 
 
@@ -302,21 +407,20 @@ def attach_f(plan, predicates, schema_by_id, f_values):
     return [dict(q,f=f_values[q['table_id']]) for q in basic]
 
 
-def parse_sql(sql, schemas):
+def parse_sql(sql, schemas, *, domains=None):
     """Parse a SELECT subset, without executing SQL or accepting user code.
 
     Tables/columns are unquoted identifiers, no aliases for table names. WHERE
-    is a conjunction of integer comparisons/BETWEEN. Equijoins and aggregates
+    is a conjunction of numeric comparisons/BETWEEN or text equalities. Equijoins and aggregates
     are supported. Unsupported syntax is rejected in full, never approximated.
     """
-    import re
     if not isinstance(sql,str): raise TypeError('SQL must be text')
-    pattern=r'\s*([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?|-?\d+|<=|>=|!=|<>|[(),*=<>;])'
+    sql = sql.rstrip()
     tokens=[];position=0
-    while position<len(sql.rstrip()):
-        match=re.match(pattern,sql[position:])
+    while position<len(sql):
+        match=_SQL_TOKEN.match(sql,position)
         if match is None: raise ValueError('unsupported SQL token')
-        tokens.append(match[1]);position+=match.end()
+        tokens.append(match[1]);position=match.end()
     if tokens and tokens[-1]==';': tokens.pop()
     cursor=0
     def peek(): return tokens[cursor].upper() if cursor<len(tokens) else None
@@ -328,13 +432,15 @@ def parse_sql(sql, schemas):
         if take().upper()!=token: raise ValueError('expected SQL '+token)
     def identifier():
         token=take()
-        if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?',token):
+        if not re.fullmatch(_IDENTIFIER,token):
             raise ValueError('expected an identifier')
         return token
-    def integer():
+    def literal():
         token=take()
-        if not re.fullmatch(r'-?\d+',token): raise ValueError('expected an integer literal')
-        return int(token)
+        if token.startswith("'"):
+            return token[1:-1].replace("''", "'")
+        if not re.fullmatch(_NUMBER,token): raise ValueError('expected a numeric or quoted text literal')
+        return int(token) if re.fullmatch(r'[+-]?\d+',token) else Decimal(token)
     need('SELECT')
     distinct=False
     if peek()=='DISTINCT':take();distinct=True
@@ -378,9 +484,9 @@ def parse_sql(sql, schemas):
         while True:
             column=identifier();op=take().lower()
             if op=='between':
-                lo=integer();need('AND');hi=integer();where.append((column,op,lo,hi))
+                lo=literal();need('AND');hi=literal();where.append((column,op,lo,hi))
             else:
-                where.append((column,'!=' if op=='<>' else op,integer()))
+                where.append((column,'!=' if op=='<>' else op,literal()))
             if peek()!='AND':break
             take()
     groups=[]
@@ -397,7 +503,8 @@ def parse_sql(sql, schemas):
         raise ValueError('unaggregated SELECT columns must match GROUP BY')
     if groups and not aggregates: raise ValueError('GROUP BY requires aggregate output')
     plan,predicates=prepare([by_name[n] for n in names],where,
-        None if star or aggregates else [c for c,_ in selection],aggregates,groups,joins,distinct)
+        None if star or aggregates else [c for c,_ in selection],aggregates,groups,joins,distinct,
+        domains=domains)
     if plan['select'] is not None and not star:
         for ref,(_,alias) in zip(plan['select'],selection):ref['alias']=alias
     alias_by_column=dict(selection)

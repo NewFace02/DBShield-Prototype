@@ -1,10 +1,12 @@
 """Table templates and input adapters; no cryptographic protocol changes."""
+from collections.abc import Mapping
 import csv
+from decimal import Decimal
 import json
 from pathlib import Path
 import re
 
-from dbshield.domain import AttributeDomain
+from dbshield.domain import AttributeDomain, TextDomain, encode_decimal
 from dbshield.roles import Schema
 from .rows import ROW_COLUMN, reference_domains, reference_schema
 from .schema import validate_metadata
@@ -32,18 +34,35 @@ def parse_template(document):
             raise ValueError('duplicate table name: ' + name)
         columns = {}
         for column in table['columns']:
-            if (set(column) - {'index'} != required_column_fields
-                    or column['type'] != 'integer'):
-                raise ValueError('columns require name, type=integer, min and max; index is optional')
             col = _name(column['name'])
             if col in columns:
                 raise ValueError('duplicate column: ' + col)
+            if column['type'] == 'text':
+                if set(column) - {'index'} != {'name', 'type', 'max_bytes'}:
+                    raise ValueError(f'{col}: text columns require name, type and max_bytes')
+                if column.get('index', 'equality') != 'equality':
+                    raise ValueError(f'{col}: text columns support equality only')
+                columns[col] = TextDomain(col, column['max_bytes'])
+                continue
+            if set(column) - {'index', 'scale'} != required_column_fields:
+                raise ValueError('numeric columns require name, type, min and max; index is optional')
             index = column.get('index', 'range')
             if index not in ('range', 'equality'):
                 raise ValueError(f'{col}: index must be range or equality')
-            columns[col] = AttributeDomain(col, column['min'], column['max'], indexed=index == 'range')
+            lo, hi = column['min'], column['max']
+            scale = 0
+            if column['type'] == 'decimal':
+                scale = column.get('scale')
+                if type(scale) is not int or not 1 <= scale <= 18:
+                    raise ValueError(f'{col}: decimal columns require scale in 1..18')
+                lo, hi = encode_decimal(lo, scale), encode_decimal(hi, scale)
+            elif column['type'] != 'integer' or 'scale' in column:
+                raise ValueError(f'{col}: type must be integer or decimal; scale applies to decimal only')
+            columns[col] = AttributeDomain(col, lo, hi, indexed=index == 'range', scale=scale)
         pk = table['primary_key']
-        if pk not in columns or (columns[pk].lo, columns[pk].hi) != (0, (1 << 32)-1):
+        primary = columns.get(pk)
+        if (not isinstance(primary, AttributeDomain) or primary.scale
+                or (primary.lo, primary.hi) != (0, (1 << 32)-1)):
             raise ValueError('primary key must declare the uint32 integer domain 0..4294967295')
         schema = reference_schema(Schema(name, tuple(columns), pk))
         schemas[name] = schema
@@ -60,7 +79,7 @@ def parse_template(document):
 
 
 def csv_batches(source, schema, domains, batch_size=128):
-    """Decode bounded batches. No coercion of decimals/nulls or retained answers."""
+    """Decode bounded batches using each column's declared type."""
     if type(batch_size) is not int or batch_size <= 0:
         raise ValueError('batch size must be positive')
     declared = {c: d for c, d in domains.items() if c != ROW_COLUMN}
@@ -68,12 +87,15 @@ def csv_batches(source, schema, domains, batch_size=128):
     if (reader.fieldnames is None or len(reader.fieldnames) != len(set(reader.fieldnames))
             or set(reader.fieldnames) != set(declared)):
         raise ValueError('CSV header must contain each declared column exactly once')
+    readers = {c: str if isinstance(d, TextDomain) else
+               (lambda text, scale=d.scale: encode_decimal(text, scale)) if d.scale else _csv_integer
+               for c, d in declared.items()}
     batch = []
     for row in reader:
         try:
-            if None in row or any(v is None or not re.fullmatch(r'[+-]?[0-9]+', v) for v in row.values()):
-                raise ValueError('expected integer cells and the declared number of columns')
-            record = validate_metadata({c: int(v) for c, v in row.items()}, declared)
+            if None in row or None in row.values():
+                raise ValueError('expected the declared number of columns')
+            record = validate_metadata({c: readers[c](v) for c, v in row.items()}, declared)
         except (ValueError, TypeError) as exc:
             raise ValueError(f'CSV line {reader.line_num}: {exc}') from exc
         batch.append((record, ()))
@@ -84,9 +106,24 @@ def csv_batches(source, schema, domains, batch_size=128):
         yield batch
 
 
+def _csv_integer(text):
+    if not re.fullmatch(r'[+-]?[0-9]+', text):
+        raise ValueError('expected an integer cell')
+    return int(text)
+
+
 def file_record(metadata, files, domains, base_dir=Path('.')):
     """Validate searchable metadata and local files, without interpreting bytes."""
-    record = validate_metadata(metadata, {c: d for c, d in domains.items() if c != ROW_COLUMN})
+    declared = {c: d for c, d in domains.items() if c != ROW_COLUMN}
+    if isinstance(metadata, Mapping) and any(d.scale for d in declared.values()):
+        metadata = dict(metadata)
+        for c, d in declared.items():
+            if d.scale and c in metadata:
+                try:
+                    metadata[c] = encode_decimal(metadata[c], d.scale)
+                except (ValueError, TypeError) as exc:
+                    raise ValueError(f'{c}: {exc}') from exc
+    record = validate_metadata(metadata, declared)
     if not isinstance(files, (list, tuple)):
         raise ValueError('files must be a list of paths')
     paths = []
@@ -109,7 +146,7 @@ def jsonl_batches(source, domains, batch_size=128, *, base_dir=Path('.')):
         if not line.strip():
             continue
         try:
-            item = json.loads(line)
+            item = json.loads(line, parse_float=Decimal)
             if (not isinstance(item, dict) or 'metadata' not in item
                     or set(item) - {'metadata', 'files'}):
                 raise ValueError('each record requires metadata and optional files')

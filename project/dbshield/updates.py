@@ -7,6 +7,7 @@ from typing import Dict, Mapping
 
 # 信封版本前缀。更改载荷格式必须同时改它，便于将来识别旧格式。
 ENVELOPE_MAGIC = b"DS4"
+TEXT_ENVELOPE_MAGIC = b"DS5"
 
 @dataclass(frozen=True)
 class HostUpdate:
@@ -20,7 +21,7 @@ class HostUpdate:
 class RowContent:
     """**可信侧**行内容：行 Token + 明文字段。绝不离开 Enclave/Client 可信域。"""
     row_token: bytes
-    fields: Dict[str, int]
+    fields: Dict[str, int | str]
 
     def __post_init__(self) -> None:
         if not isinstance(self.row_token, bytes) or not self.row_token:
@@ -30,8 +31,8 @@ class RowContent:
         for k, v in self.fields.items():
             if not isinstance(k, str):
                 raise TypeError("field names must be str")
-            if isinstance(v, bool) or not isinstance(v, int):
-                raise TypeError(f"field {k!r} must be int, got {type(v).__name__}")
+            if isinstance(v, bool) or not isinstance(v, (int, str)):
+                raise TypeError(f"field {k!r} must be int or str, got {type(v).__name__}")
 
 
 @dataclass(frozen=True)

@@ -1,8 +1,9 @@
 """Test-only private PostgreSQL and aggregate wall-time instrumentation."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import wraps
 from pathlib import Path
-import os
+from getpass import getuser
+import shlex
 import subprocess
 import tempfile
 import threading
@@ -10,25 +11,35 @@ import time
 
 
 @contextmanager
-def private_postgres(prefix='dbshield-multi-', root=None):
-    # Keep stopped encrypted state for inspection, as the other scale drivers do.
-    # root=... reuses a persistent cluster so a checkpoint can be resumed later.
-    root = Path(root) if root else Path(tempfile.mkdtemp(prefix=prefix, dir='/tmp'))
-    root.mkdir(parents=True, exist_ok=True)
+def private_postgres(prefix='dbshield-multi-', root=None, *, state_dir=None):
+    from psycopg2.extensions import make_dsn
+
+    if root is None:
+        if state_dir is not None:
+            state_dir = Path(state_dir).expanduser().resolve()
+            state_dir.mkdir(parents=True, exist_ok=True)
+        root = Path(tempfile.mkdtemp(prefix=prefix, dir=state_dir))
+        sockets = tempfile.TemporaryDirectory(prefix='dbshield-pg-', dir='/tmp')
+    else:
+        # Existing callers reconnect to a persistent cluster using its root socket.
+        root = Path(root).expanduser().resolve()
+        root.mkdir(parents=True, exist_ok=True)
+        sockets = nullcontext(root)
     binary = Path(subprocess.check_output(['pg_config', '--bindir'], text=True).strip())
     cluster = root / 'pgdata'
-    if not cluster.exists():
-        with (root/'pg-init.log').open('w') as log:
-            subprocess.run([str(binary/'initdb'), '-D', str(cluster), '--auth-local=peer',
-                            '--auth-host=reject', '--no-locale'], check=True, stdout=log, stderr=subprocess.STDOUT)
-    subprocess.run([str(binary/'pg_ctl'), '-D', str(cluster), '-l', str(root/'postgres.log'),
-                    '-o', f"-k {root} -p 55432 -c listen_addresses=''", '-w', 'start'],
-                   check=True, stdout=subprocess.DEVNULL)
-    try:
-        yield root, f'host={root} port=55432 dbname=postgres user={os.environ.get("USER", "lenovo")}'
-    finally:
-        subprocess.run([str(binary/'pg_ctl'), '-D', str(cluster), '-m', 'fast', '-w', 'stop'],
+    with sockets as socket_dir:
+        if not cluster.exists():
+            with (root/'pg-init.log').open('w') as log:
+                subprocess.run([str(binary/'initdb'), '-D', str(cluster), '--auth-local=peer',
+                                '--auth-host=reject', '--no-locale'], check=True, stdout=log, stderr=subprocess.STDOUT)
+        ctl = [str(binary/'pg_ctl'), '-D', str(cluster)]
+        subprocess.run(ctl + ['-l', str(root/'postgres.log'),
+                       '-o', f"-k {shlex.quote(str(socket_dir))} -p 55432 -c listen_addresses=''", '-w', 'start'],
                        check=True, stdout=subprocess.DEVNULL)
+        try:
+            yield root, make_dsn(host=str(socket_dir), port=55432, dbname='postgres', user=getuser())
+        finally:
+            subprocess.run(ctl + ['-m', 'fast', '-w', 'stop'], check=True, stdout=subprocess.DEVNULL)
 
 
 class Timings:

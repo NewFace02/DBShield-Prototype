@@ -22,19 +22,45 @@
 
 精确计时和校验值见[测量记录](measurements.json)。
 
-## 重现测试
+## 准备测试输入
 
-在 Linux 上安装 `requirements-integration.txt`，按[运行说明](../../docs/GRAMINE_RUNTIME.md)编译 `_ggm`。TPC-H 输入由 [DBGEN](https://github.com/databricks/tpch-dbgen) 的提交 `6985da461c641fd0d255b214f2d693f1bf08bc33` 生成；65,536 行取 SF=0.1 的前 65,536 条不同 LINEITEM，百万行用 SF=1。测试与 `manage.py init` 共用 [LINEITEM 模板](../templates/lineitem.json)。
+在项目根目录运行所需的数据准备命令。已有输入时，把测试的 `--data-dir` 或 `--source` 改成实际目录即可。
+
+### TPC-H LINEITEM
+
+65,536 行取 SF=0.1 的前 65,536 条 LINEITEM，百万行取 SF=1 的前 100 万条。两种规模都使用项目的 [LINEITEM 模板](../templates/lineitem.json)。以下命令用固定版本的 [DBGEN](https://github.com/databricks/tpch-dbgen) 生成输入。
 
 ```bash
-git clone https://github.com/databricks/tpch-dbgen.git /tmp/tpch-dbgen
-cd /tmp/tpch-dbgen
-git checkout 6985da461c641fd0d255b214f2d693f1bf08bc33
-make MACHINE=LINUX DATABASE=ORACLE WORKLOAD=TPCH
-./dbgen -s 0.1 -T L -f
-cd /path/to/DBShield-Prototype
-python -B tests/multiuser_perf.py --data-dir /tmp/tpch-dbgen --output logs/q6 --restart
-python -B tests/lake_images_perf.py --output logs/images-4096
+bench_input="$HOME/dbshield-bench-input"
+dbgen_dir="$bench_input/dbgen"
+mkdir -p "$bench_input"
+git clone https://github.com/databricks/tpch-dbgen.git "$dbgen_dir"
+git -C "$dbgen_dir" checkout 6985da461c641fd0d255b214f2d693f1bf08bc33
+make -C "$dbgen_dir" MACHINE=LINUX DATABASE=ORACLE WORKLOAD=TPCH
+
+for scale in 0.1 1
+do
+  data_dir="$bench_input/tpch-$scale"
+  mkdir -p "$data_dir"
+  (cd "$data_dir" && cp "$dbgen_dir/dists.dss" . && "$dbgen_dir/dbgen" -s "$scale" -T L)
+done
 ```
+
+### 图片
+
+图片目录应包含 `manifest.json` 与 `originals/`。已有完整的 `benchmarks/data/images` 时可以直接使用。新环境可按清单中的来源和归档校验值准备 Oxford Flowers 原图。[图片清单](../data/images/manifest.json)
+
+```bash
+image_dir="$HOME/dbshield-bench-input/images"
+archive="$image_dir/102flowers.tgz"
+mkdir -p "$image_dir/originals"
+cp benchmarks/data/images/manifest.json "$image_dir/"
+curl -fL https://www.robots.ox.ac.uk/~vgg/data/flowers/102/102flowers.tgz -o "$archive" &&
+  printf '%s  %s\n' 2d01ecc807db462958cfe3d92f57a8c252b4abd240eb955770201e45f783b246 "$archive" |
+  sha256sum -c - &&
+  tar -xzf "$archive" -C "$image_dir/originals" --strip-components=1 --wildcards 'jpg/*.jpg'
+```
+
+准备好输入后，按项目 README 里的[性能测试命令](../../README.md#1-运行性能测试)启动。结果文件中的 `state_directory` 记录本轮实际状态路径。
 
 测试入口均使用 Lake 流水线，默认 batch=128；`--records`、`--batch` 可调整规模和批大小。Q6 筛选 1994 年发货、5%～7% 折扣、数量小于 24，Enclave 计算 `SUM(价格×折扣)`；价格以分计、折扣以整数百分数计，结果除以 10,000。明文 SQLite 单独核对结果。Lake 单件上传和取回、重启验证在 Q6 计时之外；测试不清空系统缓存，也不代表完整 TPC-H 套件性能。

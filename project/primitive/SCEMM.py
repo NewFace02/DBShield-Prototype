@@ -24,21 +24,17 @@ def _xor_stream(data: bytes, seed: bytes) -> bytes:
 
 
 def _encode_payload(value: bytes, op: str) -> bytes:
-    """固定地将 (v, op) 编码为 len(v)||v||op，避免 pickle 参与密码协议。"""
+    """Encode v||op; the stored value boundary and one-byte op delimit v."""
     if op not in VALID_OPS:
         raise ValueError("op must be 'add' or 'del'")
     op_byte = OP_ADD if op == "add" else OP_DEL
-    return len(value).to_bytes(8, "big") + value + op_byte
+    return value + op_byte
 
 
 def _decode_payload(payload: bytes) -> Tuple[bytes, str]:
-    if len(payload) < 9:
+    if not payload:
         raise ValueError("invalid SCEMM payload: too short")
-    value_len = int.from_bytes(payload[:8], "big")
-    expected_len = 8 + value_len + 1
-    if len(payload) != expected_len:
-        raise ValueError("invalid SCEMM payload length")
-    value = payload[8 : 8 + value_len]
+    value = payload[:-1]
     op_byte = payload[-1:]
     if op_byte == OP_ADD:
         op = "add"

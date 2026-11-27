@@ -398,8 +398,7 @@ class Lake(ReferenceFlow):
                 "table_name": d.schema.table_name,
                 # 【Phase 8.1/A3】多客户端表可能没有 ocean 的 timestamp_s 列；
             # 这里不再硬编码该列，缺失时记 0（仅用于 manifest 描述）。
-            "ts_origin": (d.domains["timestamp_s"].lo
-                          if "timestamp_s" in d.domains else 0),
+                "ts_origin": getattr(d.domains.get("timestamp_s"), "lo", 0),
                 "pg_namespace": d.pg_namespace,
                 "domains": {c:persist._ser_domain(v) for c,v in d.domains.items()},
             } for d in self.datasets.values() if d.client is not None],

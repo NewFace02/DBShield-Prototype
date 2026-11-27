@@ -2,6 +2,7 @@
 """Manager CLI: initialize, import, query and download through Gramine."""
 import argparse
 from contextlib import ExitStack, closing
+from decimal import Decimal
 import fcntl
 import getpass
 import json
@@ -82,7 +83,7 @@ class StopRequest:
 
 def input_batches(args, schema, domains, recipients):
     if args.metadata:
-        metadata = json.loads(args.metadata.read_text(encoding='utf-8-sig'))
+        metadata = json.loads(args.metadata.read_text(encoding='utf-8-sig'), parse_float=Decimal)
         record, paths = file_record(metadata, args.sealed_file or args.file, domains)
         files = [SealedAttachment(path, recipients) for path in paths] if args.sealed_file else paths
         yield [(record, files)]
@@ -100,7 +101,7 @@ def run_operation(args, runtime, schemas, domains, password, stop):
     stop.check()
     client = runtime.client(args.client)
     if args.command == 'query':
-        return client.query_sql(args.sql)
+        return client.query_sql(args.sql, domains=domains)
 
     schema = schemas[args.table]
     client._resolve(schema)
@@ -144,7 +145,7 @@ def run_database(args, password, stop):
     if args.command == 'init':
         if config_path.exists() or saved.exists():
             raise ValueError('database already exists; templates are immutable after Setup')
-        config = dict(template=json.loads(args.template.read_text(encoding='utf-8-sig')),
+        config = dict(template=json.loads(args.template.read_text(encoding='utf-8-sig'), parse_float=str),
                       namespace=args.pg_namespace)
     else:
         config = _unseal(config_path, password, AAD)
@@ -184,7 +185,7 @@ def main():
         result = run_database(args, password, stop)
         print(SAVED, file=sys.stderr, flush=True)
         if result is not None:
-            print(json.dumps(result, ensure_ascii=False))
+            print(json.dumps(result, ensure_ascii=False, default=str))
         stop.check()
 
 

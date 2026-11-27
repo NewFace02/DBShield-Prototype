@@ -32,10 +32,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Tuple
+from typing import Dict, Iterable, List, Tuple, Union
 
 from primitive import crypto
 from primitive.cprf import ConstrainedKey, GGMCPRF
+from primitive.sme import ECPoint
 
 from .codec import encode_id, encode_int
 
@@ -359,23 +360,21 @@ class F2:
             raise TypeError("eta must be non-empty bytes")
         if not 0 <= f_T < ZP_PRIME:
             raise ValueError("f_T must belong to Z_p")
-        from primitive.sme import scalar_to_point
-        return self.node_key_from_point(K1, scalar_to_point(f_T), eta)
+        return self.node_key_from_point(K1, ECPoint.from_scalar(f_T), eta)
 
-    def node_key_from_point(self, K1: bytes, f_point: bytes, eta: bytes) -> bytes:
+    def node_key_from_point(self, K1: bytes, f_point: Union[bytes, ECPoint], eta: bytes) -> bytes:
         """Evaluate the same F on the SME-recovered [f], without a discrete log.
 
         Concrete F(K,(z,eta)) = PRF(K, canonical([z]), encode(eta)).
         The scalar-to-point map is injective on Z_p. Query still carries scalar
         f; P1 obtains [f] from SME. No expected-f table or new wire witness.
         """
-        from primitive.sme import validate_point
         if not isinstance(K1, bytes) or len(K1) != 32:
             raise ValueError("K1 must be 32 bytes")
         if not isinstance(eta, bytes) or not eta:
             raise TypeError("eta must be non-empty bytes")
-        canonical = validate_point(f_point, allow_identity=True)
-        return crypto.prf(K1, canonical, eta, out_len=32)
+        point = f_point if isinstance(f_point, ECPoint) else ECPoint.from_bytes(f_point)
+        return crypto.prf(K1, point.to_bytes(), eta, out_len=32)
 
     # ---- st^eta_c = F2(k^eta, c)（论文 Alg 2 l.32） ----
     def state(self, k_eta: bytes, c: int) -> bytes:
@@ -427,6 +426,21 @@ class F2:
         未授权（j 超出 `{1..cap.c}`）时返回 `None` —— 调用方必须据此拒绝，
         不得把 `None` 当作合法状态。
         """
+        self._check_capability(cap)
+        if not isinstance(c, int) or isinstance(c, bool):
+            raise TypeError("c must be int")
+        if not 1 <= c <= self._L:
+            return None
+        return self._prf.eval(cap.ck, c)
+
+    def eval_constrained_window(self, cap: F2PrefixCapability, first: int, last: int) -> List[bytes]:
+        """Return the same states as Eval(last), ..., Eval(first), within the capability."""
+        self._check_capability(cap)
+        if last > cap.c:
+            raise ValueError("state outside constrained capability")
+        return self._prf.eval_window(cap.ck, first, last)
+
+    def _check_capability(self, cap: F2PrefixCapability) -> None:
         if not isinstance(cap, F2PrefixCapability) or cap._instance_token != id(self):
             raise TableNotAuthorized(
                 "F2 capability was not issued by this F2 instance "
@@ -434,11 +448,6 @@ class F2:
             )
         if cap.domain_size != self._L:
             raise ValueError("capability domain size mismatch")
-        if not isinstance(c, int) or isinstance(c, bool):
-            raise TypeError("c must be int")
-        if not 1 <= c <= self._L:
-            return None
-        return self._prf.eval(cap.ck, c)
 
     # ---- 校验 ----
     def _check_k_eta(self, k_eta: bytes) -> None:

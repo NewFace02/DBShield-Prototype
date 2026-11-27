@@ -11,7 +11,7 @@ DBShield 的 BRC 索引只支持**整数域**，且 `AttributeDomain` 要求
     * 不同平台的浮点表示可能不一致；
     * 论文与实现都没有定义浮点索引的密码学语义。
 
-因此本模块规定：**所有被索引的属性必须是"按固定单位与精度的整数"**，
+因此预置海洋观测模板将数值属性表示为**按固定单位与精度的整数**，
 并在**数据摄入边界**做严格校验（越界即拒绝，绝不隐式截断/四舍五入）。
 
 ================================================================================
@@ -32,14 +32,14 @@ DBShield 的 BRC 索引只支持**整数域**，且 `AttributeDomain` 要求
 本模块**只做**"业务整数 <-> Schema/域"的适配，**不触碰**任何密码学派生。
 `dataset_id` / `table_id` / `encode_id` 全部复用 `dbshield.codec`。
 
-**不使用浮点、不使用字符串索引**（任务书明确允许暂不实现）。
+其他表模板可声明定点小数和字符串等值列，见 docs/TABLE_INPUT.md。
 """
 
 from __future__ import annotations
 
 from typing import Any, Dict, Mapping, Tuple
 
-from dbshield.domain import AttributeDomain, OutOfDomainError
+from dbshield.domain import AttributeDomain, TextDomain
 from dbshield.roles import Schema
 
 #: 时间戳起点的默认值（2023-11-14T22:13:20Z），窗口 2^26 秒 ≈ 2.1 年。
@@ -119,19 +119,8 @@ _ALLOWED_KEYS = frozenset(OCEAN_COLUMNS)
 
 
 def validate_metadata(metadata: Mapping[str, Any],
-                      domains: Mapping[str, AttributeDomain]) -> Dict[str, int]:
-    """**严格**校验并规范化一条海洋观测元数据。
-
-    规则（全部 fail-closed，绝不隐式转换）：
-        * 必须是 `Mapping`；
-        * 键集合必须**恰好**等于 Schema 列集合（缺/多都拒绝）；
-        * 每个值必须是 `int`，且**拒绝 `bool`**（`True` 不是 1）；
-        * **拒绝 `float`** —— 浮点必须先由调用方显式转成定点整数；
-        * 值必须落在该属性的域内（越界即拒绝，不截断）。
-
-    Returns:
-        规范化后的 `{列名: int}`（可直接交给 DBShield）。
-    """
+                      domains: Mapping[str, AttributeDomain | TextDomain]) -> Dict[str, int | str]:
+    """Check that each encoded input field conforms to its declared domain."""
     if not isinstance(metadata, Mapping):
         raise MetadataError(
             f"metadata must be a Mapping, got {type(metadata).__name__}")
@@ -149,26 +138,12 @@ def validate_metadata(metadata: Mapping[str, Any],
             f"metadata has unknown fields: {sorted(unknown)} "
             f"(allowed: {sorted(_allowed)})")
 
-    out: Dict[str, int] = {}
-    for col in domains:
-        value = metadata[col]
-        if isinstance(value, bool):
-            raise MetadataError(
-                f"field {col!r}: bool is not accepted as an integer value")
-        if isinstance(value, float):
-            raise MetadataError(
-                f"field {col!r}: float is NOT accepted; convert to a fixed-point "
-                "integer explicitly (see FIELD_SPECS for the unit/precision) — "
-                "implicit float->int conversion would silently lose precision")
-        if not isinstance(value, int):
-            raise MetadataError(
-                f"field {col!r}: expected int, got {type(value).__name__}")
-        dom = domains[col]
+    out = {}
+    for col, dom in domains.items():
         try:
-            dom.check_value(value)
-        except OutOfDomainError as exc:
+            out[col] = dom.check_value(metadata[col])
+        except (TypeError, ValueError) as exc:
             raise MetadataError(f"field {col!r}: {exc}") from exc
-        out[col] = value
     return out
 
 

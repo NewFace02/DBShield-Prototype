@@ -23,7 +23,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from decimal import Decimal, InvalidOperation
+from functools import cached_property
+from typing import ClassVar, Dict, Tuple
 
 from primitive.brc import BRCDomain, BRCNode, cover, path
 from primitive.brc import _require_int
@@ -31,6 +33,34 @@ from primitive.brc import _require_int
 
 class OutOfDomainError(ValueError):
     """值或区间超出该属性声明的域。"""
+
+
+def encode_decimal(value, scale: int) -> int:
+    """Encode a finite decimal on a fixed grid, with no rounding."""
+    if type(value) not in (int, float, str, Decimal):
+        raise TypeError("expected a decimal number")
+    try:
+        number = value if type(value) is Decimal else Decimal(str(value))
+    except InvalidOperation as exc:
+        raise ValueError("invalid decimal number") from exc
+    if not number.is_finite():
+        raise ValueError("decimal value must be finite")
+    if not number:
+        return 0
+    sign, digits, exponent = number.as_tuple()
+    shift = exponent + scale
+    if shift < 0:
+        if any(digits[shift:]):
+            raise ValueError(f"value has more than {scale} decimal places")
+        digits, shift = digits[:shift], 0
+    if len(digits) + shift > 19:
+        raise ValueError("encoded decimal exceeds signed int64")
+    result = int("".join(map(str, digits))) * 10**shift
+    if sign:
+        result = -result
+    if not -(1 << 63) <= result < (1 << 63):
+        raise ValueError("encoded decimal exceeds signed int64")
+    return result
 
 
 @dataclass(frozen=True)
@@ -46,6 +76,7 @@ class AttributeDomain:
     lo: int
     hi: int
     indexed: bool = True
+    scale: int = 0
 
     def __post_init__(self) -> None:
         if not isinstance(self.column, str) or not self.column:
@@ -54,19 +85,22 @@ class AttributeDomain:
         _require_int(self.hi, "domain hi")
         if self.lo > self.hi:
             raise ValueError(f"invalid domain [{self.lo},{self.hi}]")
+        if type(self.scale) is not int or not 0 <= self.scale <= 18:
+            raise ValueError("decimal scale must be an integer in 0..18")
+        if self.scale and not -(1 << 63) <= self.lo <= self.hi < (1 << 63):
+            raise ValueError("encoded decimal bounds must fit signed int64")
         size = self.hi - self.lo + 1
-        if size & (size - 1):
+        if not self.scale and size & (size - 1):
             raise ValueError(
                 f"attribute {self.column!r} domain size {size} is not a power of two; "
                 "primitive/brc.py requires a power-of-two domain (paper is silent here, "
                 "so this is an engineering constraint of Phase 3)"
             )
 
-    # ---- BRC 映射（每次构造，避免被外部修改） ----
-    @property
+    @cached_property
     def brc_domain(self) -> BRCDomain:
-        """对应的 BRC 域。**注意**：BRC 内部用 0-based 下标，与属性值有偏移。"""
-        return BRCDomain(0, self.size - 1)
+        """Cache the immutable BRC domain, padding decimal domains only."""
+        return BRCDomain(0, (1 << (self.size - 1).bit_length()) - 1)
 
     @property
     def size(self) -> int:
@@ -112,12 +146,43 @@ class AttributeDomain:
     def cover(self, left: int, right: int) -> Tuple[BRCNode, ...]:
         """`BRC.Cover(D, [left,right])`（任务 3.1.4）。返回精确覆盖的节点集合。"""
         l, r = self.check_range(left, right)
-        return cover(self.brc_domain, self.to_index(l), self.to_index(r))
+        return cover(self.brc_domain, l - self.lo, r - self.lo)
 
     def describe(self) -> Dict[str, object]:
         return {"column": self.column, "domain": [self.lo, self.hi],
                 "size": self.size, "indexed": self.indexed,
-                "brc_domain": [0, self.size - 1]}
+                "brc_domain": [0, self.brc_domain.hi]}
+
+
+@dataclass(frozen=True)
+class TextDomain:
+    """Exact, case-sensitive UTF-8 equality over bounded strings."""
+
+    column: str
+    max_bytes: int
+    indexed: ClassVar[bool] = False
+    scale: ClassVar[int] = 0
+
+    def __post_init__(self):
+        if not isinstance(self.column, str) or not self.column:
+            raise ValueError("column must be a non-empty str")
+        if type(self.max_bytes) is not int or not 1 <= self.max_bytes <= 255:
+            raise ValueError("text max_bytes must be an integer in 1..255")
+
+    def check_value(self, value: str) -> str:
+        if not isinstance(value, str):
+            raise TypeError(f"{self.column}: expected a string")
+        if len(value.encode('utf-8')) > self.max_bytes:
+            raise OutOfDomainError(f"{self.column}: text exceeds {self.max_bytes} UTF-8 bytes")
+        return value
+
+    def check_range(self, left: str, right: str):
+        if left != right:
+            raise ValueError("text column supports equality only")
+        return self.check_value(left), self.check_value(right)
+
+    def describe(self) -> Dict[str, object]:
+        return {"column": self.column, "type": "text", "max_bytes": self.max_bytes, "indexed": False}
 
 
 # 本阶段的 Schema 域声明（题目 3.1.2 固定）

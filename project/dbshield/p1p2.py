@@ -75,7 +75,7 @@ class P1Request:
 
     seq_u: int
     table_id: bytes
-    record: Dict[str, int]
+    record: Dict[str, int | str]
     record_id: bytes              # paper r.id: fresh Client-assigned random ID
     op: str
     rho: bytes                    # [ρ]：本次 SME.Enc 的随机因子点
@@ -164,7 +164,7 @@ def _counter_host(host: Host) -> SmeCounterHost:
     return ch
 
 
-def client_submit_p1(client, host, record: Mapping[str, int],
+def client_submit_p1(client, host, record: Mapping[str, int | str],
                      op: str = "add") -> P1Request:
     """**Client 侧 P1**（论文 Alg 2 l.1–l.5）。
 
@@ -525,7 +525,7 @@ def check_counter_invariant(enclave: Enclave, host: Host) -> List[str]:
 # 便捷：一步提交一批 INSERT（测试/调用方用）
 
 def batch_insert(client, host: Host, enclave: Enclave,
-                 records: Iterable[Mapping[str, int]]) -> P2Report:
+                 records: Iterable[Mapping[str, int | str]]) -> P2Report:
     """对一批明文记录走完整 P1 → P2（论文 Alg 2 全流程，op=add）。
 
     返回 P2 报告。**这是协议级封装**：每条记录都真实经过 P1 的新鲜性检查与

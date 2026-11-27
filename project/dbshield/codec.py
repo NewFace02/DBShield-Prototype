@@ -139,3 +139,8 @@ def encode_id(kind: str, *parts: Any) -> bytes:
         for p in parts
     )
     return kind.encode("ascii") + _lp(body)
+
+
+def equality_node(value: int | str) -> bytes:
+    """Keep the numeric node encoding and tag UTF-8 text separately."""
+    return b"S" + value.encode("utf-8") if isinstance(value, str) else encode_int(value)

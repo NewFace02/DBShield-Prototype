@@ -19,7 +19,7 @@ from lake.rows import ROW_COLUMN
 from lake.tabular import parse_template
 
 
-def run(source, output, count, batch):
+def run(source, output, count, batch, *, state_dir=None):
     manifest = json.loads((source / 'manifest.json').read_text())
     files = manifest['files'][:count]
     if len(files) != count or len({f['sha256'] for f in files}) != count:
@@ -34,7 +34,7 @@ def run(source, output, count, batch):
     result = dict(completed=False, images=count, batch=batch, hardware_tee=False,
                   source=manifest['source_page'], pipeline=True, checks={}, timings={})
     checks, timings = result['checks'], result['timings']
-    with private_postgres(prefix='dbshield-images-') as (state, dsn):
+    with private_postgres(prefix='dbshield-images-', state_dir=state_dir) as (state, dsn):
         result['state_directory'] = str(state)
         inputs = state / 'inputs'
         inputs.mkdir()
@@ -123,9 +123,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=ROOT/'benchmarks/data/images')
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--state-dir', type=Path, help='parent directory for PostgreSQL, Lake and checkpoints')
     parser.add_argument('--images', type=int, default=4096)
     parser.add_argument('--batch', type=int, default=128)
     args = parser.parse_args()
     if args.images < 1 or args.batch < 1:
         parser.error('images and batch must be positive')
-    raise SystemExit(run(args.source.resolve(), args.output.resolve(), args.images, args.batch))
+    raise SystemExit(run(args.source.expanduser().resolve(), args.output.expanduser().resolve(),
+                         args.images, args.batch, state_dir=args.state_dir))

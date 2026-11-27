@@ -277,17 +277,18 @@ class MultiClient:
         self._channel.close()
 
     @_session_operation
-    def query_sql(self, sql):
-        from .query import parse_sql, attach_f
+    def query_sql(self, sql, *, domains=None):
+        from .query import parse_sql, attach_f, decode_decimals
         schemas=[Schema(c.table_name,c._cs.columns,c._cs.primary_key) for c in self._views.values()]
-        plan,predicates=parse_sql(sql,schemas)
+        plan,predicates=parse_sql(sql,schemas,domains=domains)
         indexed={s.table_id.hex():s for s in schemas}
         values={t:self._views[bytes.fromhex(t)]._f1.eval_constrained(
             self._views[bytes.fromhex(t)]._k_C,bytes.fromhex(t),self._views[bytes.fromhex(t)]._registry)
             for t in plan['sources']}
         self._seq_holder[0]+=1
-        return self._channel.call('query_plan',seq_u=self.seq_u,F=plan,predicates=predicates,
-                                  queries=attach_f(plan,predicates,indexed,values))
+        result = self._channel.call('query_plan',seq_u=self.seq_u,F=plan,predicates=predicates,
+                                    queries=attach_f(plan,predicates,indexed,values))
+        return decode_decimals(plan, result, domains)
 
     def credential_bundle(self):
         """Client-owned bootstrap for moving this SDK into another process."""

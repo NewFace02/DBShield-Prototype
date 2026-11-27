@@ -4,7 +4,31 @@
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <openssl/params.h>
+#include <limits.h>
 #include <string.h>
+
+static EVP_MAC_CTX *ggm_context(void) {
+    EVP_MAC *mac = EVP_MAC_fetch(NULL, "HMAC", NULL);
+    EVP_MAC_CTX *ctx = mac ? EVP_MAC_CTX_new(mac) : NULL;
+    EVP_MAC_free(mac);
+    char digest[] = "SHA512";
+    OSSL_PARAM params[] = {
+        OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, digest, 0),
+        OSSL_PARAM_construct_end()
+    };
+    if (ctx && !EVP_MAC_CTX_set_params(ctx, params)) {
+        EVP_MAC_CTX_free(ctx);
+        return NULL;
+    }
+    return ctx;
+}
+
+static int expand_seed(EVP_MAC_CTX *ctx, const unsigned char *seed, unsigned char *children) {
+    size_t size = 0;
+    return EVP_MAC_init(ctx, seed, 32, NULL) &&
+           EVP_MAC_update(ctx, (const unsigned char *)"GGM-PRG-v1", 10) &&
+           EVP_MAC_final(ctx, children, &size, 64) && size == 64;
+}
 
 /* Same GGM path for independent keys; no persistent context or key cache. */
 static PyObject *evaluate(PyObject *args, int batch) {
@@ -22,27 +46,20 @@ static PyObject *evaluate(PyObject *args, int batch) {
         PyErr_SetString(PyExc_ValueError, "invalid GGM seeds, index or depth");
         return NULL;
     }
+    if (depth == 0 || length == 0)
+        return PyBytes_FromStringAndSize(keys, length);
     PyObject *result = PyBytes_FromStringAndSize(NULL, length);
-    if (!result || length == 0)
+    if (!result)
         return result;
     unsigned char seed[32], expanded[64];
-    EVP_MAC *mac = EVP_MAC_fetch(NULL, "HMAC", NULL);
-    EVP_MAC_CTX *ctx = mac ? EVP_MAC_CTX_new(mac) : NULL;
-    char digest[] = "SHA512";
-    OSSL_PARAM params[] = {
-        OSSL_PARAM_construct_utf8_string(OSSL_MAC_PARAM_DIGEST, digest, 0),
-        OSSL_PARAM_construct_end()
-    };
+    EVP_MAC_CTX *ctx = ggm_context();
     int ok = 0;
-    if (!ctx || !EVP_MAC_CTX_set_params(ctx, params))
+    if (!ctx)
         goto done;
     for (Py_ssize_t offset = 0; offset < length; offset += 32) {
         memcpy(seed, keys + offset, sizeof(seed));
         for (unsigned int bit = depth; bit > 0; --bit) {
-            size_t size = 0;
-            if (!EVP_MAC_init(ctx, seed, sizeof(seed), NULL) ||
-                !EVP_MAC_update(ctx, (const unsigned char *)"GGM-PRG-v1", 10) ||
-                !EVP_MAC_final(ctx, expanded, &size, sizeof(expanded)) || size != 64)
+            if (!expand_seed(ctx, seed, expanded))
                 goto done;
             memcpy(seed, expanded + 32 * ((index >> (bit - 1)) & 1), sizeof(seed));
         }
@@ -51,7 +68,6 @@ static PyObject *evaluate(PyObject *args, int batch) {
     ok = 1;
 done:
     EVP_MAC_CTX_free(ctx);
-    EVP_MAC_free(mac);
     OPENSSL_cleanse(seed, sizeof(seed));
     OPENSSL_cleanse(expanded, sizeof(expanded));
     if (!ok) {
@@ -68,6 +84,66 @@ static PyObject *leaf(PyObject *self, PyObject *args) {
 static PyObject *leaves(PyObject *self, PyObject *args) {
     (void)self;
     return evaluate(args, 1);
+}
+
+/* Visit only branches intersecting the window; emit newest (right) leaves first. */
+static int fill_window(EVP_MAC_CTX *ctx, const unsigned char *seed, int depth,
+                       unsigned long long first, unsigned long long last, char **out) {
+    if (depth == 0) {
+        memcpy(*out, seed, 32);
+        *out += 32;
+        return 1;
+    }
+    unsigned long long half = 1ULL << (depth - 1);
+    unsigned char children[64];
+    int ok = expand_seed(ctx, seed, children);
+    if (ok && last >= half)
+        ok = fill_window(ctx, children + 32, depth - 1,
+                         first < half ? 0 : first - half, last - half, out);
+    if (ok && first < half)
+        ok = fill_window(ctx, children, depth - 1,
+                         first, last < half ? last : half - 1, out);
+    OPENSSL_cleanse(children, sizeof(children));
+    return ok;
+}
+
+static PyObject *leaf_window(PyObject *self, PyObject *args) {
+    (void)self;
+    const unsigned char *seed;
+    Py_ssize_t length, count;
+    PyObject *first_arg;
+    int depth;
+    if (!PyArg_ParseTuple(args, "y#iOn", &seed, &length, &depth, &first_arg, &count))
+        return NULL;
+    unsigned long long first = PyLong_AsUnsignedLongLong(first_arg);
+    if (PyErr_Occurred())
+        return NULL;
+    if (length != 32 || depth < 0 || depth > 64 || count < 1 ||
+        count > PY_SSIZE_T_MAX / 32 || first > ULLONG_MAX - (unsigned long long)(count - 1)) {
+        PyErr_SetString(PyExc_ValueError, "invalid GGM leaf window");
+        return NULL;
+    }
+    unsigned long long last = first + (unsigned long long)(count - 1);
+    if (depth < 64 && last >> depth) {
+        PyErr_SetString(PyExc_ValueError, "GGM leaf window outside subtree");
+        return NULL;
+    }
+    if (depth == 0)
+        return PyBytes_FromStringAndSize((const char *)seed, 32);
+    PyObject *result = PyBytes_FromStringAndSize(NULL, count * 32);
+    if (!result)
+        return NULL;
+    char *out = PyBytes_AS_STRING(result);
+    EVP_MAC_CTX *ctx = ggm_context();
+    int ok = ctx && fill_window(ctx, seed, depth, first, last, &out);
+    EVP_MAC_CTX_free(ctx);
+    if (!ok) {
+        OPENSSL_cleanse(PyBytes_AS_STRING(result), count * 32);
+        Py_DECREF(result);
+        PyErr_SetString(PyExc_RuntimeError, "OpenSSL GGM derivation failed");
+        return NULL;
+    }
+    return result;
 }
 
 static int entry_range_fits(unsigned long long start, Py_ssize_t count) {
@@ -244,6 +320,7 @@ static PyObject *sum_product_rows(PyObject *self, PyObject *args) {
 static PyMethodDef methods[] = {
     {"leaf", leaf, METH_VARARGS, "Derive a GGM leaf from a 32-byte seed."},
     {"leaves", leaves, METH_VARARGS, "Derive the same leaf index for packed independent seeds."},
+    {"leaf_window", leaf_window, METH_VARARGS, "Derive a descending window from one GGM subtree."},
     {"h1_many", h1_many, METH_VARARGS,
      "Batch H1: SHA256(prefix || be32(start+i) || tag) for consecutive i."},
     {"h2_xor_many", h2_xor_many, METH_VARARGS,

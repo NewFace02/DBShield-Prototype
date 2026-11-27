@@ -38,7 +38,9 @@ def run_once(args,rows,originals,oracle,number):
     result=dict(completed=False,hardware_tee=False,records=len(rows),batch=args.batch,resumed=resume,pipeline=True,
                 query_sql='SELECT '+Q6_SELECT+' FROM lineitem WHERE '+Q6_WHERE,
                 plaintext_q6=oracle)
-    with private_postgres(root=getattr(args,'pg_root',None)) as (state,dsn):
+    with private_postgres(root=getattr(args,'pg_root',None),
+                          state_dir=getattr(args,'state_dir',None)) as (state,dsn):
+        result['state_directory'] = str(state)
         adaptation=nullcontext(None)
         if args.mode=='diagnostic':
             from profile_runtime import diagnostic_launch
@@ -134,6 +136,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir',type=Path,default=ROOT/'benchmarks/data/tpch')
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--state-dir',type=Path,help='parent directory for PostgreSQL, Lake and checkpoints')
     parser.add_argument('--records',type=int,default=65536)
     parser.add_argument('--batch',type=int,default=128)
     parser.add_argument('--repeats',type=int,default=1)
@@ -142,6 +145,8 @@ def main():
     parser.add_argument('--native',action='store_true',help='development only; default is Gramine Direct')
     parser.add_argument('--sgx',action='store_true',help='sign and run the worker with Gramine SGX')
     args=parser.parse_args()
+    args.output=args.output.expanduser().resolve()
+    args.data_dir=args.data_dir.expanduser().resolve()
     if args.native and args.sgx:
         parser.error('--native and --sgx are mutually exclusive')
     if args.output.exists() or not 1<=args.records<=1000000 or args.batch<1 or args.repeats<1:

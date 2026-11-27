@@ -60,7 +60,7 @@ class LakeRows:
                 db.execute('PRAGMA synchronous=EXTRA')
                 db.execute('CREATE TABLE IF NOT EXISTS lake_rows ('
                            'dataset BLOB NOT NULL, row_id INTEGER NOT NULL, payload BLOB NOT NULL, '
-                           'PRIMARY KEY (dataset, row_id))')
+                           'PRIMARY KEY (dataset, row_id)) WITHOUT ROWID')
         except BaseException:
             db.close()
             raise
@@ -114,7 +114,7 @@ class LakeRows:
             fields.add('record')
             record = document.get('record')
             if (not isinstance(record, dict) or not record or ROW_COLUMN in record
-                    or any(not isinstance(c, str) or type(v) is not int for c,v in record.items())):
+                    or any(not isinstance(c, str) or type(v) not in (int, str) for c,v in record.items())):
                 raise BlobCorrupted('invalid original Lake record')
         if set(document) != fields or document['format'] not in ('LakeRow1','LakeRow2') or not isinstance(document['objects'],list):
             raise BlobCorrupted('invalid encrypted Lake row')
