@@ -271,7 +271,10 @@ def trusted_dependencies():
                 fields = line.split()
                 if '=>' in fields:
                     library = fields[fields.index('=>') + 1]
-                    if library.startswith('/') and Path(library).name.startswith(('libgcc_s', 'libffi', 'libstdc++', 'libpython', 'libcrypto')):
+                    # Trust every shared library the runtime binaries link against
+                    # (e.g. libexpat/libz from a distro Python). Gramine SGX denies
+                    # access to mounted files that are not listed as trusted.
+                    if library.startswith('/'):
                         paths.append(Path(library))
     return sorted({str(p) + ('/' if p.is_dir() else '') for p in paths})
 

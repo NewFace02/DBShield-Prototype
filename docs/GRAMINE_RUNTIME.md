@@ -49,7 +49,7 @@ python -m pip install -r requirements.txt
 # 跑 Argo 基准时再执行：python -m pip install -r requirements-integration.txt
 ```
 
-确认 `id` 中包含 `sgx` 组且 `/dev/sgx_enclave` 存在；然后按上一节编译 `_ggm`，再按下一节生成签名密钥并以 `--sgx` 启动。
+确认 `id` 中包含 `sgx` 组且 `/dev/sgx_enclave` 存在；`is-sgx-available --quiet` 返回 0 才表示 PSW 与 AESM 都已就绪。若 `is-sgx-available` 显示的 EPC 小于 2G（例如 `0x7ec00000` ≈ 2028 MiB），把 `deploy/gramine/runtime.manifest.template` 的 `sgx.enclave_size` 从 `2G` 改为 `1G`，再按上一节编译 `_ggm`、按下一节生成签名密钥并以 `--sgx` 启动。
 
 ## 启动 SGX
 
