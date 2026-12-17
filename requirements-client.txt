@@ -1,0 +1,6 @@
+# 仅“客户端加密附件（sealed file）”需要，不要在运行 Enclave 的 Python 3.9 环境安装
+#
+# lake/sealed_file.py 使用 pyhpke 做 HPKE 加解密，要求 Python 3.10+：
+#   python3.10 -m pip install -r requirements-client.txt
+# 服务端运行 manage.py、TPC-H / Argo / 图片测试都不需要本文件。
+pyhpke==0.6.5

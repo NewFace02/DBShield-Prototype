@@ -1,0 +1,5 @@
+# 仅 demo/ 网页演示需要（demo/postgres.py 使用 psycopg2 连接 PostgreSQL）；
+# 核心运行时、SGX 模式和三个性能测试都不需要本文件。
+#
+# 安装：python -m pip install -r requirements-demo.txt
+psycopg2-binary==2.9.10

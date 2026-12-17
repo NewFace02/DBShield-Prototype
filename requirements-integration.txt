@@ -1,3 +1,13 @@
+# 集成/基准测试的补充依赖（在 requirements.txt 之上追加）
+#
+# 安装：python -m pip install -r requirements-integration.txt
+#
+# 仅 tests/argo_perf.py 读取 Argo NetCDF 原始观测时需要：
+#   netCDF4 —— 读取 NetCDF 文件
+#   numpy   —— 数组计算；固定到支持 Python 3.9 的版本
+#   cftime  —— netCDF4 的传递依赖；固定到支持 Python 3.9 且有 cp39 wheel 的版本
+# TPC-H（multiuser_perf.py）与图片（lake_images_perf.py）测试不需要本文件。
 -r requirements.txt
-# The Argo benchmark prepares observation rows from original NetCDF files.
 netCDF4==1.7.2
+numpy==2.0.2
+cftime==1.6.4.post1

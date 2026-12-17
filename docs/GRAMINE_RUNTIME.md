@@ -18,6 +18,39 @@ subprocess.run(['cc', '-O3', '-shared', '-fPIC',
 PY
 ```
 
+## SGX 服务器环境准备
+
+以下步骤适用于只有系统 Python 3.14 的 Ubuntu 24.04/26.04 SGX 主机。运行时要求 Python 3.9（与系统 Python 版本无关）。
+
+```bash
+# 1) 系统依赖、SGX 运行库与 Python 3.9
+sudo apt update
+sudo apt install -y build-essential python3-dev libssl-dev \
+    python3-venv python3-pip software-properties-common curl \
+    libsgx-enclave-common libsgx-urts libsgx-dcap-ql libsgx-dcap-default-qpl
+sudo add-apt-repository -y ppa:deadsnakes/ppa
+sudo apt update
+sudo apt install -y python3.9 python3.9-venv python3.9-dev
+
+# 2) Gramine 1.9（Ubuntu 26.04 不在官方 codename 列表中时用版本 suite 1.9）
+sudo mkdir -p /etc/apt/keyrings
+sudo curl -fsSL https://packages.gramineproject.io/gramine-keyring.gpg \
+    -o /etc/apt/keyrings/gramine-keyring.gpg
+echo "deb [arch=amd64 trusted=yes] https://packages.gramineproject.io/ 1.9 main" \
+    | sudo tee /etc/apt/sources.list.d/gramine.list
+sudo apt update
+sudo apt install -y gramine
+
+# 3) 项目虚拟环境与依赖（PyPI 访问不稳定时可加 -i https://pypi.tuna.tsinghua.edu.cn/simple）
+python3.9 -m venv ~/.venvs/dbshield-sgx
+source ~/.venvs/dbshield-sgx/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+# 跑 Argo 基准时再执行：python -m pip install -r requirements-integration.txt
+```
+
+确认 `id` 中包含 `sgx` 组且 `/dev/sgx_enclave` 存在；然后按上一节编译 `_ggm`，再按下一节生成签名密钥并以 `--sgx` 启动。
+
 ## 启动 SGX
 
 在支持 SGX 的 Linux 主机上安装 Gramine SGX。先确认 `is-sgx-available` 通过，首次运行时生成签名密钥。默认密钥路径为 `~/.config/gramine/enclave-key.pem`，密钥保留在主机上。

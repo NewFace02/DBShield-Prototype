@@ -14,11 +14,19 @@ SQL UPDATE/DELETE、突然断电恢复、恶意 Host 完整性、硬件 TEE 和�
 
 ## 启动前准备
 
-在 Linux 或 WSL 中进入项目根目录，激活 Python 环境并安装依赖。安装 Gramine Direct 后，用同一个 Python 环境编译原生模块 `_ggm`。[运行环境与编译步骤](docs/GRAMINE_RUNTIME.md)
+在 Linux 或 WSL 中进入项目根目录，使用 **Python 3.9** 创建并激活虚拟环境，再安装依赖。安装 Gramine（Direct 或 SGX）后，用同一个 Python 环境编译原生模块 `_ggm`。[运行环境与编译步骤](docs/GRAMINE_RUNTIME.md)
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt              # 运行 manage.py / TPC-H / 图片测试
+python -m pip install -r requirements-integration.txt  # 另加 Argo 基准所需（numpy / netCDF4）
 ```
+
+`requirements.txt` 的注释逐项说明了每个 pip 包（coincurve、cryptography、cffi、rocksdict）的作用和系统前置依赖。可选的附加文件：
+
+- `requirements-client.txt`：只在用户端加密/解密附件（`lake/sealed_file.py`，需 Python 3.10+）时安装；
+- `requirements-demo.txt`：只在运行 `demo/` 网页演示（PostgreSQL 后端）时安装；
+
+Gramine、Python 3.9、`build-essential`、`libssl-dev`、`libsgx-*` 等系统组件不通过 pip 安装，SGX 服务器上的完整步骤见 [GRAMINE_RUNTIME.md](docs/GRAMINE_RUNTIME.md)。
 
 `manage.py` 会启动运行时，并在命令完成后保存检查点和退出。默认状态目录是项目的 `state/`，也可用 `DBSHIELD_HOME` 或 `--root` 指定。恢复时使用同一数据库目录和 Manager 口令。切换到 RocksDB 时使用新目录执行 `init`，并从原始输入重新导入。
 

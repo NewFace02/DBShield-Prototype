@@ -33,7 +33,7 @@ python -B manage.py download people --client A \
 
 ## 用户端加密附件
 
-用户端使用 Python 3.10+ 和 `pyhpke==0.6.5`。上传者 A 和收件人 B 各自在自己的设备上用 `python lake/sealed_file.py keygen A.key > A.pub` 生成各自的密钥（B 用 `B.key` 和 `B.pub`）。交换公钥并核对指纹，私钥留在各自设备。
+用户端使用 Python 3.10+ 并安装 `requirements-client.txt`（`pyhpke==0.6.5`，不要装进服务端的 Python 3.9 环境）。上传者 A 和收件人 B 各自在自己的设备上用 `python lake/sealed_file.py keygen A.key > A.pub` 生成各自的密钥（B 用 `B.key` 和 `B.pub`）。交换公钥并核对指纹，私钥留在各自设备。
 
 以样例 `orders` 表和 `metadata.json` 为例，元数据为 `{"id":3,"amount_cents":1200}`：
 
