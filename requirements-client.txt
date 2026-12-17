@@ -1,6 +1,8 @@
-# 仅“客户端加密附件（sealed file）”需要，不要在运行 Enclave 的 Python 3.9 环境安装
+# Client-side sealed-file dependencies. Do NOT install into the server's
+# Python 3.9 environment: pyhpke requires Python 3.10+.
 #
-# lake/sealed_file.py 使用 pyhpke 做 HPKE 加解密，要求 Python 3.10+：
+# lake/sealed_file.py uses pyhpke for HPKE encryption/decryption:
 #   python3.10 -m pip install -r requirements-client.txt
-# 服务端运行 manage.py、TPC-H / Argo / 图片测试都不需要本文件。
+# manage.py, the TPC-H / Argo / image tests do not need this file.
+# Keep this file ASCII-only for pip on Windows.
 pyhpke==0.6.5

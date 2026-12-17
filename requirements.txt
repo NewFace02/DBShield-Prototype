@@ -1,19 +1,24 @@
-# DBShield 运行时依赖（Python 3.9；请用 python3.9 创建 venv 后安装）
+# DBShield runtime dependencies (use Python 3.9; create the venv with python3.9).
 #
-# 安装：python -m pip install -r requirements.txt
-# 国内网络访问 PyPI 不稳定时可加：-i https://pypi.tuna.tsinghua.edu.cn/simple
+# Install: python -m pip install -r requirements.txt
+# If PyPI is slow/unreachable in your network, add:
+#   -i https://pypi.tuna.tsinghua.edu.cn/simple
 #
-# 系统依赖（不是 pip 包，需用 apt 安装）：
-#   - build-essential、python3.9-dev、libssl-dev：编译 project/primitive/_ggm.c
-#   - Gramine 1.9（gramine-sgx / gramine-direct）与 libsgx-enclave-common、
-#     libsgx-urts 等 SGX 运行库：SGX 模式必需
-#   完整安装步骤见 docs/GRAMINE_RUNTIME.md。
+# System dependencies (not pip packages, install with apt):
+#   - build-essential, python3.9-dev, libssl-dev: build project/primitive/_ggm.c
+#   - Gramine 1.9 (gramine-sgx / gramine-direct) and SGX runtime libraries
+#     (libsgx-enclave-common, libsgx-urts, ...): required for SGX mode
+#   See docs/GRAMINE_RUNTIME.md for the full setup.
 #
-# pip 包说明：
-#   coincurve    —— secp256k1 椭圆曲线；SME 计数器使用它生成/验证签名
-#   cryptography —— AES-GCM、SHA 等密码学原语；用于 Lake、EDB/checkpoint 加解密
-#   cffi         —— cryptography 的 C 绑定依赖（Python 3.9 下要求 >=2.0.0）
-#   rocksdict    —— RocksDB 的 Python 绑定；Host 侧 EDB/EMM 的存储后端
+# Keep this file ASCII-only: pip on Windows reads requirements with the
+# locale encoding (GBK on Chinese Windows) and fails on non-ASCII bytes
+# unless a UTF-8 BOM is present. Chinese descriptions live in README.md.
+#
+# Packages:
+#   coincurve    - secp256k1 elliptic curve; SME counter signing/verification
+#   cryptography - AES-GCM, SHA and other primitives (Lake, EDB, checkpoint)
+#   cffi         - C binding dependency of cryptography (needs >=2.0.0 on py3.9)
+#   rocksdict    - RocksDB Python binding; Host-side EDB/EMM storage backend
 coincurve==21.0.0
 cryptography==46.0.3
 cffi==2.0.0

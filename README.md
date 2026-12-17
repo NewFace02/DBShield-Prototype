@@ -21,7 +21,19 @@ python -m pip install -r requirements.txt              # 运行 manage.py / TPC-
 python -m pip install -r requirements-integration.txt  # 另加 Argo 基准所需（numpy / netCDF4）
 ```
 
-`requirements.txt` 的注释逐项说明了每个 pip 包（coincurve、cryptography、cffi、rocksdict）的作用和系统前置依赖。可选的附加文件：
+`requirements.txt` 的注释逐项说明了每个 pip 包的作用和系统前置依赖。为了避免 Windows 下 pip 用本地编码（中文系统为 GBK）读取 requirements 文件失败，这些文件保持纯 ASCII；包的中文说明如下：
+
+| pip 包 | 作用 |
+|---|---|
+| `coincurve` | secp256k1 椭圆曲线，SME 计数器用它生成/验证签名 |
+| `cryptography` | AES-GCM、SHA 等密码学原语，用于 Lake、EDB/checkpoint 加解密 |
+| `cffi` | `cryptography` 的 C 绑定依赖（Python 3.9 下要求 `>=2.0.0`） |
+| `rocksdict` | RocksDB 的 Python 绑定，Host 侧 EDB/EMM 的存储后端 |
+| `netCDF4` / `numpy` / `cftime` | 只有 Argo 基准读取 NetCDF 原始观测时需要（`requirements-integration.txt`） |
+| `pyhpke` | 只有用户端加密附件 `lake/sealed_file.py` 需要（`requirements-client.txt`，要求 Python 3.10+） |
+| `psycopg2-binary` | 只有 `demo/` 网页演示（PostgreSQL 后端）需要（`requirements-demo.txt`） |
+
+可选的附加文件：
 
 - `requirements-client.txt`：只在用户端加密/解密附件（`lake/sealed_file.py`，需 Python 3.10+）时安装；
 - `requirements-demo.txt`：只在运行 `demo/` 网页演示（PostgreSQL 后端）时安装；
