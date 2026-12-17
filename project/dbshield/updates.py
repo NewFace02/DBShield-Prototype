@@ -47,27 +47,6 @@ class TrustedUpdate:
 
 
 @dataclass
-class EDB:
-    """加密数据库的逻辑容器（Host 侧）：行标签 -> 不透明信封。
-
-    只存密文与不透明标签，不含明文、不含密钥、不含行 Token。
-    """
-    rows: Dict[bytes, bytes] = field(default_factory=dict)
-
-    def put(self, label: bytes, envelope: bytes) -> None:
-        self.rows[label] = envelope
-
-    def get(self, label: bytes) -> bytes:
-        return self.rows[label]
-
-    def get_many(self, labels) -> Dict[bytes, bytes]:
-        return {lbl: self.rows[lbl] for lbl in labels if lbl in self.rows}
-
-    def __len__(self) -> int:
-        return len(self.rows)
-
-
-@dataclass
 class EMM:
     """加密多映射（Host 侧）：SCEMM 地址 u -> 掩码载荷 e。
 

@@ -1,6 +1,6 @@
 # Gramine 运行入口与 SGX 准备
 
-在 Linux 或 WSL 中按[项目 README](../README.md#三种启动方式)建库、导入和查询。`manage.py` 默认用 Gramine Direct 启动 Enclave worker，Host 与 PostgreSQL 运行在普通进程。Direct 依赖可信本机操作系统。
+在 Linux 或 WSL 中按[项目 README](../README.md#三种启动方式)建库、导入和查询。`manage.py` 默认用 Gramine Direct 启动 Enclave worker，RocksDB 由普通 Host 进程打开。Direct 依赖可信本机操作系统。
 
 ## 编译原生模块
 
@@ -36,6 +36,6 @@ python -B manage.py --sgx --root "$db_root" query 'SELECT COUNT(*) FROM people' 
 
 ## 停止与恢复
 
-CLI 完成保存后会显示 `Checkpoint saved; runtime stopped.`。恢复时使用相同的数据库目录和 Manager 口令，PostgreSQL 模式还需保留原数据库并使用原连接配置。检查点用于正常停机后的恢复。
+CLI 完成保存后会显示 `Checkpoint saved; runtime stopped.`。恢复时使用原数据库目录及 Manager 口令。目录包含 RocksDB、Lake 和检查点，三者一起保留。检查点用于正常停机后的恢复。
 
 Python 应用可用 `DirectRuntime.open(checkpoint=...)`，退出 `with` 或显式调用 `stop()` 会等待在途操作、保存并关闭。

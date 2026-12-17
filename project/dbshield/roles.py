@@ -40,7 +40,6 @@ from .keys import (
 )
 from .record_identity import RECORD_ID_BYTES, validate_record_id
 from .updates import (
-    EDB,
     EMM,
     ENVELOPE_MAGIC,
     TEXT_ENVELOPE_MAGIC,
@@ -106,9 +105,7 @@ class PublicState:
     不伪造任何已完成的 SME 协议执行结果（见 sme_counter.py）。
     """
     schema: Schema
-    edb: EDB = field(default_factory=EDB)
     emm: EMM = field(default_factory=EMM)
-    index: index_mod.ColumnIndex = field(default_factory=index_mod.ColumnIndex)
     # 任务 3.3：论文式 EDB Block 存储（块地址 -> 块密文）
     blocks: Any = None
     ct_db: Any = None                       # SME 计数器向量密文（见下）
@@ -358,6 +355,11 @@ class Enclave:
         ))
         self._row_magic = TEXT_ENVELOPE_MAGIC if self._text_columns else ENVELOPE_MAGIC
         self._table_id = secret.schema.table_id
+        self._index_columns = tuple(
+            (col, secret.schema.column_id(col), self._domains[col])
+            for col in secret.schema.columns
+            if self._domains[col].filterable
+        )
         self.search_count = 0
 
 
@@ -524,7 +526,7 @@ class Enclave:
             raise F1AuthorizationError("node derivation requires the request's f or SME-recovered [f]")
         eta = (encode_id("E", col_id, node) if isinstance(node, bytes)
                else index_mod.node_id(col_id, node))
-        key = self._st.column_key(col_id)
+        key = self._st.column_key(col_id, self._table_id)
         if isinstance(f, (bytes, ECPoint)):
             return self._st.f2.node_key_from_point(key, f, eta)
         return self._st.f2.node_key(key, f, eta)
@@ -535,20 +537,26 @@ class Enclave:
         return self._st.f2.states((self.node_key(cid,node,f) for cid,node in nodes), c)
 
     # 任务 3.3：论文式 EDB Block
-    def _index_nodes(self, fields):
-        """Algorithm 2 l.21–30: column-qualified BRC/equality nodes."""
-        for col in self._st.schema.columns:
-            dom = self._domain(col)
-            cid = self._st.schema.column_id(col)
-            nodes = dom.path(fields[col]) if dom.indexed else (equality_node(fields[col]),)
-            for node in nodes:
-                yield cid, node
+    def _index_nodes(self, fields, paths):
+        """Algorithm 2 l.21–30: reuse each BRC path within the current P2."""
+        for col, cid, domain in self._index_columns:
+            value = fields[col]
+            if not domain.indexed:
+                yield cid, equality_node(value)
+                continue
+            key = (cid, value)
+            nodes = paths.get(key)
+            if nodes is None:
+                nodes = paths[key] = tuple((cid, node) for node in domain.path(value))
+            yield from nodes
 
     def issue_range_token(self, column, lo, hi, *, f=None):
         if f is None:
             raise F1AuthorizationError("missing Client F1 output")
         cid = self._st.schema.column_id(column)
         domain = self._domain(column)
+        if not domain.filterable:
+            raise ValueError(f"column {column!r} has no search index")
         if domain.indexed:
             nodes = domain.cover(lo, hi)
         else:
@@ -601,16 +609,8 @@ class Host:
         self.search_count = 0        # 便于测试断言"确实走了索引"
 
     @property
-    def edb(self) -> EDB:
-        return self._pt.edb
-
-    @property
     def emm(self) -> EMM:
         return self._pt.emm
-
-    @property
-    def index(self) -> index_mod.ColumnIndex:
-        return self._pt.index
 
     @property
     def ct_db(self):
@@ -647,7 +647,7 @@ class Host:
         Rebuilding follows delivery of the last page of row ciphertexts.
         """
         store = self._pt.blocks
-        backend = getattr(store, "pg_backend", None)
+        backend = getattr(store, "backend", None)
         candidates, consumed = {}, {}
         rebuild, to_delete = [], []
         for cap in token.capabilities:
@@ -664,23 +664,18 @@ class Host:
                     return
                 values = store.get_many(key for _, _, keys, _ in pending for key in keys)
                 for state, start, keys, replace_block in pending:
-                    raw = [values.get(key) for key in keys]
-                    if any(value is None for value in raw):
-                        raise ValueError("missing EDB index entry")
+                    try:
+                        raw = [values[key] for key in keys]
+                    except KeyError:
+                        raise ValueError("missing EDB index entry") from None
+                    plain = block_mod.xor_entries(state, b"".join(raw), start)
+                    decoded = dict.fromkeys(block_mod.unpack_live_entries(plain))
+                    candidates.update(decoded)
                     if replace_block:
+                        node_entries.update(decoded)
                         to_delete.extend(keys)
                         if backend is None:
                             consumed.update(zip(keys, raw))
-                    plain = block_mod.xor_entries(state, b"".join(raw), start)
-                    step = block_mod.ENTRY_PLAIN_LEN
-                    for offset in range(0, len(keys) * step, step):
-                        entry = block_mod.EdbEntry.decode(plain[offset:offset + step])
-                        if entry.op != "add":
-                            raise NotImplementedError("del is deferred")
-                        key = (entry.rid, entry.rtk)
-                        candidates[key] = entry
-                        if replace_block:
-                            node_entries[key] = entry
                 pending.clear()
                 pending_size = 0
 
@@ -730,9 +725,14 @@ class Host:
                 round_number = first - 1
             flush_entries()
             if not fused_current:
-                rebuild.append((latest, list(node_entries.values())))
-        entries = list(candidates.values())
+                rebuild.append((latest, list(node_entries)))
+        entries = list(candidates)
         del candidates
+
+        def rebuilt_items():
+            for latest, group in rebuild:
+                yield from block_mod.iter_packed_index_entries(latest, group, flag=0)
+
         updates, previous = {}, {}
         if backend is None:
             keys = (block_mod.block_address(state) if n == 0 else block_mod.entry_address(state, n)
@@ -742,23 +742,20 @@ class Host:
         try:
             for start in range(0, max(len(entries), 1), _PAYLOAD_PAGE):
                 end = min(start + _PAYLOAD_PAGE, len(entries))
-                page = entries[start:end]
+                page = list(map(block_mod.EdbEntry.decode, entries[start:end]))
                 payloads = self.fetch_rows_by_token(e.rtk for e in page)
                 yield page, payloads, end < len(entries)
-            if to_delete:
-                store.delete_many(to_delete)
             if backend is None:
-                for latest, group in rebuild:
-                    updates.update(block_mod.index_entries(latest, group, flag=0))
+                if to_delete:
+                    store.delete_many(to_delete)
+                updates.update(rebuilt_items())
                 for key, value in updates.items():
                     store.put(key, value)
-            elif rebuild:
-                def rebuilt_items():
-                    for latest, group in rebuild:
-                        yield from block_mod.iter_index_entries(latest, group, flag=0)
-
-                store.put_items(rebuilt_items)
-            if transaction is not None:
+            elif transaction is not None:
+                if to_delete:
+                    store.delete_consumed(to_delete)
+                if rebuild:
+                    store.put_rebuilt(rebuilt_items)
                 backend.release_snapshot(transaction)
         except BaseException:
             if transaction is not None:

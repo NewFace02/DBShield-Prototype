@@ -34,7 +34,6 @@ def parse_args(argv=None):
     commands = parser.add_subparsers(dest='command', required=True)
     create = commands.add_parser('init', help='create a database from its template')
     create.add_argument('template', type=Path)
-    create.add_argument('--pg-namespace', help='requires DBSHIELD_PG_DSN')
     upload = commands.add_parser('import', help='import CSV or metadata with optional files')
     upload.add_argument('table')
     upload.add_argument('--client', required=True)
@@ -145,13 +144,11 @@ def run_database(args, password, stop):
     if args.command == 'init':
         if config_path.exists() or saved.exists():
             raise ValueError('database already exists; templates are immutable after Setup')
-        config = dict(template=json.loads(args.template.read_text(encoding='utf-8-sig'), parse_float=str),
-                      namespace=args.pg_namespace)
+        config = dict(template=json.loads(args.template.read_text(encoding='utf-8-sig'), parse_float=str))
     else:
         config = _unseal(config_path, password, AAD)
     schemas, domains, grants = parse_template(config['template'])
-    options = dict(output=args.root / 'runtime', passphrase=password,
-                   pg_dsn=os.environ.get('DBSHIELD_PG_DSN'), pg_namespace=config['namespace'])
+    options = dict(output=args.root / 'runtime', passphrase=password, rocks_path=args.root / 'rocksdb')
     if args.sgx:
         options['sgx_key'] = Path.home() / '.config/gramine/enclave-key.pem'
     if args.command == 'init':

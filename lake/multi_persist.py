@@ -18,7 +18,7 @@ from . import persist
 from .persist import StateCorrupted
 
 DATABASE_MAGIC = "DBSHIELD-MULTI"
-DATABASE_VERSION = 5
+DATABASE_VERSION = 6
 
 
 def _seal(path, document, passphrase, aad):
@@ -61,15 +61,15 @@ def save_database(root, db, passphrase, *, extra=None, table_extra=None):
         first = db.tables[order[0]]
         if first.secret.pending_updates:
             raise persist.PersistError("checkpoint requires no pending P1 batch")
-        # Materialize only for a requested checkpoint, never for query execution.
-        if hasattr(first.host, "dump_public_state"):
-            public = first.host.dump_public_state()
-        else:
-            public = first.public
+        if getattr(first.host, 'rocks_path', None) != (root / 'rocksdb').resolve():
+            raise StateCorrupted("the database Host must use the checkpoint's RocksDB directory")
+        public = first.host.dump_public_state()
+        row_count = first.host.stats(count_blocks=False)['emm']
         declared = {t.hex():{c:persist._ser_domain(d) for c,d in db.tables[t].enclave.domains.items()} for t in order}
         persist.save_lake(str(root / "state"), public, first.secret, passphrase,
                           extra={"extra": dict(extra or {}), "table_extra": dict(table_extra or {}),
-                                 "domains": declared})
+                                 "domains": declared, "storage_backend": "rocksdb",
+                                 "emm_rows": row_count})
         credentials = {}
         for client_id, capability in db.clients.items():
             filename = client_id.encode().hex() + ".bin"
@@ -81,16 +81,15 @@ def save_database(root, db, passphrase, *, extra=None, table_extra=None):
                    schemas=[persist._ser_schema(db.tables[t].schema) for t in order],
                    domains=declared,
                    counter_mode=db.counter_mode, credentials=credentials)
-        doc['storage_backend'] = 'postgresql' if getattr(first.host,'pg_mode',False) else 'memory'
-        doc['pg_namespace'] = first.host.info.get('namespace') if doc['storage_backend']=='postgresql' else None
         persist._atomic_write(str(existing), json.dumps(doc, sort_keys=True).encode())
     return dict(tables=len(order), clients=len(credentials), table_order=doc['table_order'])
 
 
-def load_database(root, passphrase, *, domains=None, remote=False, pg_dsn=None,
-                  pg_namespace_prefix="ds_mc", return_extras=False):
+def load_database(root, passphrase, *, domains=None, return_extras=False):
     from dbshield.multiclient import Database, TableWorld
-    from dbshield.roles import Enclave, Host
+    from dbshield.p1p2 import check_counter_invariant
+    from dbshield.roles import Enclave
+    from dbshield.split import RemoteHost
     root = Path(root)
     path = root / "database.json"
     if not path.exists():
@@ -98,8 +97,6 @@ def load_database(root, passphrase, *, domains=None, remote=False, pg_dsn=None,
     doc = json.loads(path.read_text(encoding="utf-8"))
     if doc.get("magic") != DATABASE_MAGIC or doc.get("format_version") != DATABASE_VERSION:
         raise StateCorrupted("legacy database checkpoint requires explicit migration")
-    if doc.get('storage_backend')=='postgresql' and not (remote and pg_dsn):
-        raise StateCorrupted("PostgreSQL checkpoint requires its original remote Host/backend configuration")
     schemas = {s.table_id:s for s in (persist._de_schema(d) for d in doc["schemas"])}
     order = [bytes.fromhex(t) for t in doc['table_order']]
     if set(order) != set(schemas) or len(order) != len(schemas):
@@ -115,27 +112,13 @@ def load_database(root, passphrase, *, domains=None, remote=False, pg_dsn=None,
         raise StateCorrupted("database manifest has no shared state")
     if loaded.extra.get('domains') != doc['domains']:
         raise StateCorrupted("domain configuration differs from authenticated checkpoint")
+    if loaded.extra.get('storage_backend') != 'rocksdb':
+        raise StateCorrupted("checkpoint requires a RocksDB Host")
     base, public = loaded.secret, loaded.public
     if schemas != base.schemas:
         raise StateCorrupted('database manifest schemas differ from authenticated Manager schemas')
     if set(base.sme_counter.secret_keys) != set(order) or set(base.uc) != set(doc['credentials']):
         raise StateCorrupted("SME slot/client roster mismatch")
-    host = Host(public,f2=base.f2)
-    if remote:
-        from dbshield.split import RemoteHost
-        namespace=doc.get('pg_namespace') if pg_dsn else None
-        host = RemoteHost(public, pg_dsn=pg_dsn, pg_namespace=namespace, initialize=False)
-    worlds = {}
-    for tid in order:
-        secret = copy.copy(base)
-        secret.schema = schemas[tid]
-        secret.keys = dataclasses.replace(base.keys,col_keys=dict(base.sigma[tid]))
-        view = copy.copy(public);view.schema = schemas[tid]
-        enclave = Enclave(secret,domains=declared[tid])
-        worlds[tid] = TableWorld(schemas[tid],view,secret,enclave,host,None)
-    peers = {t:w.enclave for t,w in worlds.items()}
-    for world in worlds.values():
-        world.enclave._table_enclaves = peers
     capabilities, sequences = {}, {}
     for client_id,filename in doc['credentials'].items():
         # Filenames are derived, never trusted as arbitrary filesystem paths.
@@ -144,14 +127,31 @@ def load_database(root, passphrase, *, domains=None, remote=False, pg_dsn=None,
         cap, seq = load_client_credentials(root/'client_credentials'/filename,client_id,base.f1,passphrase)
         if seq < base.uc[client_id]:
             raise StateCorrupted("Client sequence predates the Enclave checkpoint")
-        if not set(cap.authorized_table_ids()).issubset(worlds):
+        if not set(cap.authorized_table_ids()).issubset(schemas):
             raise StateCorrupted("credential references an unknown table")
         capabilities[client_id],sequences[client_id] = cap,seq
-    db = Database(worlds,base.registry,base.f1,base.f2,base.uc,capabilities,doc['counter_mode'])
-    for cid,seq in sequences.items():db._seq_holders[cid][0] = seq
-    from dbshield.p1p2 import check_counter_invariant
-    problems = check_counter_invariant(worlds[order[0]].enclave,host)
-    if problems:
-        raise StateCorrupted("counter checkpoint mismatch: " + ';'.join(problems))
+    host = RemoteHost(public, rocks_path=root / 'rocksdb', initialize=False)
+    try:
+        if host.stats(count_blocks=False)['emm'] != loaded.extra['emm_rows']:
+            raise StateCorrupted("RocksDB row count differs from authenticated checkpoint")
+        worlds = {}
+        for tid in order:
+            secret = copy.copy(base)
+            secret.schema = schemas[tid]
+            secret.keys = dataclasses.replace(base.keys,col_keys=dict(base.sigma[tid]))
+            view = copy.copy(public);view.schema = schemas[tid]
+            enclave = Enclave(secret,domains=declared[tid])
+            worlds[tid] = TableWorld(schemas[tid],view,secret,enclave,host,None)
+        peers = {t:w.enclave for t,w in worlds.items()}
+        for world in worlds.values():
+            world.enclave._table_enclaves = peers
+        db = Database(worlds,base.registry,base.f1,base.f2,base.uc,capabilities,doc['counter_mode'])
+        for cid,seq in sequences.items():db._seq_holders[cid][0] = seq
+        problems = check_counter_invariant(worlds[order[0]].enclave,host)
+        if problems:
+            raise StateCorrupted("counter checkpoint mismatch: " + ';'.join(problems))
+    except BaseException:
+        host.close()
+        raise
     extras = loaded.extra.get('table_extra',{})
     return (db,extras) if return_extras else db

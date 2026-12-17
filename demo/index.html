@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBShield · 协议演示</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172539;
+      --muted: #56667b;
+      --line: #dce4ee;
+      --paper: #fff;
+      --ground: #f3f6fa;
+      --blue: #184ec3;
+      --blue-wash: #eef4ff;
+      --teal: #146650;
+      --teal-wash: #e9f6ef;
+      --violet: #683c99;
+      --violet-wash: #f3edfa;
+      --mono: "Cascadia Code", "Consolas", monospace;
+      font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--ground); }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .46; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    .bar { background: #142337; color: white; }
+    .bar-inner, main { width: min(100% - 48px, 1440px); margin-inline: auto; }
+    .bar-inner { display: flex; align-items: center; justify-content: space-between; height: 58px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: .01em; }
+    .brand svg { flex: none; }
+    main { padding-block: 30px 32px; }
+    .intro { margin-bottom: 20px; }
+    h1 { font-size: clamp(25px, 3vw, 38px); line-height: 1.25; letter-spacing: -.035em; }
+    .role { display: inline-flex; align-items: center; border-radius: 4px; padding: 4px 8px; font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap; }
+    .client { color: var(--blue); background: var(--blue-wash); }
+    .enclave { color: var(--violet); background: var(--violet-wash); }
+    .host { color: var(--teal); background: var(--teal-wash); }
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 9px; min-width: 0; }
+    .controls { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 14px; margin-bottom: 14px; }
+    .control-panel { padding: 15px 16px; }
+    .controls form { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .form-fields { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; min-width: 0; margin: 0; padding: 0; border: 0; }
+    .panel h2 { font-size: 16px; line-height: 1.35; }
+    .meta { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    label { display: grid; gap: 4px; font-size: 12px; font-weight: 650; }
+    input, select { min-height: 36px; min-width: 0; border: 1px solid #becbda; border-radius: 5px; padding: 6px 8px; line-height: 20px; color: var(--ink); background: white; }
+    input[type="number"] { width: 86px; font-family: var(--mono); }
+    input[type="file"] { max-width: min(260px, 100%); font-weight: 500; }
+    .sample-link { color: var(--blue); text-underline-offset: 2px; font-size: 12px; align-self: center; }
+    .primary, .light { border: 1px solid transparent; border-radius: 6px; padding: 7px 10px; line-height: 20px; font-size: 13px; font-weight: 680; }
+    .primary { background: var(--blue); color: white; padding-inline: 14px; }
+    .primary:hover:not(:disabled) { background: #103da2; }
+    .light { color: var(--ink); background: white; border-color: #ccd7e3; white-space: nowrap; }
+    .light:hover:not(:disabled) { background: var(--ground); border-color: #9caebf; }
+    .query-answer { margin-bottom: 14px; }
+    .query-answer .head { min-height: 44px; }
+    .query-answer .scroll { max-height: 198px; }
+    .metrics { display: flex; flex-wrap: wrap; align-items: center; padding: 10px 14px; gap: 24px; }
+    .metrics div { min-width: 66px; }
+    .metrics dt { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .metrics dd { font: 600 20px/1.45 var(--mono); white-space: nowrap; }
+    .metrics .unit { font: 12px "Segoe UI", sans-serif; margin-left: 4px; }
+    .notice { color: var(--muted); font-size: 13px; margin-bottom: 12px; line-height: 1.6; }
+    .notice:empty { display: none; }
+    .notice.error { color: #981e2e; font-weight: 650; }
+    .workbench { display: grid; grid-template-columns: minmax(204px, .73fr) minmax(315px, 1.15fr) minmax(345px, 1.35fr); gap: 14px; align-items: start; }
+    .head { padding: 14px 14px 12px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; }
+    .head-title { min-width: 0; }
+    .head-title .meta { margin-top: 2px; }
+    .navigator { padding: 9px; max-height: 530px; min-height: 180px; overflow: auto; }
+    .group-label { font-size: 11px; color: var(--muted); letter-spacing: .05em; margin: 9px 7px 5px; font-weight: 720; }
+    .step { width: 100%; text-align: left; padding: 8px 7px; display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 5px; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--ink); }
+    .step:hover { background: var(--ground); }
+    .step[aria-current="step"] { background: var(--blue-wash); border-color: #c8d7f5; }
+    .step-index { font: 11px/1.6 var(--mono); color: var(--muted); }
+    .step-title { display: block; font-size: 13px; line-height: 1.35; font-weight: 630; margin-bottom: 5px; overflow-wrap: anywhere; }
+    .pager { display: flex; gap: 7px; justify-content: space-between; padding: 11px; border-top: 1px solid var(--line); }
+    .pager button { flex: 1; }
+    .detail-body { padding: 15px; }
+    .detail-body h3 { font-size: 19px; line-height: 1.4; overflow-wrap: anywhere; }
+    .detail-body > p { font-size: 13px; margin-top: 7px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+    .fields { display: grid; gap: 1px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; margin-top: 13px; background: var(--line); }
+    .fields > div { display: grid; grid-template-columns: minmax(90px, .75fr) minmax(0, 1fr); gap: 8px; padding: 8px; background: #f9fbfd; }
+    .fields dt { font-size: 12px; color: var(--muted); font-weight: 630; overflow-wrap: anywhere; }
+    .fields dd { font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 190px; overflow: auto; }
+    .brc { margin-top: 14px; border: 1px solid #cbd9ea; border-radius: 6px; padding: 11px; }
+    .brc h4 { margin: 0; font-size: 14px; }
+    .brc p { margin-top: 4px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+    .brc-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 5px 9px; margin: 8px 0 4px; }
+    .brc-controls label { font-size: 11px; color: var(--muted); max-width: 100%; }
+    .brc-controls select { font-size: 12px; padding: 2px 5px; min-height: 27px; }
+    .brc svg { display: block; width: 100%; height: auto; margin-top: 6px; }
+    .brc line { stroke: #aebdcc; stroke-width: 1.5; stroke-dasharray: 3 3; }
+    .brc line.branch { stroke: #417ac4; stroke-width: 2; stroke-dasharray: none; }
+    .brc rect { fill: #f4f6f8; stroke: #c5cfd9; }
+    .brc text { fill: #526174; font: 14px var(--mono); text-anchor: middle; }
+    .brc .ancestor rect { fill: var(--blue-wash); stroke: #6991c5; }
+    .brc .chosen rect { fill: #164fa0; stroke: #164fa0; }
+    .brc .chosen text { fill: white; font-weight: 650; }
+    .storage-head { flex-wrap: wrap; align-items: center; }
+    .tabs { display: flex; gap: 2px; padding: 2px; background: var(--ground); border: 1px solid var(--line); border-radius: 6px; }
+    .tabs button { background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--muted); padding: 4px 7px; font: 600 11px/1.35 var(--mono); white-space: nowrap; }
+    .tabs button[aria-selected="true"] { background: white; border-color: #d5e0ee; color: var(--blue); }
+    .snapshot { display: flex; align-items: center; gap: 8px; padding: 7px 13px; border-bottom: 1px solid var(--line); color: var(--muted); background: white; }
+    .snapshot select { padding: 3px 5px; border: 1px solid #becbda; border-radius: 4px; color: var(--ink); background: white; font: inherit; }
+    .storage-status { border-bottom: 1px solid var(--line); padding: 8px 13px; font-size: 12px; background: #f9fbfd; color: var(--muted); }
+    .storage-status.has-reference { color: #104a38; background: #eaf8f0; }
+    .block-map { padding: 10px 13px; border-bottom: 1px solid var(--line); }
+    .block-map-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 7px; }
+    .block-map h3 { font-size: 13px; }
+    .block-map button { display: inline-flex; align-items: center; gap: 10px; border: 1px solid #becbda; border-radius: 4px; background: white; padding: 3px 7px; color: var(--ink); font: inherit; font-size: 12px; }
+    .block-map button span { color: var(--muted); font: 11px var(--mono); }
+    .block-map button.related { background: #def5e8; }
+    .block-map button.fresh { background: #fff2ce; }
+    .block-map button[aria-pressed="true"] { border-color: var(--blue); outline: 1px solid var(--blue); }
+    .block-members { max-height: 114px; overflow: auto; margin: 0 0 0 12px; list-style: none; padding: 0; }
+    .block-members li { position: relative; padding: 4px 0 0 19px; }
+    .block-members li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px dashed #6f8da8; }
+    .block-members li::after { content: ''; position: absolute; left: 0; top: 55%; width: 15px; border-top: 1px dashed #6f8da8; }
+    .block-members li:last-child::before { bottom: 45%; }
+    .storage-pager { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 7px 10px; border-top: 1px solid var(--line); }
+    .storage-pager button { padding: 2px 7px; font-size: 12px; }
+    .scroll { max-height: 345px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th { text-align: left; color: var(--muted); background: white; position: sticky; top: 0; z-index: 1; font-size: 11px; font-weight: 650; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid #edf0f4; }
+    .storage-table col:first-child { width: 107px; }
+    .storage-table col:nth-child(2) { width: 41%; }
+    .storage-table td { color: #294158; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .storage-table tr.related td { background: #def5e8; color: #134532; }
+    .storage-table tr.related td:first-child { box-shadow: inset 3px 0 #2f8b61; }
+    .storage-table tr.active td { background: #e9effd; }
+    .storage-table tr.fresh td { background: #fff2ce; }
+    .storage-table tr.fresh.active td { background: #ffe5a0; }
+    .storage-table tr.fresh:not(.related) td:first-child { box-shadow: inset 3px 0 #d38504; }
+    .fresh-label { margin-left: 5px; padding: 1px 3px; border-radius: 3px; color: #824200; background: #ffe09b; font-size: 10px; font-weight: 750; }
+    .hex { font-family: var(--mono); }
+    .table-link { font: inherit; color: var(--blue); text-decoration: underline; text-underline-offset: 2px; border: 0; background: none; padding: 0; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+    .byte-detail { padding: 11px 13px 13px; border-top: 1px solid var(--line); background: #f8fafc; border-radius: 0 0 9px 9px; }
+    .byte-detail h3 { font-size: 13px; }
+    .byte-title { display: flex; justify-content: space-between; align-items: center; gap: 9px; }
+    .byte-pair { margin-top: 7px; }
+    .byte-pair dt { font-size: 11px; color: var(--muted); font-weight: 680; }
+    .byte-pair dd { background: white; border: 1px solid var(--line); padding: 5px 7px; margin-top: 3px; border-radius: 4px; font: 11px/1.6 var(--mono); overflow-wrap: anywhere; max-height: 116px; overflow: auto; user-select: all; }
+    .empty { padding: 13px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+    .source { margin-top: 14px; }
+    .source .scroll { max-height: 237px; }
+    .source th, .source td { padding-left: 14px; }
+    .source td { font: 12px var(--mono); }
+    [hidden] { display: none !important; }
+    @media (max-width: 1080px) {
+      .workbench { grid-template-columns: minmax(205px, .75fr) minmax(285px, 1fr); }
+      .storage { grid-column: 1 / -1; }
+      .navigator { max-height: 340px; }
+    }
+    @media (max-width: 850px) {
+      .controls { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 690px) {
+      .bar-inner, main { width: calc(100% - 26px); }
+      main { padding-top: 20px; }
+      .workbench { grid-template-columns: 1fr; }
+      .control-panel { padding: 12px; }
+      .workbench .storage { grid-column: auto; }
+      .navigator { max-height: 245px; min-height: 80px; }
+      .storage-table col:first-child { width: 92px; }
+      .storage-table col:nth-child(2) { width: 38%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <div class="brand">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2.75 20 6v6.1c0 4.45-3.15 7.27-8 9.15-4.85-1.88-8-4.7-8-9.15V6l8-3.25Z" stroke="#7ab0ff" stroke-width="1.65"/>
+          <path d="M8.5 12.1 11 14.6l4.8-5.02" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        DBShield
+      </div>
+    </div>
+  </header>
+  <main>
+    <h1 class="intro">加密数据库</h1>
+    <div class="controls">
+      <section class="panel control-panel" aria-labelledby="upload-title">
+        <h2 id="upload-title">新增观测</h2>
+        <form id="upload-form">
+          <label>录入方式
+            <select id="upload-mode"><option value="manual">手动填写</option><option value="table">上传观测表</option></select>
+          </label>
+          <fieldset class="form-fields" id="upload-manual" aria-label="观测字段">
+            <label>压力（dbar）<input id="upload-pressure" type="number" min="0.01" max="12000" step="0.01" required></label>
+            <label>温度（°C）<input id="upload-temperature" type="number" min="-3" max="41" step="0.001" required></label>
+          </fieldset>
+          <fieldset class="form-fields" id="upload-table" aria-label="上传预处理后的观测表" hidden disabled>
+            <label>CSV 或 JSON（每次最多 128 条）<input id="upload-file" type="file" accept=".csv,.json" required></label>
+            <a class="sample-link" href="/example.csv" download="argo_observations.csv">下载示例 CSV</a>
+          </fieldset>
+          <button class="primary" id="upload" type="submit" disabled>提交入库</button>
+        </form>
+      </section>
+      <section class="panel control-panel" aria-labelledby="query-title">
+        <h2 id="query-title">查询观测</h2>
+        <form id="query-form">
+          <label>筛选条件
+            <select id="query-filter">
+              <option value="pressure_range">压力范围</option><option value="pressure_equal">压力等值</option><option value="record_id">记录 ID</option>
+            </select>
+          </label>
+          <fieldset class="form-fields" data-filter="pressure_range" aria-label="压力范围">
+            <label>下界（dbar）<input id="low" type="number" value="100" min="0" max="12000" step="0.01" required></label>
+            <label>上界（dbar）<input id="high" type="number" value="120" min="0" max="12000" step="0.01" required></label>
+          </fieldset>
+          <fieldset class="form-fields" data-filter="pressure_equal" aria-label="压力等值" hidden disabled>
+            <label>压力（dbar）<input id="query-pressure" type="number" value="100" min="0.01" max="12000" step="0.01" required></label>
+          </fieldset>
+          <fieldset class="form-fields" data-filter="record_id" aria-label="记录 ID" hidden disabled>
+            <label>记录 ID<input id="record-id" type="number" value="1" min="1" step="1" required></label>
+          </fieldset>
+          <label>返回结果
+            <select id="query-result">
+              <option value="count_avg">数量和平均温度</option><option value="rows">观测明细</option><option value="count">记录数量</option>
+              <option value="avg">平均温度</option><option value="sum">温度合计</option><option value="min">最低温度</option><option value="max">最高温度</option>
+            </select>
+          </label>
+          <button class="primary" id="query" type="submit" disabled>执行查询</button>
+        </form>
+      </section>
+    </div>
+    <p class="notice" id="notice" role="status"></p>
+    <section class="panel query-answer" id="query-answer" aria-labelledby="result-title" hidden>
+      <div class="head"><h2 id="result-title">查询结果</h2><span class="meta" id="result-condition"></span></div>
+      <dl class="metrics" id="result-metrics"></dl>
+      <div class="scroll" id="result-table" hidden>
+        <table>
+          <thead><tr><th scope="col">记录 ID</th><th scope="col">压力（dbar）</th><th scope="col">温度（°C）</th></tr></thead>
+          <tbody id="result-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <div class="workbench">
+      <section class="panel" aria-labelledby="trace-title">
+        <div class="head"><h2 id="trace-title">执行轨迹</h2><span class="meta" id="step-count"></span></div>
+        <nav class="navigator" id="timeline" aria-label="协议步骤">
+          <p class="empty">暂无记录</p>
+        </nav>
+        <div class="pager">
+          <button type="button" class="light" id="previous" disabled>← 上一步</button>
+          <button type="button" class="light" id="next" disabled>下一步 →</button>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="detail-title">
+        <div class="head"><h2 id="detail-title">步骤明细</h2><span class="role" id="selected-role" hidden></span></div>
+        <div class="detail-body" id="detail">
+          <p>请选择一个步骤</p>
+        </div>
+      </section>
+      <section class="panel storage" aria-labelledby="storage-title">
+        <div class="head storage-head">
+          <div class="head-title"><h2 id="storage-title">Host 密文存储</h2><p class="meta" id="backend">PostgreSQL</p></div>
+          <div class="tabs" role="tablist" aria-label="密文索引">
+            <button type="button" id="tab-edb" role="tab" data-store="EDB" aria-selected="true" aria-controls="storage-content">EDB</button>
+            <button type="button" id="tab-emm" role="tab" data-store="EMM" aria-selected="false" aria-controls="storage-content" tabindex="-1">EMM</button>
+          </div>
+        </div>
+        <label class="snapshot" for="snapshot" id="snapshot-control" hidden>存储快照
+          <select id="snapshot">
+            <option value="before">重建前</option>
+            <option value="after">重建后</option>
+          </select>
+        </label>
+        <div id="storage-content" role="tabpanel" aria-labelledby="tab-edb" tabindex="0">
+          <p class="storage-status" id="storage-status"></p>
+          <section class="block-map" id="block-map" aria-label="EDB 块内关系" hidden></section>
+          <div class="scroll">
+            <table class="storage-table">
+              <colgroup><col><col><col></colgroup>
+              <thead><tr><th scope="col">类型</th><th scope="col" id="kv-address">addr · Hex</th><th scope="col" id="kv-value">block · Hex</th></tr></thead>
+              <tbody id="storage-rows"><tr><td colspan="3">等待加载</td></tr></tbody>
+            </table>
+          </div>
+          <div class="storage-pager" id="storage-pager" hidden>
+            <button class="light" id="page-previous" type="button" aria-label="上一页密文">上一页</button>
+            <span class="meta" id="page-count"></span>
+            <button class="light" id="page-next" type="button" aria-label="下一页密文">下一页</button>
+          </div>
+          <div class="byte-detail" id="byte-detail" hidden></div>
+        </div>
+      </section>
+    </div>
+    <section class="panel source" aria-labelledby="source-title">
+      <div class="head">
+        <h2 id="source-title">客户端观测</h2>
+        <span class="meta" id="source-count"></span>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th scope="col">记录 ID</th><th scope="col">压力（dbar）</th><th scope="col">温度（°C）</th></tr></thead>
+          <tbody id="source-rows"><tr><td colspan="3">等待加载</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const element = (tag, value, className) => {
+      const node = document.createElement(tag);
+      if (value !== undefined) node.textContent = value;
+      if (className) node.className = className;
+      return node;
+    };
+    const tabs = Array.from(document.querySelectorAll('[data-store]'));
+    const aggregateNames = { count_avg: '平均温度', avg: '平均温度', sum: '温度合计', min: '最低温度', max: '最高温度' };
+    const roleNames = { Client: 'Client · 客户端', Enclave: 'Enclave · 可信端', Host: 'Host · 存储端' };
+    const state = { events: [], before: { EDB: [], EMM: [] }, after: null, fresh: new Set(), rebuild: null, snapshot: 'before', step: -1, store: 'EDB', page: 0, address: '' };
+    const refKey = ({store, address}) => `${store}:${address}`;
+    const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 8, useGrouping: false });
+    const pageSize = 50;
+    let busy = true;
+
+    const viewers = {
+      timeline: byId('timeline'),
+      detail: byId('detail'),
+      storage: byId('storage-rows'),
+      bytes: byId('byte-detail'),
+      rows: byId('source-rows'),
+    };
+
+    function notify(message, error = false) {
+      byId('notice').textContent = message;
+      byId('notice').classList.toggle('error', error);
+    }
+
+    function drawRows(table, rows) {
+      table.replaceChildren(...rows.map((row) => {
+        const tr = element('tr');
+        tr.append(element('td', row.record_id), element('td', row.pressure), element('td', row.temperature));
+        return tr;
+      }));
+      if (!rows.length) {
+        const cell = element('td', '暂无记录');
+        cell.colSpan = 3;
+        table.insertRow().append(cell);
+      }
+    }
+
+    function drawResults(latest) {
+      const visible = latest?.kind === 'query';
+      byId('query-answer').hidden = !visible;
+      if (!visible) return;
+      const summary = byId('result-metrics');
+      summary.replaceChildren();
+      function metric(label, value, unit) {
+        const item = element('div');
+        const amount = element('dd', value == null ? '—' : number.format(value));
+        if (value != null && unit) amount.append(element('span', unit, 'unit'));
+        item.append(element('dt', label), amount);
+        summary.append(item);
+      }
+      const condition = latest.record_id != null ? `记录 #${latest.record_id}`
+        : latest.pressure != null ? `压力 ${latest.pressure} dbar`
+        : latest.low != null && latest.high != null ? `压力 ${latest.low}–${latest.high} dbar` : '';
+      byId('result-condition').textContent = condition;
+      metric('命中记录', latest.count);
+      if (aggregateNames[latest.result]) metric(aggregateNames[latest.result], latest.value, '°C');
+      const showRows = latest.result === 'rows';
+      byId('result-table').hidden = !showRows;
+      if (showRows) drawRows(byId('result-rows'), latest.rows || []);
+    }
+
+    function drawTimeline() {
+      viewers.timeline.replaceChildren();
+      if (!state.events.length) viewers.timeline.append(element('p', '暂无记录', 'empty'));
+      let phase = '';
+      for (const [index, event] of state.events.entries()) {
+        if (event.phase !== phase) {
+          phase = event.phase;
+          viewers.timeline.append(element('h3', phase === 'update' ? '更新' : '查询', 'group-label'));
+        }
+        const button = element('button', undefined, 'step');
+        button.type = 'button';
+        button.dataset.step = index;
+        const content = element('span');
+        content.append(
+          element('span', event.title, 'step-title'),
+          element('span', roleNames[event.role] || event.role, 'role ' + event.role.toLowerCase()),
+        );
+        button.append(element('span', String(index + 1).padStart(2, '0'), 'step-index'), content);
+        button.addEventListener('click', () => selectStep(index));
+        viewers.timeline.append(button);
+      }
+    }
+
+    function brcDiagram(fields) {
+      const path = fields['压力 BRC 路径（dbar）'];
+      const cover = fields['BRC 区间（dbar）'];
+      if (!path && !cover) return null;
+      const root = (path ? path[0] : fields['BRC 根区间（dbar）']);
+      if (!root) return null;
+      const ticks = interval => interval.map(n => Math.round(n * 100));
+      const label = ([a, b]) => a === b ? String(a / 100) : `${a / 100}–${b / 100}`;
+      const nodes = (path || cover).map(ticks);
+      const chosen = new Set(nodes.map(pair => pair.join()));
+      const section = element('section', undefined, 'brc');
+      const isUpdate = Boolean(path);
+      const request = isUpdate ? nodes[nodes.length - 1] : ticks(fields['压力区间（dbar）']);
+      section.append(element('h4', isUpdate ? '压力索引 · 更新路径' : '压力索引 · 查询覆盖'),
+        element('p', isUpdate
+          ? `${label(request)} dbar 从根到叶经过 ${nodes.length} 个节点。P2 为沿途每个深蓝节点写入一条索引。`
+          : `${label(request)} dbar 由 ${nodes.length} 个不重叠的区间覆盖。深蓝是选中的区间，浅蓝是它们的祖先。`));
+      const controls = element('div', undefined, 'brc-controls');
+      function selector(caption) {
+        const field = element('label', caption);
+        const select = element('select');
+        field.append(select);
+        controls.append(field);
+        return select;
+      }
+      const target = !isUpdate && selector('定位覆盖节点（dbar）');
+      if (target) nodes.forEach((p, i) => target.add(new Option(label(p), i)));
+      const depth = selector('从哪一层看');
+      const ns = 'http://www.w3.org/2000/svg';
+      const tag = (name, attrs) => {
+        const obj = document.createElementNS(ns, name);
+        for (const [key, val] of Object.entries(attrs)) obj.setAttribute(key, val);
+        return obj;
+      };
+      const svg = tag('svg', {role: 'img', 'aria-label': '压力二叉区间树，各节点标注 dbar 闭区间'});
+      section.append(controls, svg);
+      let branch;
+      function locate() {
+        const wanted = isUpdate ? request : nodes[target.selectedIndex];
+        branch = [ticks(root)];
+        while (branch.at(-1)[0] !== wanted[0] || branch.at(-1)[1] !== wanted[1]) {
+          const [a, b] = branch.at(-1);
+          const mid = Math.floor((a + b) / 2);
+          branch.push(wanted[1] <= mid ? [a, mid] : [mid + 1, b]);
+        }
+        depth.replaceChildren();
+        branch.forEach((_, i) => depth.add(new Option(i === 0 ? '第 0 层（根）' : `第 ${i} 层`, i)));
+        depth.selectedIndex = Math.max(0, branch.length - 3);
+        draw();
+      }
+      function draw() {
+        svg.replaceChildren();
+        const top = branch[depth.selectedIndex];
+        const rows = Math.min(3, Math.log2(top[1] - top[0] + 1) + 1);
+        svg.setAttribute('viewBox', `0 0 400 ${(rows - 1) * 54 + 44}`);
+        function visit(pair, x, level, parentX) {
+          const [a, b] = pair;
+          const y = 22 + level * 54;
+          const selected = chosen.has(pair.join());
+          const ancestor = !isUpdate && nodes.some(([lo, hi]) => lo >= a && hi <= b);
+          if (level) svg.append(tag('line', {x1: parentX, y1: y - 35, x2: x, y2: y - 19,
+            class: selected || ancestor ? 'branch' : ''}));
+          const g = tag('g', {class: selected ? 'chosen' : ancestor ? 'ancestor' : ''});
+          const title = tag('title', {});
+          title.textContent = `第 ${depth.selectedIndex + level} 层 · ${label(pair)} dbar`;
+          g.append(title, tag('rect', {x: x - 47, y: y - 18, width: 94, height: 36, rx: 7}));
+          const lines = label(pair).length <= 10 ? [label(pair)] : [a / 100, '–' + b / 100];
+          lines.forEach((value, i) => {
+            const t = tag('text', {x, y: y + (lines.length === 1 ? 4 : i * 14 - 3)});
+            t.textContent = value;
+            g.append(t);
+          });
+          svg.append(g);
+          if (level + 1 === rows) return;
+          const mid = Math.floor((a + b) / 2);
+          const dx = 100 / (2 ** level);
+          visit([a, mid], x - dx, level + 1, x);
+          visit([mid + 1, b], x + dx, level + 1, x);
+        }
+        visit(top, 200, 0);
+      }
+      if (target) target.onchange = locate;
+      depth.onchange = draw;
+      locate();
+      return section;
+    }
+
+    function drawDetail(event) {
+      const badge = byId('selected-role');
+      badge.hidden = false;
+      badge.textContent = roleNames[event.role] || event.role;
+      badge.className = 'role ' + event.role.toLowerCase();
+      viewers.detail.replaceChildren(element('h3', event.title), element('p', event.detail));
+      const fields = Object.entries(event.fields || {});
+      if (!fields.length) return;
+      const tree = brcDiagram(event.fields);
+      if (tree) viewers.detail.append(tree);
+      const list = element('dl', undefined, 'fields');
+      for (const [label, value] of fields) {
+        if (tree && ['压力 BRC 路径（dbar）','BRC 根区间（dbar）','压力区间（dbar）','BRC 区间（dbar）'].includes(label)) continue;
+        const pair = element('div');
+        const display = typeof value === 'object' && value !== null ? JSON.stringify(value, null, 2) : String(value ?? '—');
+        pair.append(element('dt', label), element('dd', display));
+        list.append(pair);
+      }
+      viewers.detail.append(list);
+    }
+
+    function drawByteDetails(entry) {
+      viewers.bytes.hidden = !entry;
+      viewers.bytes.replaceChildren();
+      if (!entry) return;
+      const head = element('div', undefined, 'byte-title');
+      const copy = element('button', '复制密文', 'light');
+      copy.type = 'button';
+      copy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(entry.value);
+          copy.textContent = '已复制';
+        } catch {
+          copy.textContent = '可选中文本复制';
+        }
+      });
+      head.append(element('h3', '完整字节'), copy);
+      const list = element('dl');
+      for (const [label, value] of [['地址', entry.address], ['密文', entry.value]]) {
+        const pair = element('div', undefined, 'byte-pair');
+        pair.append(element('dt', label), element('dd', value));
+        list.append(pair);
+      }
+      viewers.bytes.append(head, list);
+    }
+
+    function drawBlockMap(entry, entries, isFresh, isRelated) {
+      const panel = byId('block-map');
+      const header = state.store === 'EDB' && entry && (entry.block ? entry :
+        entries.find((row) => row.block?.members.includes(entry.address)));
+      panel.hidden = !header;
+      panel.replaceChildren();
+      if (!header) return;
+      const {round, flag, members} = header.block;
+      const heading = element('div', undefined, 'block-map-head');
+      heading.append(element('h3', '块头与索引条目'), element('span',
+        `第 ${round} 轮 · ${flag === 0 ? '融合块' : '普通块'} · ${members.length} 条`, 'meta'));
+      heading.title = '虚线表示根据同一轮次状态推导出的条目地址。';
+      const positions = new Map(entries.map((row, index) => [row.address, index]));
+      function node(label, row) {
+        const button = element('button', label);
+        button.type = 'button';
+        button.title = row.address;
+        button.dataset.address = row.address;
+        button.setAttribute('aria-pressed', String(state.address === row.address));
+        button.classList.toggle('fresh', isFresh(row));
+        button.classList.toggle('related', isRelated(row));
+        button.append(element('span', row.address.slice(0, 8) + '…' + row.address.slice(-4)));
+        button.addEventListener('click', () => {
+          state.address = row.address;
+          state.page = Math.floor(positions.get(row.address) / pageSize);
+          drawStorage();
+          const selected = viewers.storage.querySelector('tr.active');
+          const viewport = viewers.storage.closest('.scroll');
+          if (selected) viewport.scrollTop += selected.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 35;
+          panel.querySelector('[aria-pressed="true"]')?.focus({preventScroll: true});
+        });
+        return button;
+      }
+      const list = element('ul', undefined, 'block-members');
+      members.forEach((address, i) => {
+        const position = positions.get(address);
+        if (position === undefined) return;
+        const branch = element('li');
+        branch.append(node(`条目 ${i + 1}`, entries[position]));
+        list.append(branch);
+      });
+      panel.append(heading, node('块头', header), list);
+      const active = list.querySelector('[aria-pressed="true"]');
+      if (active && active.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom) {
+        list.scrollTop = active.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+      }
+    }
+
+    function drawStorage() {
+      const snapshot = state[state.snapshot];
+      const feed = snapshot[state.store] || [];
+      const refs = state.events[state.step]?.refs || [];
+      const related = new Set(refs.filter((ref) => ref.store === state.store).map((ref) => ref.address));
+      const beforeRebuild = state.rebuild && state.snapshot === 'before' && state.step < state.rebuild.step;
+      const freshRefs = beforeRebuild ? state.rebuild.fresh : state.fresh;
+      const isFresh = (entry) => freshRefs.has(`${state.store}:${entry.address}`);
+      const isRelated = (entry) => related.has(entry.address);
+      const matched = feed.filter(isRelated);
+      const added = feed.filter(isFresh);
+      const entries = [...matched, ...added.filter((entry) => !isRelated(entry)),
+        ...feed.filter((entry) => !isRelated(entry) && !isFresh(entry))];
+      for (const tab of tabs) {
+        const store = tab.dataset.store;
+        const selected = store === state.store;
+        tab.textContent = store + ' ' + (snapshot[store] || []).length;
+        tab.setAttribute('aria-selected', selected);
+        tab.tabIndex = selected ? 0 : -1;
+      }
+      byId('storage-content').setAttribute('aria-labelledby', 'tab-' + state.store.toLowerCase());
+      byId('kv-address').textContent = state.store === 'EDB' ? 'addr · Hex' : 'u · Hex';
+      byId('kv-value').textContent = state.store === 'EDB' ? 'block · Hex' : 'e · Hex';
+      const status = byId('storage-status');
+      const labels = [];
+      if (added.length) labels.push(`本次新增 ${added.length} 条`);
+      if (matched.length) labels.push(`当前步骤关联 ${matched.length} 条`);
+      status.textContent = labels.join(' · ');
+      status.hidden = !labels.length;
+      status.classList.toggle('has-reference', matched.length > 0);
+      const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
+      byId('storage-pager').hidden = pageCount < 2;
+      byId('page-count').textContent = `${state.page + 1} / ${pageCount}`;
+      byId('page-previous').disabled = state.page === 0;
+      byId('page-next').disabled = state.page + 1 >= pageCount;
+      const page = entries.slice(state.page * pageSize, (state.page + 1) * pageSize);
+      viewers.storage.replaceChildren(...page.map((entry) => {
+        const tr = element('tr');
+        const fresh = isFresh(entry);
+        tr.classList.toggle('related', isRelated(entry));
+        tr.classList.toggle('fresh', fresh);
+        tr.classList.toggle('active', state.address === entry.address);
+        const kind = element('td', entry.kind);
+        if (fresh) kind.append(element('span', '新增', 'fresh-label'));
+        const address = element('td', undefined, 'hex');
+        const link = element('button', entry.address, 'table-link');
+        link.type = 'button';
+        link.title = entry.address;
+        link.addEventListener('click', () => {
+          state.address = entry.address;
+          for (const row of viewers.storage.rows) row.classList.toggle('active', row === tr);
+          drawByteDetails(entry);
+          drawBlockMap(entry, entries, isFresh, isRelated);
+        });
+        address.append(link);
+        tr.append(kind, address, element('td', entry.value, 'hex'));
+        return tr;
+      }));
+      if (!entries.length) {
+        const row = element('tr');
+        const cell = element('td', '暂无记录');
+        cell.colSpan = 3;
+        row.append(cell);
+        viewers.storage.append(row);
+      }
+      const selected = page.find((entry) => entry.address === state.address);
+      drawByteDetails(selected);
+      drawBlockMap(selected || page[0], entries, isFresh, isRelated);
+    }
+
+    function selectStep(index, scroll = true) {
+      const event = state.events[index];
+      if (!event) return;
+      state.step = index;
+      state.snapshot = state.after && event.snapshot === 'after' ? 'after' : 'before';
+      byId('snapshot').value = state.snapshot;
+      const refs = event.refs || [];
+      if (refs.length && !refs.some((ref) => ref.store === state.store)) state.store = refs[0].store;
+      state.address = '';
+      state.page = 0;
+      let current;
+      for (const step of viewers.timeline.querySelectorAll('.step')) {
+        if (Number(step.dataset.step) === index) {
+          step.setAttribute('aria-current', 'step');
+          current = step;
+        } else {
+          step.removeAttribute('aria-current');
+        }
+      }
+      if (scroll) current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      byId('step-count').textContent = (index + 1) + ' / ' + state.events.length;
+      byId('previous').disabled = index === 0;
+      byId('next').disabled = index === state.events.length - 1;
+      drawDetail(event);
+      drawStorage();
+    }
+
+    function selectStore(tab) {
+      state.store = tab.dataset.store;
+      state.address = '';
+      state.page = 0;
+      drawStorage();
+    }
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => selectStore(tab));
+      tab.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const other = tabs.find((candidate) => candidate !== tab);
+        selectStore(other);
+        other.focus();
+      });
+    }
+    byId('next').addEventListener('click', () => selectStep(state.step + 1));
+    byId('previous').addEventListener('click', () => selectStep(state.step - 1));
+    byId('snapshot').addEventListener('change', () => {
+      state.snapshot = byId('snapshot').value;
+      state.address = '';
+      state.page = 0;
+      drawStorage();
+    });
+
+    function movePage(offset) {
+      state.page += offset;
+      state.address = '';
+      drawStorage();
+      viewers.storage.closest('.scroll').scrollTop = 0;
+    }
+
+    byId('page-previous').addEventListener('click', () => movePage(-1));
+    byId('page-next').addEventListener('click', () => movePage(1));
+
+    async function request(path, options) {
+      const response = await fetch(path, options);
+      if (!response.ok && !response.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('服务返回 HTTP ' + response.status);
+      }
+      const data = await response.json();
+      if (!response.ok || data.error) throw new Error(data.error || '服务返回 HTTP ' + response.status);
+      return data;
+    }
+
+    function applyState(data) {
+      state.events = data.events || [];
+      state.before = data.storage;
+      state.after = data.storage_after;
+      state.fresh = new Set(data.new_refs.map(refKey));
+      state.rebuild = data.rebuild ? {step: data.rebuild.step, fresh: new Set(data.rebuild.new_refs.map(refKey))} : null;
+      state.step = -1;
+      state.store = 'EDB';
+      state.page = 0;
+      state.snapshot = 'before';
+      state.address = '';
+      byId('snapshot').value = 'before';
+      byId('snapshot-control').hidden = !state.after;
+      byId('backend').textContent = data.backend;
+      byId('source-count').textContent = `${data.rows.length} 行`;
+      drawRows(viewers.rows, data.rows);
+      drawResults(data.latest);
+      drawTimeline();
+      if (state.events.length) selectStep(0, false);
+      else {
+        byId('previous').disabled = true;
+        byId('next').disabled = true;
+        byId('selected-role').hidden = true;
+        byId('step-count').textContent = '';
+        viewers.detail.replaceChildren(element('p', '请选择一个步骤'));
+        drawStorage();
+      }
+    }
+
+    function post(path, payload) {
+      return request(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    }
+
+    function setBusy(action) {
+      busy = Boolean(action);
+      byId('upload').disabled = busy;
+      byId('query').disabled = busy;
+      byId('upload').textContent = action === 'upload' ? '入库中…' : '提交入库';
+      byId('query').textContent = action === 'query' ? '查询中…' : '执行查询';
+    }
+
+    function toggleFields(fields, show) {
+      fields.hidden = !show;
+      fields.disabled = !show;
+    }
+
+    byId('upload-mode').addEventListener('change', () => {
+      const manual = byId('upload-mode').value === 'manual';
+      toggleFields(byId('upload-manual'), manual);
+      toggleFields(byId('upload-table'), !manual);
+    });
+
+    byId('query-filter').addEventListener('change', () => {
+      for (const fields of document.querySelectorAll('[data-filter]')) {
+        toggleFields(fields, fields.dataset.filter === byId('query-filter').value);
+      }
+    });
+
+    byId('upload-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      setBusy('upload');
+      notify('正在加密并写入新增观测。');
+      try {
+        const mode = byId('upload-mode').value;
+        const file = byId('upload-file').files[0];
+        const payload = mode === 'manual'
+          ? { mode, pressure: byId('upload-pressure').valueAsNumber, temperature: byId('upload-temperature').valueAsNumber }
+          : { mode, content: await file.text(), filename: file.name };
+        const data = await post('/api/upload', payload);
+        applyState(data);
+        notify(`已新增 ${data.latest.added} 条观测。`);
+        byId('upload-file').value = '';
+      } catch (error) {
+        notify(error.message, true);
+      } finally {
+        setBusy('');
+      }
+    });
+
+    byId('query-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const filter = byId('query-filter').value;
+      const result = byId('query-result').value;
+      const criteria = filter === 'pressure_range' ? { low: byId('low').valueAsNumber, high: byId('high').valueAsNumber }
+        : filter === 'pressure_equal' ? { pressure: byId('query-pressure').valueAsNumber }
+        : { record_id: byId('record-id').valueAsNumber };
+      if (criteria.low > criteria.high) {
+        notify('压力下界不能大于上界。', true);
+        return;
+      }
+      setBusy('query');
+      notify('正在执行查询。');
+      try {
+        applyState(await post('/api/query', { filter, result, ...criteria }));
+        notify('');
+      } catch (error) {
+        notify(error.message, true);
+      } finally {
+        setBusy('');
+      }
+    });
+
+    request('/api/config').then(applyState).catch((error) => notify(error.message, true)).finally(() => setBusy(''));
+  </script>
+</body>
+</html>

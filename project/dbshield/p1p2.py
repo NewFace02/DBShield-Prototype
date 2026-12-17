@@ -10,6 +10,7 @@ DELETE is explicitly deferred. Random r.id is an approved input convention.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Mapping, Tuple
@@ -284,14 +285,9 @@ class _P2Snapshot:
         self._remote = hasattr(host, "snapshot") and hasattr(host, "restore")
         if self._remote:
             self._remote_token = host.snapshot()
-        # 密文状态在 PostgreSQL 里，内存中没有可拷贝的字典。
-        # 用 **SAVEPOINT** 作为 P2 的事务边界：失败 ROLLBACK、成功 RELEASE+COMMIT。
-        # 这样 P2 的批量写入是**一个数据库事务**，不会留下半提交。
-        self._pg = None
-        if not self._remote:
-            self._pg = getattr(getattr(host._pt, "blocks", None),
-                               "pg_backend", None)
-        self._pg_token = self._pg.begin_snapshot() if self._pg is not None else None
+        self._backend = None if self._remote else getattr(host._pt.blocks, "backend", None)
+        self._local_token = (self._backend.begin_snapshot(track_pending=False)
+                             if self._backend is not None else None)
         self.counters = {t: st.table_counters.get(t).c_T
                          for t in st.table_counters.table_ids()}
         peers = getattr(enclave, "_table_enclaves", {st.schema.table_id: enclave})
@@ -299,7 +295,7 @@ class _P2Snapshot:
         if not self._remote:
             self.host_ct_db = host.ct_db
             self.host_shifts = host._pt.sme_counter_host._shifts
-        if not self._remote and self._pg is None:
+        if not self._remote and self._backend is None:
             self.host_blocks = {a:host._pt.blocks.get(a) for a in block_addresses}
             self.host_emm = {a:host._pt.emm.entries.get(a) for a in row_addresses}
         self.sme_cr = st.sme_counter.cr
@@ -307,20 +303,19 @@ class _P2Snapshot:
         self.sme_pending = dict(st.sme_counter._pending)
 
     def release(self) -> None:
-        """提交成功后释放快照（PG 模式下让事务**提交**）。"""
-        if self._pg_token is not None:
-            self._pg.release_snapshot(self._pg_token)
-            self._pg_token = None
+        """提交 Host 的密文批次。"""
+        if self._local_token is not None:
+            self._backend.release_snapshot(self._local_token)
+            self._local_token = None
         if self._remote_token is not None:
             self._host.release(self._remote_token)
             self._remote_token = None
 
     def restore(self) -> None:
         st, host = self._st, self._host
-        if self._pg_token is not None:
-            # PG 侧由数据库自己回滚（密文状态不在本进程内存）
-            self._pg.rollback_snapshot(self._pg_token)
-            self._pg_token = None
+        if self._local_token is not None:
+            self._backend.rollback_snapshot(self._local_token)
+            self._local_token = None
         for t, c in self.counters.items():
             st.table_counters.set(t, st.table_counters.get(t).__class__(c_T=c))
         for peer_state, count in self.diagnostic_counts:
@@ -329,7 +324,7 @@ class _P2Snapshot:
             # 密文状态由 Host 进程自己回滚
             self._host.restore(self._remote_token)
             self._remote_token = None
-        elif self._pg is None:
+        elif self._backend is None:
             for a,value in self.host_blocks.items():
                 if value is None:
                     host._pt.blocks._blocks.pop(a,None)
@@ -343,7 +338,6 @@ class _P2Snapshot:
         if not self._remote:
             host._pt.sme_counter_host.adopt(self.host_ct_db)
             host._pt.sme_counter_host._shifts = self.host_shifts
-        # PG 模式：密文已在 restore() 开头由 ROLLBACK TO SAVEPOINT 回滚
         st.sme_counter.cr = self.sme_cr
         st.sme_counter.committed.clear()
         st.sme_counter.committed.update(self.sme_committed)
@@ -379,10 +373,10 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
 
     # ---- l.16：按表分组 DBu ----
     batch = list(st.pending_updates)
-    tables = tuple(dict.fromkeys(u.table_id for u in batch))
-    by_table = {t: [] for t in tables}
+    by_table = defaultdict(list)
     for upd in batch:
         by_table[upd.table_id].append(upd)
+    tables = tuple(by_table)
     for table_updates in by_table.values():
         if len({u.f_point for u in table_updates}) != 1:
             raise P1P2Error("P2 requires a distinct consistent f_T for each table")
@@ -397,16 +391,18 @@ def enclave_p2_maintain(enclave: Enclave, host: Host) -> P2Report:
         blocks = {}
         for table_id, table_updates in by_table.items():
             target = getattr(enclave, "_table_enclaves", {}).get(table_id, enclave)
-            phi = {}
+            phi = defaultdict(list)
+            paths = {}
             for upd in table_updates:
                 trusted = upd.trusted
                 entry = edb_block.EdbEntry(op="add", rid=upd.rid,
-                                           rtk=trusted.row_token)
-                for node in target._index_nodes(trusted.content.fields):
-                    phi.setdefault(node, []).append(entry)
+                                           rtk=trusted.row_token).encode()
+                for node in target._index_nodes(trusted.content.fields, paths):
+                    phi[node].append(entry)
+            del paths
             states = target.node_states(phi, target.next_write_state, table_updates[0].f_point)
             for state, entries in zip(states, phi.values()):
-                blocks.update(edb_block.iter_index_entries(state, entries))
+                blocks.update(edb_block.iter_packed_index_entries(state, entries))
             del phi, states
         # EDB' is an abstract set. Publish in opaque-address order so Python
         # insertion order cannot reveal the private Phi node grouping.

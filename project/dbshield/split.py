@@ -1,46 +1,7 @@
-"""Phase 6.1 —— Host / Enclave **跨进程**信任边界
+"""Local IPC for the Enclave–Host boundary.
 
-================================================================================
-【为什么需要本模块】
-================================================================================
-Phase ≤5 的 Host / Client / Enclave 都是**同一个 Python 进程内的对象**。
-`Host` 只是个"约定不可信"的类，代码里随时可以直接读 `enclave._st`（没有任何
-强制边界）。Gramine 部署前必须建立**真实的进程边界**：
-
-    ┌───────────────────────────────┐        ┌──────────────────────────┐
-    │  可信进程（Gramine Direct）    │  IPC   │  Host 进程（普通 Linux）  │
-    │  Manager + Client + Enclave   │◄──────►│  EDB / EMM / ct_DB /     │
-    │  私钥 K0/K1/sk_DB/SME/cr      │ 管道   │  EMM 索引 / 加密对象      │
-    └───────────────────────────────┘        └──────────────────────────┘
-      持有全部秘密                              只持密文与公开信息
-
-**Host 运行在 Gramine 进程之外**（任务书硬性要求），而不是把三方塞进一个进程。
-
-================================================================================
-【最小改动策略：`RemoteHost` 鸭子类型代理】
-================================================================================
-`p1p2.py` / `roles.py` 只通过一组**明确的方法/属性**使用 Host：
-
-    apply_block_updates / apply_updates / search_pages / ct_db / recipients / _pt
-
-因此本模块提供 `RemoteHost`，**实现同一组接口**但把调用转发到 Host 子进程。
-于是 **`p1p2.py` 与 `lake/` 一行都不用改** —— 这满足"避免大规模重构"。
-
-`RemoteHost._pt` 返回一个**只读影子对象**，只暴露 Enclave 侧真正需要的
-公开字段（`counter_mode` / `sme_counter_host` / `blocks.version_stamp`），
-`SmeCounterHost` 的密文操作（`apply_shift` / `adopt`）也转发到 Host 进程。
-
-================================================================================
-【本模块**不**提供（必须如实声明）】
-================================================================================
-* ❌ **不是** SGX enclave：可信进程是普通进程（Gramine Direct 模式下亦然）。
-* ❌ **无远程认证**：IPC 是**本机管道**，没有 TLS/RA-TLS/DCAP。任何能读写
-  这两个端点（或能 ptrace 可信进程）的本机主体都可能冒充对方。
-  这是 Gramine Direct 阶段的**模拟假设**。
-* ❌ **不防恶意 Host 回滚/重放**：Host 仍可返回旧密文或漏返回（完备性问题
-  继承自 DBShield 协议本身，Phase 4.0/5 报告已声明）。
-* ❌ **不**把 Client 拆成独立进程：本阶段 Client 与 Enclave 同进程（数据所有者的
-  可信侧）。真实部署中 Client 应在数据所有者本地；这一点在报告里列为遗留项。
+Host runs in a separate process and receives only ciphertexts and public
+protocol data. The local transport provides no remote attestation.
 """
 
 from __future__ import annotations
@@ -51,27 +12,28 @@ import os
 import struct
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from primitive.sme import SMERecipients, SMESlots
 
 from . import edb_block as block_mod
 from .codec import H1_LEN
-from .cprf_adapter import F2PrefixCapability
-from .roles import EDB, EMM, Host, PublicState, Schema, SearchToken, PROTOCOL_FORMAT
+from .cprf_adapter import F2, F2PrefixCapability
+from .roles import EMM, Host, PublicState, Schema, SearchToken, PROTOCOL_FORMAT
 from .sme_counter import SmeCounterHost
 
 #: 协议魔数（防止把别的东西喂给 host 进程）
-IPC_MAGIC = b"DBIPC004"
+IPC_MAGIC = b"DBIPC005"
 _HEADER = len(IPC_MAGIC) + 4          # magic + 4 字节长度
 
 
 # ★ 信任边界：PublicState 的跨进程序列化
 # 这段是"Manager/Enclave -> Host"传的唯一内容。**必须**只包含密文与公开信息：
-#   EDB 块密文 / EMM 掩码载荷 / 字典索引 / ct_DB 槽位 / SME 公钥 / Schema。
+#   EDB 块密文 / EMM 掩码载荷 / ct_DB 槽位 / SME 公钥 / Schema。
 # **不得**包含 K0 / K1 / sk_DB / SME 私钥 / cr / c_T / f_T / 行状态 / 关联表。
 
-def serialize_public_state(public: PublicState) -> Dict[str, Any]:
+def serialize_public_state(public: PublicState, *, include_ciphertexts=True) -> Dict[str, Any]:
     """把 `PublicState` 序列化为**只含公开/密文**的 JSON 结构。"""
     sch = public.schema
     ch = public.sme_counter_host
@@ -84,8 +46,8 @@ def serialize_public_state(public: PublicState) -> Dict[str, Any]:
                    "primary_key": sch.primary_key},
         "counter_mode": public.counter_mode,
         "counter_slots": list(public.counter_slots),
-        "emm": {k.hex(): v.hex() for k, v in public.emm.entries.items()},
-        "blocks": {k.hex(): v.hex() for k, v in public.blocks._blocks.items()},
+        "emm": {k.hex(): v.hex() for k, v in public.emm.entries.items()} if include_ciphertexts else {},
+        "blocks": {k.hex(): v.hex() for k, v in public.blocks._blocks.items()} if include_ciphertexts else {},
         "ct_db": (None if ct_db is None
                   else {k.hex(): v.hex() for k, v in ct_db.slots.items()}),
         "recipients": (None if recips is None else {
@@ -98,7 +60,6 @@ def serialize_public_state(public: PublicState) -> Dict[str, Any]:
 
 def deserialize_public_state(d: Mapping[str, Any]) -> PublicState:
     """反向构造 `PublicState`（Host 进程启动时用）。"""
-    from . import index as index_mod
     from . import scalar_field
 
     if d.get("protocol_format") != PROTOCOL_FORMAT:
@@ -115,7 +76,6 @@ def deserialize_public_state(d: Mapping[str, Any]) -> PublicState:
         raise ValueError("legacy extra indexes require explicit migration")
     public.emm = EMM(entries={bytes.fromhex(k): bytes.fromhex(v)
                               for k, v in d["emm"].items()})
-    public.index = index_mod.ColumnIndex()
     public.blocks = block_mod.BlockStore(
         version_stamp=scalar_field.VersionStamp(int(d.get("version_stamp", 2))))
     for a, b in d["blocks"].items():
@@ -208,28 +168,30 @@ def _slots_from_wire(d: Mapping[str, str]) -> SMESlots:
 
 
 _PAYLOAD_LENGTH = struct.Struct(">I")
+# EDB stores only short encrypted headers and 49-byte index entries.
+_EDB_PAYLOAD_LENGTH = struct.Struct(">B")
 
 
-def _blocks_to_wire(updates: Mapping[bytes, bytes]) -> str:
-    """Pack fixed-size H1 addresses and length-prefixed ciphertexts in P2 order."""
-    data = b"".join(addr + _PAYLOAD_LENGTH.pack(len(block)) + block
-                    for addr, block in updates.items())
+def _updates_to_wire(updates: Mapping[bytes, bytes], length=_PAYLOAD_LENGTH) -> str:
+    """Pack opaque H1 addresses and ciphertexts without changing their order."""
+    data = b"".join(addr + length.pack(len(payload)) + payload
+                    for addr, payload in updates.items())
     return base64.b64encode(data).decode("ascii")
 
 
-def _blocks_from_wire(encoded: str) -> Dict[bytes, bytes]:
+def _updates_from_wire(encoded: str, length=_PAYLOAD_LENGTH) -> Dict[bytes, bytes]:
     data = base64.b64decode(encoded, validate=True)
     updates = {}
     at = 0
     while at < len(data):
         address_end = at + H1_LEN
-        payload_start = address_end + _PAYLOAD_LENGTH.size
+        payload_start = address_end + length.size
         if payload_start > len(data):
-            raise IpcError("incomplete block update")
-        (size,) = _PAYLOAD_LENGTH.unpack_from(data, address_end)
+            raise IpcError("incomplete ciphertext update")
+        (size,) = length.unpack_from(data, address_end)
         payload_end = payload_start + size
         if payload_end > len(data):
-            raise IpcError("incomplete block update")
+            raise IpcError("incomplete ciphertext update")
         updates[data[at:address_end]] = data[payload_start:payload_end]
         at = payload_end
     return updates
@@ -326,19 +288,10 @@ def _token_from_wire(d: Mapping[str, Any], *,
 # Host 侧服务（在 **Host 子进程** 中运行）
 
 class HostService:
-    """Host 进程的主循环：持有 `PublicState`（密文），响应可信侧的 RPC。
-
-    【Phase 6.2】**PostgreSQL 模式**
-        `init` 可带 `pg={"dsn":..., "namespace":...}`；此时 Host 在**自己的进程内**
-        创建并持有 PostgreSQL 连接，`PublicState` 的四个存储全部是 PG facade
-        （`PgBlockStore` / `PgEMM` / `PgEDB` / `PgColumnIndex`）。
-        密文数据落在 PostgreSQL，**不在本进程内存里堆积全库字典**。
-        连接与事务都在本进程内管理；可信侧**从不接触**这个连接。
-    """
+    """Serve encrypted index and row storage in the Host process."""
 
     def __init__(self) -> None:
         self.host: Optional[Host] = None
-        #: Phase 6.2：PG 后端（None = 内存/JSON 模式）
         self.backend = None
         self._snapshots: Dict[str, Dict[str, Any]] = {}
         self._after_send = None
@@ -367,126 +320,55 @@ class HostService:
         return {"pong": True}
 
     def rpc_init(self, req) -> Dict[str, Any]:
-        """接收 Manager 生成的**公开状态**（密文/公钥），构造 Host。
-
-        Phase 6.2：若 `req["pg"]` 存在，则在**本进程内**建立 PostgreSQL 后端，
-        并把 `PublicState` 的存储替换为 PG facade。
-        """
         pub_d = req["public"]
-        pg = req.get("pg")
-        # Phase 6.2：也支持从**环境变量**取 PG 配置（子进程启动时注入，避免口令进 argv）
-        if not pg or not pg.get("dsn"):
-            _env_dsn = os.environ.get("DBSHIELD_PG_DSN")
-            if _env_dsn:
-                pg = {"dsn": _env_dsn,
-                      "namespace": os.environ.get("DBSHIELD_PG_NAMESPACE")}
-        if pg and pg.get("dsn"):
-            from .pg_backend import PgBackend, build_public_state
-            base = deserialize_public_state(pub_d)
+        public = deserialize_public_state(pub_d)
+        path = os.environ.get("DBSHIELD_ROCKS_PATH")
+        if path:
+            from .rocks_backend import RocksBackend
             initialize = req.get("initialize", True)
-            self.backend = PgBackend(pg["dsn"], namespace=pg.get("namespace"),
-                                     initialize=initialize)
+            self.backend = RocksBackend(path, initialize=initialize)
             self.backend.require_protocol_format(PROTOCOL_FORMAT, pub_d.get("recipients"),
                                                  initialize=initialize)
-            # 用 PG facade 重建 PublicState（schema/ct_db/公钥仍来自 pub_d）
-            public = build_public_state(
-                self.backend, base.schema,
-                counter_mode=base.counter_mode,
-                sme_recipients=(base.sme_counter_host.recipients
-                                if base.sme_counter_host else None),
-                ct_db=(base.sme_counter_host.ct_db
-                       if base.sme_counter_host else None))
-            public.counter_slots = base.counter_slots
-            self.host = Host(public, f2=None)
-            from .cprf_adapter import F2
-            self.host._f2 = F2()
-            return {"ready": True, "storage": "postgresql",
-                    "namespace": self.backend.namespace,
-                    "counter_mode": public.counter_mode}
-        # ---- 内存 / JSON 模式（Phase ≤6.1 行为不变）----
-        public = deserialize_public_state(pub_d)
-        self.host = Host(public, f2=None)
-        # Host 需要 F2 实例来对受限密钥求值 —— F2 实例本身不含秘密（秘密是 K1）
-        from .cprf_adapter import F2
-        self.host._f2 = F2()
+            public.blocks = self.backend.block_store(public.blocks.version_stamp)
+            public.emm = self.backend.emm()
+        self.host = Host(public, f2=F2())
+        if self.backend is not None:
+            return {"ready": True, "storage": "rocksdb", "counter_mode": public.counter_mode}
         return {"ready": True, "storage": "memory",
                 "counter_mode": public.counter_mode,
                 "blocks": len(public.blocks._blocks),
                 "emm": len(public.emm.entries)}
 
     def rpc_dump_public(self, req) -> Dict[str, Any]:
-        """导出 Host 侧的**公开状态**（供可信侧持久化到 public.json）。
-
-        只含密文/公钥，与 `rpc_init` 收进来的是同一类内容，**不含任何秘密**。
-
-        【Phase 6.2】PG 模式下密文已在数据库中，**不再导出全量密文**，
-        只返回恢复所需的**元数据**（schema / counter_mode / ct_db / 公钥）。
-        这正是任务书要求"PG 模式不再把完整公开密文状态重复导出成 public.json"。
-        """
-        h = self._require_host()
-        if self.backend is not None:
-            # ---- PG 模式：**不对密文做全量序列化** ----
-            # 密文持久化由 PostgreSQL 承担；这里只导出恢复所需的**元数据**
-            # （schema / counter_mode / ct_DB / SME 公钥 / version_stamp）。
-            # 这正是任务书要求"PG 模式不再把完整公开密文状态导出成 public.json"。
-            pub = h._pt
-            sch = pub.schema
-            ch = pub.sme_counter_host
-            ct_db = ch.ct_db if ch is not None else pub.ct_db
-            recips = ch.recipients if ch is not None else pub.sme_recipients
-            d = {
-                "protocol_format": PROTOCOL_FORMAT,
-                "schema": {"table_name": sch.table_name,
-                           "columns": list(sch.columns),
-                           "primary_key": sch.primary_key},
-                "counter_mode": pub.counter_mode,
-                "counter_slots": list(pub.counter_slots),
-                # 密文部分**故意为空**：真实数据在 PostgreSQL 里
-                "edb": {}, "emm": {}, "index": {}, "blocks": {},
-                "ct_db": (None if ct_db is None
-                          else {k.hex(): v.hex()
-                                for k, v in ct_db.slots.items()}),
-                "recipients": (None if recips is None else {
-                    "keys": {k.hex(): v.hex()
-                             for k, v in recips.public_keys.items()},
-                    "key_epoch": recips.key_epoch}),
-                "version_stamp": (getattr(pub.blocks, "version_stamp", None)
-                                  and pub.blocks.version_stamp.version or 2),
-                "storage_backend": "postgresql",
-                "pg_namespace": self.backend.namespace,
-            }
-            return {"public": d}
-        d = {**serialize_public_state(h._pt), "storage_backend": "memory"}
+        """Checkpoint public protocol state separately from persistent ciphertexts."""
+        public = self._require_host()._pt
+        d = serialize_public_state(public, include_ciphertexts=self.backend is None)
+        d["storage_backend"] = "rocksdb" if self.backend is not None else "memory"
         return {"public": d}
 
     def rpc_stats(self, req) -> Dict[str, Any]:
         h = self._require_host()
         if self.backend is not None:
-            pg = self.backend.stats()
-            return dict(storage="postgresql", counter_mode=h._pt.counter_mode,
-                        blocks=pg["blocks"], emm=pg["emm"], edb_rows=pg["edb_rows"],
-                        index_keys=h._pt.index.keyword_count() if pg["index_rows"] else 0,
-                        pg=pg, pg_namespace=self.backend.namespace)
+            return dict(storage="rocksdb", counter_mode=h._pt.counter_mode,
+                        **self.backend.stats(count_blocks=req.get("count_blocks", True)))
         return dict(storage="memory", counter_mode=h._pt.counter_mode,
-                    blocks=len(h._pt.blocks._blocks), emm=len(h._pt.emm.entries),
-                    edb_rows=len(h._pt.edb.rows), index_keys=len(h._pt.index._index))
+                    blocks=len(h._pt.blocks), emm=len(h._pt.emm))
 
     # ---- 密文写入（Host 的唯一动作）----
     def rpc_apply_block_updates(self, req) -> Dict[str, Any]:
         h = self._require_host()
-        updates = _blocks_from_wire(req["updates"])
+        updates = _updates_from_wire(req["updates"], _EDB_PAYLOAD_LENGTH)
         if self.backend is not None:
-            # COPY opaque blocks inside the active P2 transaction.
             n = h._pt.blocks.put_many(updates)
         else:
             h.apply_block_updates(updates)
             n = len(updates)
-        return {"applied": n, "storage": "postgresql" if self.backend else "memory"}
+        return {"applied": n}
 
     def rpc_apply_updates(self, req) -> Dict[str, Any]:
         # Decode the complete request before writing. Duplicate addresses have
         # the same last-write-wins semantics as sequential SCEMM.Update calls.
-        updates = {bytes.fromhex(u): bytes.fromhex(e) for u, e in req["updates"]}
+        updates = _updates_from_wire(req["updates"])
         self._require_host().apply_updates(updates)
         return {"applied": len(updates)}
 
@@ -554,51 +436,37 @@ class HostService:
 
     # ---- 事务快照（P2 失败回滚用；状态在 Host 进程内）----
     def rpc_snapshot(self, req) -> Dict[str, Any]:
-        """在 Host 进程内开一个 P2 事务边界，返回 token。
-
-        【内存模式】拷贝全部密文字典到本地快照。
-        【Phase 6.2 · PG 模式】密文在 PostgreSQL 里，内存中没有可拷贝的字典，
-        因此改用 **SAVEPOINT**：失败 `ROLLBACK TO SAVEPOINT`，成功 `RELEASE+COMMIT`。
-        两种模式都**只在 Host 进程内**操作密文，不涉及任何可信状态。
-        """
+        """Open the P2 ciphertext transaction in the Host."""
         h = self._require_host()
         token = os.urandom(8).hex()
         counter = h._pt.sme_counter_host
         saved_counter = dict(ct_db=None if counter is None else counter.ct_db,
                              shifts=0 if counter is None else counter._shifts)
         if self.backend is not None:
-            tok = self.backend.begin_snapshot()
-            self._snapshots[token] = dict(kind="pg", pg_token=tok, **saved_counter)
-            return {"token": token, "kind": "pg"}
-        import copy as _copy
+            snapshot = self.backend.begin_snapshot(track_pending=False)
+            self._snapshots[token] = dict(kind="rocksdb", snapshot=snapshot, **saved_counter)
+            return {"token": token}
         self._snapshots[token] = {
             "kind": "memory",
             "blocks": dict(h._pt.blocks._blocks),
             "emm": dict(h._pt.emm.entries),
-            "edb": dict(h._pt.edb.rows),
-            "index": _copy.deepcopy(h._pt.index._index),
             **saved_counter,
         }
-        return {"token": token, "kind": "memory"}
+        return {"token": token}
 
     def rpc_restore(self, req) -> Dict[str, Any]:
-        """P2 失败：回滚 Host 侧密文。PG 模式用 ROLLBACK TO SAVEPOINT。"""
+        """Discard staged ciphertexts on a confirmed P2 rollback."""
         h = self._require_host()
         s = self._snapshots.pop(req["token"], None)
         if s is None:
             raise IpcError("unknown/expired snapshot token")
-        if s["kind"] == "pg":
-            self.backend.rollback_snapshot(s["pg_token"])
+        if s["kind"] == "rocksdb":
+            self.backend.rollback_snapshot(s["snapshot"])
         else:
-            import copy as _copy
             h._pt.blocks._blocks.clear()
             h._pt.blocks._blocks.update(s["blocks"])
             h._pt.emm.entries.clear()
             h._pt.emm.entries.update(s["emm"])
-            h._pt.edb.rows.clear()
-            h._pt.edb.rows.update(s["edb"])
-            h._pt.index._index.clear()
-            h._pt.index._index.update(_copy.deepcopy(s["index"]))
         if h._pt.sme_counter_host is not None and s["ct_db"] is not None:
             h._pt.sme_counter_host.ct_db = s["ct_db"]
             h._pt.sme_counter_host._shifts = s["shifts"]
@@ -606,12 +474,11 @@ class HostService:
         return {"restored": True, "kind": s["kind"]}
 
     def rpc_release(self, req) -> Dict[str, Any]:
-        """P2 成功：释放快照；PG 模式 `RELEASE SAVEPOINT` + **COMMIT**。"""
+        """Publish the staged ciphertext batch atomically."""
         s = self._snapshots.pop(req.get("token"), None)
-        if s is not None and s["kind"] == "pg":
-            self.backend.release_snapshot(s["pg_token"])
-            return {"released": True, "kind": "pg"}
-        return {"released": True, "kind": "memory"}
+        if s is not None and s["kind"] == "rocksdb":
+            self.backend.release_snapshot(s["snapshot"])
+        return {"released": True}
 
 def serve_host(stdin=None, stdout=None) -> int:
     """Host 进程入口：阻塞读写管道，直到可信侧关闭。"""
@@ -710,38 +577,20 @@ class RemoteHost:
     """Host 的跨进程代理（可信侧使用）。**接口与 `roles.Host` 兼容。**"""
 
     def __init__(self, public, *, transport: Optional[SubprocessTransport] = None,
-                 pg_dsn: Optional[str] = None,
-                 pg_namespace: Optional[str] = None,
-                 initialize: bool = True,
-                 ) -> None:
-        """构造跨进程 Host 代理。
-
-        Args:
-            pg_dsn: **Phase 6.2** —— 若给出，Host 子进程会**在自己的进程内**
-                建立 PostgreSQL 连接，并用 PG facade 保存 EDB/EMM/索引。
-                可信侧**不接触**该连接，也**不**加载 PostgreSQL 全量公开状态
-                （只在 `init` 时收一次 schema/ct_db/公钥元数据）。
-            pg_namespace: 多数据集隔离用的 PostgreSQL schema（每个数据集独立）。
-        """
-        self._transport = transport or SubprocessTransport()
-        # PG 配置通过**环境变量**传给子进程（避免 DSN 里的口令出现在 argv/ps）
-        if pg_dsn:
-            self._transport.configure_pg(pg_dsn, pg_namespace)
+                 rocks_path=None, initialize: bool = True) -> None:
+        self.rocks_path = Path(rocks_path).resolve() if rocks_path is not None else None
+        self._transport = transport or SubprocessTransport(rocks_path=self.rocks_path)
         self._ct_db_cache: Optional[SMESlots] = None
         self.counter_host = RemoteCounterHost(self)
         self._pt = _PubStateShadow(self)
         self.blocks_shadow = _BlocksShadow(public.blocks.version_stamp
                                            if hasattr(public, "blocks") else None)
         self._recipients_cache = None
-        self.pg_mode = bool(pg_dsn)
         self.info: Dict[str, Any] = {}
         # 把**公开状态**（仅密文/公钥）交给 Host 进程
         self._transport.start()
         init_req: Dict[str, Any] = {"public": serialize_public_state(public),
                                     "initialize": initialize}
-        if pg_dsn:
-            # DSN 与 namespace 也放 init 消息里（子进程用 env 首选，这里作为显式来源）
-            init_req["pg"] = {"dsn": pg_dsn, "namespace": pg_namespace}
         try:
             self.info = self.call("init", init_req)
             self.refresh_counter_state()
@@ -789,11 +638,10 @@ class RemoteHost:
 
     # ---- 与 roles.Host 兼容的接口 ----
     def apply_block_updates(self, updates: Mapping[bytes, bytes]) -> None:
-        self.call("apply_block_updates", {"updates": _blocks_to_wire(updates)})
+        self.call("apply_block_updates", {"updates": _updates_to_wire(updates, _EDB_PAYLOAD_LENGTH)})
 
     def apply_updates(self, updates: Mapping[bytes, bytes]) -> None:
-        self.call("apply_updates", {"updates": [
-            [address.hex(), payload.hex()] for address, payload in updates.items()]})
+        self.call("apply_updates", {"updates": _updates_to_wire(updates)})
 
     def search_pages(self, token):
         from concurrent.futures import ThreadPoolExecutor
@@ -819,8 +667,8 @@ class RemoteHost:
                 pass
             raise
 
-    def stats(self) -> Dict[str, Any]:
-        return self.call("stats")
+    def stats(self, *, count_blocks=True) -> Dict[str, Any]:
+        return self.call("stats", {"count_blocks": count_blocks})
 
     # ---- 持久化：导出 Host 侧公开状态 ----
     def dump_public_state(self) -> "PublicState":
@@ -858,17 +706,10 @@ class SubprocessTransport:
         **Host 必须在 Gramine 之外**，所以这里永远是普通子进程。
     """
 
-    def __init__(self, argv: Optional[List[str]] = None) -> None:
+    def __init__(self, argv: Optional[List[str]] = None, *, rocks_path=None) -> None:
         self._argv = argv or [sys.executable, "-m", "dbshield.split", "--host"]
         self._proc: Optional[subprocess.Popen] = None
-        #: Phase 6.2：PG 配置（通过**环境变量**传给子进程，避免口令进 argv/ps）
-        self._pg_env: Dict[str, str] = {}
-
-    def configure_pg(self, dsn: str, namespace: Optional[str] = None) -> None:
-        """设置 Host 子进程的 PostgreSQL 配置（走环境变量，不进 argv）。"""
-        self._pg_env = {"DBSHIELD_PG_DSN": dsn}
-        if namespace:
-            self._pg_env["DBSHIELD_PG_NAMESPACE"] = namespace
+        self._rocks_path = rocks_path
 
     def start(self) -> None:
         if self._proc is not None:
@@ -884,7 +725,9 @@ class SubprocessTransport:
         _old = env.get("PYTHONPATH", "")
         env["PYTHONPATH"] = os.pathsep.join(
             [_proj] + _native_paths + ([_old] if _old else []))
-        env.update(self._pg_env)
+        env.pop("DBSHIELD_ROCKS_PATH", None)
+        if self._rocks_path is not None:
+            env["DBSHIELD_ROCKS_PATH"] = str(self._rocks_path)
         self._proc = subprocess.Popen(
             self._argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, env=env, bufsize=0)

@@ -224,16 +224,33 @@ def index_entries(st: bytes, entries: Iterable[EdbEntry], flag: int = 1) -> Dict
 
 
 def iter_index_entries(st, entries, flag=1):
-    items = entries if isinstance(entries, (list, tuple)) else list(entries)
+    return iter_packed_index_entries(st, [entry.encode() for entry in entries], flag)
+
+
+def iter_packed_index_entries(st, items, flag=1):
+    """Mask canonical encodings that may be reused across nodes."""
     yield block_address(st), encrypt_header(st, len(items), flag)
     for offset in range(0, len(items), ENTRY_BATCH):
         page = items[offset:offset + ENTRY_BATCH]
         start = offset + 1
         addresses = entry_addresses(st, start, len(page))
-        masked = xor_entries(st, b"".join(item.encode() for item in page), start)
+        masked = xor_entries(st, b"".join(page), start)
         for i in range(len(page)):
             yield (addresses[i * H1_LEN:(i + 1) * H1_LEN],
                    masked[i * ENTRY_PLAIN_LEN:(i + 1) * ENTRY_PLAIN_LEN])
+
+
+def unpack_live_entries(plain):
+    """Keep canonical encodings intact until the caller deduplicates them."""
+    opcodes = plain[::ENTRY_PLAIN_LEN]
+    if opcodes.count(OP_ADD_BIT) != len(opcodes):
+        for opcode in opcodes:
+            if opcode == OP_DEL_BIT[0]:
+                raise NotImplementedError("del is deferred")
+            if opcode != OP_ADD_BIT[0]:
+                raise ValueError(f"invalid op bit {bytes([opcode])!r}")
+    return (plain[offset:offset + ENTRY_PLAIN_LEN]
+            for offset in range(0, len(plain), ENTRY_PLAIN_LEN))
 
 
 # Host 侧块存储（纯存储，不做任何密码派生判断）

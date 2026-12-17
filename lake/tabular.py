@@ -40,15 +40,16 @@ def parse_template(document):
             if column['type'] == 'text':
                 if set(column) - {'index'} != {'name', 'type', 'max_bytes'}:
                     raise ValueError(f'{col}: text columns require name, type and max_bytes')
-                if column.get('index', 'equality') != 'equality':
-                    raise ValueError(f'{col}: text columns support equality only')
-                columns[col] = TextDomain(col, column['max_bytes'])
+                index = column.get('index', 'equality')
+                if index not in ('equality', 'none'):
+                    raise ValueError(f'{col}: text index must be equality or none')
+                columns[col] = TextDomain(col, column['max_bytes'], filterable=index != 'none')
                 continue
             if set(column) - {'index', 'scale'} != required_column_fields:
                 raise ValueError('numeric columns require name, type, min and max; index is optional')
             index = column.get('index', 'range')
-            if index not in ('range', 'equality'):
-                raise ValueError(f'{col}: index must be range or equality')
+            if index not in ('range', 'equality', 'none'):
+                raise ValueError(f'{col}: index must be range, equality or none')
             lo, hi = column['min'], column['max']
             scale = 0
             if column['type'] == 'decimal':
@@ -58,12 +59,13 @@ def parse_template(document):
                 lo, hi = encode_decimal(lo, scale), encode_decimal(hi, scale)
             elif column['type'] != 'integer' or 'scale' in column:
                 raise ValueError(f'{col}: type must be integer or decimal; scale applies to decimal only')
-            columns[col] = AttributeDomain(col, lo, hi, indexed=index == 'range', scale=scale)
+            columns[col] = AttributeDomain(col, lo, hi, indexed=index == 'range', scale=scale,
+                                           filterable=index != 'none')
         pk = table['primary_key']
         primary = columns.get(pk)
-        if (not isinstance(primary, AttributeDomain) or primary.scale
-                or (primary.lo, primary.hi) != (0, (1 << 32)-1)):
-            raise ValueError('primary key must declare the uint32 integer domain 0..4294967295')
+        if (not isinstance(primary, AttributeDomain) or not primary.filterable or primary.scale
+                or primary.lo != 0 or primary.hi >= 1 << 32):
+            raise ValueError('primary key must declare a zero-based uint32 integer domain')
         schema = reference_schema(Schema(name, tuple(columns), pk))
         schemas[name] = schema
         domains[schema.table_id] = reference_domains(columns)

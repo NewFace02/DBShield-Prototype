@@ -13,29 +13,26 @@ TEE and DELETE are deferred; Q2 uses the user-approved numbering correction.
 
 from __future__ import annotations
 
-import io
-import hashlib
 import json
 import os
-import time
-from dataclasses import dataclass, field
-from typing import Any, BinaryIO, Dict, Iterable, List, Mapping, Optional, Tuple
+from dataclasses import dataclass
+from typing import Any, Dict, List, Mapping, Optional
 
 from dbshield import p1p2
-from dbshield.codec import H3
-from dbshield.domain import AttributeDomain, OutOfDomainError
-from dbshield.roles import (Client, ClientState, Enclave, Host, Manager, Schema)
+from dbshield.domain import AttributeDomain
+from dbshield.roles import Client, ClientState, Enclave, Manager, Schema
+from dbshield.split import RemoteHost
 
 from . import blobstore
 from . import persist
 from . import schema as schema_mod
-from .blobstore import BlobCorrupted, BlobNotFound, BlobStore, LocalFileBlobStore
-from .schema import MetadataError, ocean_domains, ocean_schema, validate_metadata
-from .rows import LakeRows, FilePermissions, ROW_COLUMN, ROW_PREFIX, reference_schema, reference_domains
+from .blobstore import LocalFileBlobStore
+from .schema import ocean_domains, ocean_schema
+from .rows import FilePermissions, LakeRows, ROW_PREFIX, reference_domains, reference_schema
 from .reference_flow import ReferenceFlow
 
 #: 数据湖注册表格式版本
-LAKE_REGISTRY_VERSION = 3
+LAKE_REGISTRY_VERSION = 4
 
 
 class LakeError(RuntimeError):
@@ -105,14 +102,9 @@ class Dataset:
     name: str
     schema: Schema
     domains: Dict[str, AttributeDomain]
-    host: Host
+    host: RemoteHost | None
     enclave: Enclave
     client: Client
-    #: 可信对象关联：`{logical_id: [ObjectHandle]}`
-    #: 【Phase 6.2】本数据集在 PostgreSQL 中的 schema 命名空间（None = 内存模式）。
-    #: 只记录**命名空间名**（不敏感）；DSN/口令**不落盘**，由运行时配置提供。
-    pg_namespace: Optional[str] = None
-
     @property
     def dataset_id(self) -> bytes:
         return self.schema.table_id
@@ -134,49 +126,16 @@ class Lake(ReferenceFlow):
     """海洋加密数据湖（本地文件系统实现）。"""
 
     def __init__(self, root: str, passphrase: str | bytes,
-                 chunk_size: int = blobstore.DEFAULT_CHUNK_SIZE,
-                 *, split_host: bool = False,
-                 pg_dsn: Optional[str] = None,
-                 pg_namespace_prefix: str = "ds",
-                 blob_backend: str = "local",
-                 s3_config: Optional[Dict[str, Any]] = None) -> None:
-        """打开/创建数据湖。
-
-        Args:
-            split_host: **Phase 6.1** —— 为 True 时 Host 运行在**独立子进程**
-                （`dbshield.split.RemoteHost`），可信侧（Manager/Client/Enclave）
-                在当前进程。这建立了真实的进程信任边界，而非同进程逻辑角色。
-            pg_dsn: **Phase 6.2** —— 给出时，Host 侧密文（EDB/EMM/索引）存入
-                **PostgreSQL**（仍是跨进程 Host，若 `split_host=True`）。
-                DSN 含口令，**只从运行时配置获取，绝不写入 `public.json`/注册表**。
-            pg_namespace_prefix: 每个数据集分配一个独立 PostgreSQL schema，
-                命名 `<prefix>_<safe(dataset_name)>`，实现多数据集隔离。
-
-        【持久化语义（Phase 6.2）】
-            PG 模式：密文由 PostgreSQL 承担持久化；`public.json` 只保存
-            **恢复所需的元数据**（schema / counter_mode / ct_DB / 公钥 / PG 命名空间），
-            **不再重复导出全量密文**。可信状态仍在 `trusted.bin`（口令保护）。
-        """
-        if blob_backend != "local" or s3_config is not None:
-            raise LakeError("Only local encrypted blob storage is supported; S3 was removed")
+                 chunk_size: int = blobstore.DEFAULT_CHUNK_SIZE) -> None:
+        """Open Lake files locally. Standalone datasets keep EDB/EMM in a Host process."""
         self.root = os.path.abspath(root)
         os.makedirs(self.root, exist_ok=True)
-        self.split_host = bool(split_host)
-        self.pg_dsn = pg_dsn
-        self.pg_namespace_prefix = pg_namespace_prefix
-        # PG 模式强制跨进程 Host（密文连接只在 Host 子进程内建立）
-        self.pg_mode = bool(pg_dsn)
-        if self.pg_mode and not self.split_host:
-            raise LakeError(
-                "pg_dsn requires split_host=True: the PostgreSQL connection must "
-                "live inside the Host process, not the trusted side")
         self._passphrase = (passphrase.encode("utf-8")
                             if isinstance(passphrase, str) else passphrase)
         if not isinstance(self._passphrase, bytes) or len(self._passphrase) < 8:
             raise LakeError("passphrase must be >= 8 bytes")
         # 数据湖独立主密钥（与 DBShield 密钥体系**无派生关系**）
         self._blob_master = self._load_or_create_blob_master()
-        self.blob_backend = "local"
         self.blobs = LocalFileBlobStore(
             os.path.join(self.root, "blobs"), self._blob_master,
             chunk_size=chunk_size)
@@ -189,46 +148,19 @@ class Lake(ReferenceFlow):
         #: 由 `attach_database()` 注入；**Lake 不复制、不重建**其权限状态。
         self._db = None
         self._generations: Dict[str, int] = {}
-        self._restore()
         database_checkpoint = os.path.join(self.root, "database_state", "database.json")
         if os.path.isfile(database_checkpoint):
             from .multi_persist import load_database
             restored, extras = load_database(os.path.dirname(database_checkpoint), self._passphrase,
-                remote=self.split_host,pg_dsn=self.pg_dsn,return_extras=True)
-            self.attach_database(restored,extras=extras)
-
-    # ---- Host 构造辅助（本地 / 跨进程 [+ PostgreSQL]）----
-    def _wrap_host(self, local_host, pg_namespace: Optional[str] = None, *, initialize=True):
-        """`split_host=True` 时把本地 Host 的**公开状态**交给独立 Host 进程。
-
-        若 `pg_dsn` 已配置，则 Host 子进程**在自己的进程内**建立 PostgreSQL
-        连接并把密文存进数据库（本进程不持有 PG 连接、不加载全量密文）。
-        """
-        if not self.split_host:
-            return local_host
-        from dbshield.split import RemoteHost
-        if self.pg_mode:
-            return RemoteHost(local_host._pt, pg_dsn=self.pg_dsn,
-                              pg_namespace=pg_namespace, initialize=initialize)
-        return RemoteHost(local_host._pt)
-
-    @staticmethod
-    def make_pg_namespace(prefix: str, dataset_name: str) -> str:
-        """数据集 -> 独立 PostgreSQL schema 名（只保留安全字符，避免注入/串库）。"""
-        import hashlib
-        import re as _re
-        safe = _re.sub(r"[^A-Za-z0-9_]", "_", dataset_name)[:24]
-        digest = hashlib.sha256(dataset_name.encode("utf-8")).hexdigest()[:8]
-        ns = f"{prefix}_{safe}_{digest}"
-        if not _re.match(r"^[A-Za-z0-9_]{1,48}$", ns):
-            raise LakeError(f"cannot derive safe PG namespace from {dataset_name!r}")
-        return ns
-
-    def _host_public_snapshot(self, ds: "Dataset"):
-        """取 Host 的公开状态用于持久化（跨进程时向 Host 进程索取）。"""
-        if hasattr(ds.host, "dump_public_state"):
-            return ds.host.dump_public_state()
-        return ds.host._pt
+                                             return_extras=True)
+            try:
+                self._restore(restored.table_names())
+                self.attach_database(restored, extras=extras)
+            except BaseException:
+                restored.close()
+                raise
+        else:
+            self._restore()
 
     # ---- 数据湖主密钥 ----
     def _master_key_path(self) -> str:
@@ -260,13 +192,18 @@ class Lake(ReferenceFlow):
 
     # ---- 数据集目录 ----
     def _dataset_dir(self, name: str) -> str:
+        if not isinstance(name, str) or not name or name in (".", "..") or any(c in name for c in "/\\:"):
+            raise LakeError("dataset name must be a single directory name")
         return os.path.join(self.root, "datasets", name)
+
+    def _rocks_path(self, name: str) -> str:
+        return os.path.join(self._dataset_dir(name), "rocksdb")
 
     def _registry_path(self) -> str:
         return os.path.join(self.root, "lake_registry.json")
 
     # ---- 恢复 ----
-    def _restore(self) -> None:
+    def _restore(self, shared_tables=()) -> None:
         rp = self._registry_path()
         if not os.path.isfile(rp):
             return
@@ -278,6 +215,8 @@ class Lake(ReferenceFlow):
                 f"unsupported (expected {LAKE_REGISTRY_VERSION})")
         for ent in reg.get("datasets") or []:
             name = ent["name"]
+            if name in shared_tables:
+                continue
             table = ent["table_name"]
             sch = reference_schema(ocean_schema(table))
             doms = {c:persist._de_domain(d) for c,d in ent['domains'].items()}
@@ -287,59 +226,18 @@ class Lake(ReferenceFlow):
                 raise persist.StateCorrupted(
                     f"dataset {name!r} listed in registry but its state is "
                     "missing")
-            # 【Phase 6.2 迁移支持】注册表若没有 `pg_namespace`（旧数据湖或刚迁移），
-            # 在 PG 模式下用**确定性派生**补全，并把注册表回写成 PG 模式。
-            # 这样"旧 JSON 数据迁到 PG 后直接以 PG 模式打开"即可工作，无需手工改注册表。
-            ns = ent.get("pg_namespace")
-            if self.pg_mode and not ns:
-                ns = self.make_pg_namespace(self.pg_namespace_prefix, name)
-                self._registry_needs_rewrite = True
-            if loaded.extra != {'lake_flow':'row-reference-v1', 'domains':ent['domains']}:
+            if (loaded.extra.get('lake_flow') != 'row-reference-v1'
+                    or loaded.extra.get('domains') != ent['domains']
+                    or loaded.extra.get('storage_backend') != 'rocksdb'):
                 raise persist.StateCorrupted('domain configuration differs from authenticated checkpoint')
             ds = self._build_dataset(name, sch, doms, loaded.public,
-                                     loaded.secret, pg_namespace=ns)
+                                     loaded.secret, loaded.extra['emm_rows'])
             self.datasets[name] = ds
             self._generations[name] = int(loaded.manifest.get("generation", 1))
-        # 旧注册表缺 pg_namespace 时回写真值（迁移后首次以 PG 模式打开）
-        if getattr(self, "_registry_needs_rewrite", False):
-            self._write_registry()
-            self._registry_needs_rewrite = False
 
     def _build_dataset(self, name: str, sch: Schema,
                        doms: Dict[str, AttributeDomain],
-                       public, secret,
-                       pg_namespace: Optional[str] = None) -> Dataset:
-        """由持久化的公开/可信状态重建数据集（含 Client 的 `k_C`）。
-
-        【Phase 6.2】PG 模式：`public` 里**不含密文**（密文在 PostgreSQL），
-        只含 schema / counter_mode / ct_DB / 公钥元数据；
-        这里用同一个 `pg_namespace` 重新连上 Host 子进程即可看到全部密文。
-
-        `k_C` 从可信状态里的受限能力恢复（Phase 6.1 起不再由 K0 派生）。
-        """
-        # ---- 防静默丢数据（Phase 6.2 迁移安全）----
-        # 若 public.json 里仍带**完整密文**（旧 JSON 模式），却以 PG 模式打开，
-        # 必须确认 PG 目标里**确实已有**这些密文（即已完成迁移）。
-        # 否则一旦本进程提交，PG 模式会只用 PG 数据并把 public.json 重写成元数据，
-        # 导致旧密文被丢弃 -> **静默丢数据**。这里 fail-closed。
-        if self.pg_mode:
-            legacy_ct = len(getattr(public.blocks, "_blocks", {}) or {})
-            if legacy_ct:
-                from dbshield.pg_backend import PgBackend
-                _be = PgBackend(self.pg_dsn, namespace=pg_namespace, initialize=False)
-                try:
-                    _n = _be.stats()["blocks"]
-                finally:
-                    _be.close()
-                if _n == 0:
-                    raise LakeError(
-                        f"dataset {name!r}: public.json still holds "
-                        f"{legacy_ct} ciphertext blocks but PostgreSQL "
-                        f"namespace {pg_namespace!r} is EMPTY. Refusing to open "
-                        "in PG mode (would silently drop the legacy ciphertext). "
-                        "Legacy migration tooling was removed; preserve the source and use the compatible old release to export before reimporting into a new database.")
-        host = self._wrap_host(Host(public, f2=secret.f2),
-                               pg_namespace=pg_namespace, initialize=False)
+                       public, secret, expected_rows) -> Dataset:
         encl = Enclave(secret, domains=doms)
         from .multi_persist import load_client_credentials
         credential_path = os.path.join(self._dataset_dir(name), "client-credential.bin")
@@ -351,19 +249,28 @@ class Lake(ReferenceFlow):
         client = Client(cs)
         client._bind_f1(public.f1_instance, public.table_registry)
         client._seq_u = seq
+        host = RemoteHost(public, rocks_path=self._rocks_path(name), initialize=False)
+        try:
+            if host.stats(count_blocks=False)['emm'] != expected_rows:
+                raise persist.StateCorrupted('RocksDB row count differs from authenticated checkpoint')
+            problems = p1p2.check_counter_invariant(encl, host)
+            if problems:
+                raise persist.StateCorrupted('counter checkpoint mismatch: ' + ';'.join(problems))
+        except BaseException:
+            host.close()
+            raise
         return Dataset(name=name, schema=sch, domains=doms, host=host,
-                       enclave=encl, client=client, pg_namespace=pg_namespace)
+                       enclave=encl, client=client)
 
     # ---- 数据集注册 ----
     def create_dataset(self, name: str, *,
                        ts_origin: int = schema_mod.DEFAULT_TS_ORIGIN,
                        table_name: Optional[str] = None,
                        domains: Optional[Mapping[str, AttributeDomain]] = None) -> Dataset:
-        """注册新数据集（独立 DBShield 实例 + 独立密钥 + 独立 PG schema）。"""
+        """Register a dataset with its own DBShield keys and RocksDB."""
         if name in self.datasets:
             raise DatasetExists(f"dataset {name!r} already exists")
-        if not isinstance(name, str) or not name:
-            raise LakeError("dataset name must be a non-empty str")
+        rocks_path = self._rocks_path(name)
         table = table_name or f"ocean_{name}"
         sch = reference_schema(ocean_schema(table))
         declared = ocean_domains(ts_origin) if domains is None else dict(domains)
@@ -371,35 +278,22 @@ class Lake(ReferenceFlow):
                 not isinstance(d, AttributeDomain) or d.column != c for c,d in declared.items()):
             raise ValueError("domains must explicitly declare each ocean column with its matching AttributeDomain")
         doms = reference_domains(declared)
-        ns = (self.make_pg_namespace(self.pg_namespace_prefix, name)
-              if self.pg_mode else None)
         m = Manager(sch)
         host, encl, client = m.bootstrap(counter_mode="sme", domains=doms)
-        # Phase 6.1/6.2：split 模式把 Host 迁移到独立子进程；PG 模式在子进程内连库
-        host = self._wrap_host(host, pg_namespace=ns)
+        host = RemoteHost(host._pt, rocks_path=rocks_path)
         ds = Dataset(name=name, schema=sch, domains=doms, host=host,
-                     enclave=encl, client=client, pg_namespace=ns)
+                     enclave=encl, client=client)
         self.datasets[name] = ds
         self._generations[name] = 0
         self._write_registry()
         return ds
 
     def _write_registry(self) -> None:
-        """注册表：只存**非敏感**元数据。
-
-        【安全】PG 的 DSN/口令**绝不写入注册表**（注册表是明文 JSON）；
-        只记录每个数据集的 **PG schema 命名空间**，DSN 由运行时配置提供。
-        """
         reg = {
             "format_version": LAKE_REGISTRY_VERSION,
-            "storage_backend": "postgresql" if self.pg_mode else "memory",
             "datasets": [{
                 "name": d.name,
                 "table_name": d.schema.table_name,
-                # 【Phase 8.1/A3】多客户端表可能没有 ocean 的 timestamp_s 列；
-            # 这里不再硬编码该列，缺失时记 0（仅用于 manifest 描述）。
-                "ts_origin": getattr(d.domains.get("timestamp_s"), "lo", 0),
-                "pg_namespace": d.pg_namespace,
                 "domains": {c:persist._ser_domain(v) for c,v in d.domains.items()},
             } for d in self.datasets.values() if d.client is not None],
         }
@@ -499,6 +393,9 @@ class Lake(ReferenceFlow):
     def close(self) -> Dict[str, Any]:
         """正常关闭：提交全部状态（模拟"进程正常退出"）。"""
         self.commit()
-        return {"root": self.root,
-                "generations": dict(self._generations),
-                "datasets": {n: d.describe() for n, d in self.datasets.items()}}
+        state = {"root": self.root,
+                 "generations": dict(self._generations),
+                 "datasets": {n: d.describe() for n, d in self.datasets.items()}}
+        for host in dict.fromkeys(ds.host for ds in self.datasets.values()):
+            host.close()
+        return state

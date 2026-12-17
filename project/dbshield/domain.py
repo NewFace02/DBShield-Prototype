@@ -77,6 +77,7 @@ class AttributeDomain:
     hi: int
     indexed: bool = True
     scale: int = 0
+    filterable: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.column, str) or not self.column:
@@ -150,7 +151,7 @@ class AttributeDomain:
 
     def describe(self) -> Dict[str, object]:
         return {"column": self.column, "domain": [self.lo, self.hi],
-                "size": self.size, "indexed": self.indexed,
+                "size": self.size, "indexed": self.indexed, "filterable": self.filterable,
                 "brc_domain": [0, self.brc_domain.hi]}
 
 
@@ -160,6 +161,7 @@ class TextDomain:
 
     column: str
     max_bytes: int
+    filterable: bool = True
     indexed: ClassVar[bool] = False
     scale: ClassVar[int] = 0
 
@@ -182,7 +184,8 @@ class TextDomain:
         return self.check_value(left), self.check_value(right)
 
     def describe(self) -> Dict[str, object]:
-        return {"column": self.column, "type": "text", "max_bytes": self.max_bytes, "indexed": False}
+        return {"column": self.column, "type": "text", "max_bytes": self.max_bytes,
+                "indexed": False, "filterable": self.filterable}
 
 
 # 本阶段的 Schema 域声明（题目 3.1.2 固定）

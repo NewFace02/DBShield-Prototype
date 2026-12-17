@@ -300,17 +300,19 @@ class ReferenceFlow:
 
     def attach_database(self,db,*,extras=None):
         from .lake import Dataset, LakeError
+        rocks_path = (Path(self.root) / 'database_state' / 'rocksdb').resolve()
         for world in db.tables.values():
             if ROW_COLUMN not in world.schema.columns or reference_domains(world.enclave.domains)!=world.enclave.domains:
                 raise LakeError('declare reference_schema/reference_domains BEFORE DBShield Setup; existing schemas are not mutated')
+            if getattr(world.host, 'rocks_path', None) != rocks_path:
+                raise LakeError('the shared DBShield Host must use the Lake database_state/rocksdb directory')
         if any(set(extra)-{'lake_flow'} for extra in (extras or {}).values()):
             raise persist.StateCorrupted('legacy association checkpoints require explicit migration')
         self._db=db
         registered={}
         for tid,w in db.tables.items():
             name=w.schema.table_name
-            self.datasets[name]=Dataset(name,w.schema,dict(w.enclave.domains),w.host,w.enclave,None,
-                                        pg_namespace=getattr(w.public,'_remote_namespace',None))
+            self.datasets[name]=Dataset(name,w.schema,dict(w.enclave.domains),w.host,w.enclave,None)
             self._generations[name]=0;registered[tid.hex()]=name
         self._write_registry()
         return dict(tables=len(registered),datasets=registered,clients=sorted(db.clients))
@@ -353,8 +355,10 @@ class ReferenceFlow:
                           table_extra=self.object_extras())
             return dict(dataset=name,shared_database=True)
         gen=self._generations.get(name,0)+1
-        persist.save_lake(self._dataset_dir(name),self._host_public_snapshot(ds),ds.enclave._st,self._passphrase,
+        row_count = ds.host.stats(count_blocks=False)['emm']
+        persist.save_lake(self._dataset_dir(name),ds.host.dump_public_state(),ds.enclave._st,self._passphrase,
                           generation=gen,extra={'lake_flow':'row-reference-v1',
+                              'storage_backend':'rocksdb','emm_rows':row_count,
                               'domains':{c:persist._ser_domain(d) for c,d in ds.domains.items()}})
         from .multi_persist import save_client_credentials
         save_client_credentials(os.path.join(self._dataset_dir(name),'client-credential.bin'),

@@ -2,7 +2,7 @@
 
 Manager control uses anonymous pipes; each Client has a separate, identity-bound
 local session using the existing SDK protocol. Host runs natively and alone
-receives the PostgreSQL DSN. The SGX launcher does not provide attested secret
+opens RocksDB outside Gramine. The SGX launcher does not provide attested secret
 provisioning or an authenticated network service.
 
 Checkpoints are administrative, quiescent snapshots. Trusted state is encrypted
@@ -148,10 +148,8 @@ def worker():
     except HostProcessError as exc:
         control.send(dict(ok=False, error=str(exc)))
         return 2
-    if host.info['storage'] != bootstrap['storage']:
+    if host.info['storage'] != 'rocksdb':
         raise ValueError('Host backend differs from configured backend')
-    if bootstrap['storage'] == 'postgresql' and host.info['namespace'] != bootstrap['namespace']:
-        raise ValueError('Host PostgreSQL namespace mismatch')
     worlds = {}
     for schema in schemas:
         secret = copy.copy(base)
@@ -177,24 +175,22 @@ def worker():
     grants = {cid: frozenset(bytes.fromhex(t) for t in tids) for cid, tids in identities.items()}
     if any(not tids or not tids.issubset(worlds) for tids in grants.values()):
         raise ValueError('invalid Manager session table grant')
-    expected_rows = None
-    if restoring and bootstrap['storage'] == 'postgresql':
-        expected_rows = document.get('emm_rows', bootstrap['public'].get('storage_stats', {}).get('emm'))
+    expected_rows = document['emm_rows'] if restoring else 0
     del bootstrap, document, secret, base, public, view
 
-    def status():
+    def status(*, count_blocks=True):
         state = first.secret
         return dict(counters={w.schema.table_name: w.enclave.counter for w in worlds.values()},
-                    pending_updates=len(state.pending_updates), host=host.stats(),
+                    pending_updates=len(state.pending_updates), host=host.stats(count_blocks=count_blocks),
                     counter_invariant_errors=check_counter_invariant(first.enclave, host),
                     trusted_state_bytes=state.trusted_bytes(),
                     trusted_fields=sorted(vars(state)), enclave_fields=sorted(vars(first.enclave)),
                     checkpoint_fields=sorted(_serialize_trusted(state)))
 
-    initial_status = status()
-    if expected_rows is not None and expected_rows != initial_status['host']['emm']:
+    initial_status = status(count_blocks=False)
+    if expected_rows != initial_status['host']['emm']:
         host.close()
-        control.send(dict(ok=False, error='PostgreSQL row count differs from the checkpoint'))
+        control.send(dict(ok=False, error='RocksDB row count differs from the checkpoint'))
         return 2
 
     lock = threading.RLock()
@@ -234,9 +230,8 @@ def worker():
                         saved = dict(schemas=[_ser_schema(s) for s in schemas],
                             domains={t.hex(): {c: _ser_domain(d) for c, d in ds.items()}
                                      for t, ds in domains.items()}, trusted=_serialize_trusted(first.secret))
-                        snapshot_status = status()
-                        if host.info['storage'] == 'postgresql':
-                            saved['emm_rows'] = snapshot_status['host']['emm']
+                        snapshot_status = status(count_blocks=False)
+                        saved['emm_rows'] = snapshot_status['host']['emm']
                         result = dict(sealed=_seal(saved, passphrase).hex(),
                                       public=host.call('dump_public')['public'], status=snapshot_status)
                         del saved
@@ -305,10 +300,10 @@ class DirectRuntime:
 
     open(checkpoint=...) manages restore/create and saving on close. The low-level
     constructor retains explicit checkpoint/close behavior for existing callers.
-    PG state remains in its original namespace; no power-loss recovery is implied.
+    Ciphertexts stay in the Host RocksDB directory across managed restarts.
     """
     def __init__(self, *, output, passphrase, schemas=None, clients=None, domains=None,
-                 pg_dsn=None, pg_namespace=None, checkpoint=None, native=False,
+                 rocks_path, checkpoint=None, native=False,
                  sgx_key=None, host_argv=None):
         from dbshield.multiclient import setup_database
         from dbshield.split import serialize_public_state
@@ -318,8 +313,6 @@ class DirectRuntime:
             raise RuntimeError('Direct runtime currently requires Linux Python 3.9')
         if not isinstance(passphrase, bytes) or len(passphrase) < 8:
             raise ValueError('Manager checkpoint passphrase must be at least 8 bytes')
-        if bool(pg_dsn) != bool(pg_namespace):
-            raise ValueError('PostgreSQL requires an explicit DSN and isolated namespace')
         if native and sgx_key is not None:
             raise ValueError('native and SGX modes are mutually exclusive')
         if sgx_key is not None:
@@ -329,8 +322,7 @@ class DirectRuntime:
         self.output = Path(output).resolve()
         self.output.mkdir(parents=True, exist_ok=True)
         self.native, self.sgx_key, self.passphrase = native, sgx_key, passphrase
-        self.namespace = pg_namespace
-        self.storage = 'postgresql' if pg_dsn else 'memory'
+        rocks_path = Path(rocks_path).expanduser().resolve()
         if checkpoint is not None and any(v is not None for v in (schemas, clients, domains)):
             raise ValueError('restore uses authenticated checkpoint configuration; create a new database to change domains')
         self.sessions = {}
@@ -343,7 +335,7 @@ class DirectRuntime:
         if checkpoint is not None:
             folder = Path(checkpoint)
             metadata = json.loads((folder / 'runtime.json').read_text())
-            if metadata['format'] != 1 or metadata['storage'] != self.storage or metadata['namespace'] != pg_namespace:
+            if metadata != dict(format=2, storage='rocksdb'):
                 raise ValueError('checkpoint runtime/backend mismatch')
             bundles = unseal_credentials(folder / 'clients.bin', passphrase, b'DBShieldRuntimeClients1')
             bootstrap = dict(sealed=(folder / 'enclave.bin').read_bytes().hex(),
@@ -369,19 +361,14 @@ class DirectRuntime:
             credential = client_from_bundle(bundle, None)
             grants[cid] = [tid.hex() for tid in credential._cap.authorized_table_ids()]
         del credential
-        bootstrap.update(passphrase=passphrase.hex(), clients=grants,
-                         storage=self.storage, namespace=pg_namespace)
+        bootstrap.update(passphrase=passphrase.hex(), clients=grants)
         self._temporary = tempfile.TemporaryDirectory(prefix='dbshield-runtime-', dir='/tmp')
         try:
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONUNBUFFERED='1')
             # The ordinary Host must not inherit the Manager's CLI password.
             env.pop('DBSHIELD_INPUT_PASSWORD', None)
-            # Never let a caller's inherited DSN silently change memory mode.
-            env.pop('DBSHIELD_PG_DSN', None)
-            env.pop('DBSHIELD_PG_NAMESPACE', None)
-            host_env = dict(env)
-            if pg_dsn:
-                host_env.update(DBSHIELD_PG_DSN=pg_dsn, DBSHIELD_PG_NAMESPACE=pg_namespace)
+            env.pop('DBSHIELD_ROCKS_PATH', None)
+            host_env = dict(env, DBSHIELD_ROCKS_PATH=str(rocks_path))
             host_log = (self.output / 'host.stderr').open('w')
             self._logs.append(host_log)
             argv = host_argv or [sys.executable, '-B', str(Path(__file__).resolve()), '--host']
@@ -510,8 +497,7 @@ class DirectRuntime:
             _atomic_write(str(folder / 'public.json'), json.dumps(result['public'], sort_keys=True).encode())
             seal_credentials(folder / 'clients.bin', {cid: c.credential_bundle() for cid, c in self.sessions.items()},
                              self.passphrase, b'DBShieldRuntimeClients1')
-            _atomic_write(str(folder / 'runtime.json'), json.dumps(dict(format=1, storage=self.storage,
-                          namespace=self.namespace), sort_keys=True).encode())
+            _atomic_write(str(folder / 'runtime.json'), b'{"format":2,"storage":"rocksdb"}')
             return result['status']
 
     def stop(self, folder=None):

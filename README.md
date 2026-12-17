@@ -4,11 +4,11 @@
 
 ## 协议与支持
 
-Manager 声明表结构、字段类型和值域，以及表权限。Lake 先保存加密记录和附件密文并产生 `lake_row_id`，Client 再提交 P1，Enclave 执行 P1/P2，Host 保存密文与索引。查询校验权限、解密计算并重建索引。
+Manager 声明表结构、字段类型和值域，以及表权限。Lake 先保存加密记录和附件密文并产生 `lake_row_id`，Client 再提交 P1，Enclave 执行 P1/P2，Host 将 EDB 与 EMM 写入 RocksDB。查询校验权限、解密计算并重建索引。
 
 新 Lake 附件可由用户端加密上传，收件人用自己的文件私钥在本地解密。
 
-支持批量插入、整数与定点小数的等值/范围查询、字符串等值查询、受限 SQL 聚合/连接、授权文件下载及 checkpoint 正常停止恢复。业务编号和计数域为 32 位。输入层预取下一批 Lake 数据，P1/P2 仍按全库协议锁顺序提交。
+支持批量插入、整数与定点小数的等值/范围查询、字符串等值查询、受限 SQL 聚合/连接、授权文件下载及 checkpoint 正常停止恢复。业务主键可按数据规模声明为较小的 32 位无符号整数子域，计数域为 32 位。输入层预取下一批 Lake 数据，P1/P2 仍按全库协议锁顺序提交。
 
 SQL UPDATE/DELETE、突然断电恢复、恶意 Host 完整性、硬件 TEE 和远程证明尚未完成。
 
@@ -20,13 +20,13 @@ SQL UPDATE/DELETE、突然断电恢复、恶意 Host 完整性、硬件 TEE 和�
 python -m pip install -r requirements.txt
 ```
 
-`manage.py` 会启动运行时，并在命令完成后保存检查点和退出。默认状态目录是项目的 `state/`，也可用 `DBSHIELD_HOME` 或 `--root` 指定。下一条命令使用同一数据库目录和 Manager 口令即可恢复。首次为新库设置至少 8 字节的口令。升级到本版 SCEMM 编码时，请保留旧库并另建新库。
+`manage.py` 会启动运行时，并在命令完成后保存检查点和退出。默认状态目录是项目的 `state/`，也可用 `DBSHIELD_HOME` 或 `--root` 指定。恢复时使用同一数据库目录和 Manager 口令。切换到 RocksDB 时使用新目录执行 `init`，并从原始输入重新导入。
 
 ## 三种启动方式
 
 ### 1. 运行性能测试
 
-性能测试还需要 PostgreSQL 的服务端工具（`pg_config`、`initdb`、`pg_ctl`）和集成测试依赖。脚本为每轮创建独立的 PostgreSQL 实例。先按[数据准备说明](benchmarks/results/README.md#准备测试输入)生成或取得输入文件，再在项目根目录执行所需的一条测试命令。
+性能测试为每轮创建独立的 RocksDB 和 Lake。先按[数据准备说明](benchmarks/results/README.md#准备测试输入)取得输入，再在项目根目录执行所需的一条命令。
 
 ```bash
 python -m pip install -r requirements-integration.txt
@@ -34,10 +34,10 @@ bench_input="$HOME/dbshield-bench-input"
 bench_state="$HOME/dbshield-bench"
 run_id="$(date +%Y%m%d-%H%M%S)"
 
-# 100 万行 TPC-H LINEITEM，使用 SF=1 的输入
-python -B tests/multiuser_perf.py \
-  --data-dir "$bench_input/tpch-1" --records 1000000 --batch 128 --restart \
-  --state-dir "$bench_state" --output "logs/q6-million-$run_id"
+# 100 万条 Argo 观测，按时间和压力筛选后聚合，并验证 Lake 原件取回
+python -B tests/argo_perf.py \
+  --data-dir "$bench_input/argo" --rows 1000000 --batch 1024 \
+  --state-dir "$bench_state" --output "logs/argo-million-$run_id"
 
 # 4,096 张图片，加密入库、授权取回和完整性核对
 python -B tests/lake_images_perf.py \
@@ -50,7 +50,7 @@ python -B tests/multiuser_perf.py \
   --state-dir "$bench_state" --output "logs/q6-65536-$run_id"
 ```
 
-`--data-dir` 指向包含 `lineitem.tbl` 的目录，`--source` 指向包含图片清单和原图的目录。`--state-dir` 是 PostgreSQL、Lake 和检查点的父目录，WSL 下建议放在 Linux 文件系统中。`--output` 必须是新路径，TPC-H 测试在此保存 `summary.json`，图片测试保存 `result.json`。两种 TPC-H 规模均执行 Q6 并与明文结果核对。[历史性能结果](benchmarks/results/README.md)
+`--state-dir` 是临时库的父目录，WSL 下建议放在 Linux 文件系统中。`--output` 必须是新路径，测试在此保存结果。Argo 与 TPC-H 都用明文 SQL 核对聚合结果。[数据准备与性能结果](benchmarks/results/README.md)
 
 ### 2. 用自带模板和两行数据体验
 
@@ -67,7 +67,7 @@ python -B manage.py query 'SELECT id, age FROM people WHERE age BETWEEN 20 AND 2
 
 ### 3. 用自定义模板和数据
 
-模板和输入文件可以放在任意可读目录。模板声明表名、整数主键、列类型、值域、索引和表权限。只按编号查的列可以选 `"index": "equality"`，用于 `BETWEEN` 的数值列选 `"index": "range"`。CSV 用 UTF-8 保存，首行与模板列名一致，主键在整张表中唯一。[自定义字段、CSV 和附件格式](docs/TABLE_INPUT.md)
+模板和输入文件可以放在任意可读目录。只做等值筛选的列可用 `"index": "equality"`，用于范围筛选的数值列用 `"index": "range"`，仅用于返回或聚合的列可用 `"index": "none"`。CSV 用 UTF-8 保存，首行与模板列名一致，主键在整张表中唯一。[自定义字段、CSV 和附件格式](docs/TABLE_INPUT.md)
 
 例如，把下面的模板保存为 `$HOME/dbshield-input/template.json`：
 
@@ -113,4 +113,4 @@ python -B manage.py --root "$db_root" query \
 
 ## 代码入口
 
-`manage.py` 是命令入口；`lake/` 校验输入、加密保存原始数据并取得 `lake_row_id`；`deploy/gramine/runtime.py` 启动 Host 与 Enclave。协议实现位于 `project/dbshield/`：`p1p2.py` 处理更新，`query.py` 处理查询计划，`roles.py` 管理角色状态与索引重建，`split.py` 负责进程通信，`pg_backend.py` 存取密文。`project/primitive/` 实现密码原语。
+`manage.py` 是命令入口。`lake/` 校验输入、加密保存原始数据并取得 `lake_row_id`。`deploy/gramine/runtime.py` 启动 Host 与 Enclave。更新、查询计划和索引重建位于 `project/dbshield/`，Host 通过 `rocks_backend.py` 批量读写密文。

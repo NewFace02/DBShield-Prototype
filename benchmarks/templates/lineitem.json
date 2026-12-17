@@ -4,7 +4,7 @@
       "name": "lineitem",
       "primary_key": "record_id",
       "columns": [
-        {"name": "record_id", "type": "integer", "min": 0, "max": 4294967295, "index": "range"},
+        {"name": "record_id", "type": "integer", "min": 0, "max": 67108863, "index": "range"},
         {"name": "l_shipdate", "type": "integer", "min": 0, "max": 4095, "index": "range"},
         {"name": "l_discount", "type": "integer", "min": 0, "max": 15, "index": "range"},
         {"name": "l_quantity", "type": "integer", "min": 0, "max": 63, "index": "range"},

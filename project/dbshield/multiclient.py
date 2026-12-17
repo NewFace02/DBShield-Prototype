@@ -217,7 +217,7 @@ class MultiClient:
         from types import SimpleNamespace
         from primitive.sme import SMERecipients
         from . import p1p2
-        from .split import _slots_from_wire, _slots_to_wire
+        from .split import _slots_from_wire
         # Keep only this operation's inputs, including generator inputs, so a
         # rejected stale snapshot can be rebuilt without repeating Lake writes.
         prepared = [(self._resolve(table), [dict(r) for r in records]) for table, records in batches]
@@ -227,14 +227,15 @@ class MultiClient:
             ch = SimpleNamespace(ct_db=_slots_from_wire(public['ct_db']),
                 recipients=SMERecipients({bytes.fromhex(t):bytes.fromhex(k) for t,k in public['public_keys'].items()}, key_epoch=public['key_epoch']))
             host_view = SimpleNamespace(_pt=SimpleNamespace(sme_counter_host=ch))
+            slot_ids = sorted(ch.ct_db.slots)
             messages = []
             for client, records in prepared:
                 for record in records:
                     request = p1p2.client_submit_p1(client, host_view, record)
                     messages.append(dict(seq_u=request.seq_u, table_id=request.table_id.hex(),
                         record=request.record, record_id=request.record_id.hex(),
-                        op=request.op, rho=request.rho.hex(),
-                        ct_shifted=_slots_to_wire(request.ct_shifted)))
+                        rho=request.rho.hex(),
+                        ct_shifted=[request.ct_shifted.slots[t].hex() for t in slot_ids]))
             try:
                 result = self._channel.call("insert_batch", requests=messages, counter_state=public)
                 break
@@ -307,8 +308,7 @@ def setup_database(schemas: Iterable[Schema], *,
                    clients: Optional[Mapping[str, Iterable[Schema]]] = None,
                    counter_mode: str = "sme",
                    remote: bool = False,
-                   pg_dsn: Optional[str] = None,
-                   pg_namespace_prefix: str = "ds_mc",
+                   rocks_path=None,
                    domains: Optional[Mapping[str, Any]] = None) -> Database:
     """论文 Algorithm 1：**多表** Setup + **按授权表集合**分发多客户端能力。
 
@@ -319,10 +319,8 @@ def setup_database(schemas: Iterable[Schema], *,
         counter_mode: 当前只接受 `"sme"`（真实 SME 计数器）。
         remote: True 时全库共享一个独立 Host 子进程
             （`dbshield.split.RemoteHost`），链路为
-            `MultiClient -> Enclave(可信侧) -> RemoteHost(子进程) -> PostgreSQL`。
-        pg_dsn: remote 且给出时，Host 子进程在**自己的进程内**连 PostgreSQL；
-            全库使用一个 PG namespace（`<prefix>_db`），包含统一 EDB/EMM/ct_DB。
-        pg_namespace_prefix: PG namespace 前缀。
+            `MultiClient -> Enclave -> RemoteHost`。
+        rocks_path: Host 子进程独占的 RocksDB 目录。
 
     Returns:
         `Database`（含每张表的 world，以及 `uc` / 客户端能力表）。
@@ -333,6 +331,8 @@ def setup_database(schemas: Iterable[Schema], *,
     """
     if counter_mode != 'sme':
         raise ValueError("only counter_mode='sme' is supported")
+    if rocks_path is not None:
+        remote = True
     schemas = list(schemas)
     if not schemas:
         raise ValueError("setup_database requires at least one schema")
@@ -388,15 +388,11 @@ def setup_database(schemas: Iterable[Schema], *,
         encl = Enclave(secret, domains=(dict(table_domains) if table_domains is not None
                                         else None))
         host = next(iter(tables.values())).host if tables else Host(public, f2=f2)
-        # ---- Phase 8.1 / A1：把 Host 迁到独立子进程（可选接 PostgreSQL）----
         if remote and not tables:
             from .split import RemoteHost
-            ns = (f"{pg_namespace_prefix}_db"
-                  if pg_dsn else None)
-            host = RemoteHost(public, pg_dsn=pg_dsn, pg_namespace=ns)
+            host = RemoteHost(public, rocks_path=rocks_path)
             # RemoteHost 的子进程 F2 是**新实例**；可信侧 Enclave 用自己的
             # f2 求值，Host 侧由 capability 表达授权，语义不变。
-            public._remote_namespace = ns
         tables[sch.table_id] = TableWorld(sch, public, secret, encl, host, cs)
         schemas_by_tid[sch.table_id] = sch
 

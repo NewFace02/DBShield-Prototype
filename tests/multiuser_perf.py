@@ -1,6 +1,6 @@
 """LINEITEM Q6 over one complete table; Lake demo is outside Q6 timing.
 
-Uses the original row benchmark entry point, PostgreSQL and Gramine Direct.
+Uses RocksDB and Gramine Direct.
 Prices are cents, discounts are percentages; divide revenue by 10000.
 """
 from pathlib import Path
@@ -15,7 +15,7 @@ import time
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT),str(ROOT/'project')]
 from tpch_data import LINEITEM_TEMPLATE, load_lineitem_template, prepare_data, qualifies, plaintext_sql, Q6_SELECT, Q6_WHERE
-from benchmark_support import private_postgres
+from benchmark_support import benchmark_state
 from deploy.gramine.runtime import DirectRuntime
 from lake import Lake
 from lake.rows import ROW_COLUMN
@@ -32,21 +32,21 @@ def run_once(args,rows,originals,oracle,number):
     schemas, domains, grants = load_lineitem_template()
     schema = schemas['lineitem']
     resume=getattr(args,'resume',False); checkpoint=getattr(args,'checkpoint',None)
-    if resume and (not checkpoint or getattr(args,'passphrase',None) is None):
-        raise ValueError('resume requires a saved checkpoint and passphrase')
+    rocks_root=getattr(args,'rocks_root',None)
+    if resume and (not checkpoint or rocks_root is None or getattr(args,'passphrase',None) is None):
+        raise ValueError('resume requires a saved checkpoint, storage directory and passphrase')
     passphrase=getattr(args,'passphrase',None) or os.urandom(32)
     result=dict(completed=False,hardware_tee=False,records=len(rows),batch=args.batch,resumed=resume,pipeline=True,
                 query_sql='SELECT '+Q6_SELECT+' FROM lineitem WHERE '+Q6_WHERE,
                 plaintext_q6=oracle)
-    with private_postgres(root=getattr(args,'pg_root',None),
-                          state_dir=getattr(args,'state_dir',None)) as (state,dsn):
+    with benchmark_state(root=rocks_root, state_dir=getattr(args,'state_dir',None)) as state:
         result['state_directory'] = str(state)
         adaptation=nullcontext(None)
         if args.mode=='diagnostic':
             from profile_runtime import diagnostic_launch
             adaptation=diagnostic_launch(output/'runtime')
-        common=dict(output=output/'runtime',passphrase=passphrase,pg_dsn=dsn,
-                    pg_namespace='q6',native=args.native,
+        common=dict(output=output/'runtime',passphrase=passphrase,rocks_path=state/'rocksdb',
+                    native=args.native,
                     sgx_key=(Path.home()/'.config/gramine/enclave-key.pem' if args.sgx else None))
         with adaptation as host_argv:
             runtime=(DirectRuntime(checkpoint=checkpoint,host_argv=host_argv,**common) if resume else
@@ -121,7 +121,7 @@ def run_once(args,rows,originals,oracle,number):
             assert result['exit_codes']==[0,0]
             if not resume and args.restart:
                 with DirectRuntime(output=output/'restart',passphrase=passphrase,
-                                   checkpoint=checkpoint,pg_dsn=dsn,pg_namespace='q6',native=args.native,
+                                   checkpoint=checkpoint,rocks_path=common['rocks_path'],native=args.native,
                                    sgx_key=common['sgx_key']) as restored:
                     assert restored.client('user1').query_sql(result['query_sql'])==oracle
                 result['restart_verified']=True
@@ -136,7 +136,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data-dir',type=Path,default=ROOT/'benchmarks/data/tpch')
     parser.add_argument('--output',type=Path,required=True)
-    parser.add_argument('--state-dir',type=Path,help='parent directory for PostgreSQL, Lake and checkpoints')
+    parser.add_argument('--state-dir',type=Path,help='parent directory for RocksDB, Lake and checkpoints')
     parser.add_argument('--records',type=int,default=65536)
     parser.add_argument('--batch',type=int,default=128)
     parser.add_argument('--repeats',type=int,default=1)
@@ -162,7 +162,7 @@ def main():
     oracle=plaintext_sql(rows)
     paths=[ROOT/p for p in ('project/dbshield/query.py','project/dbshield/roles.py',
         'project/dbshield/p1p2.py','project/dbshield/cprf_adapter.py','project/primitive/cprf.py',
-        'project/primitive/_ggm.c','lake/tabular.py','tests/profile_runtime.py')]
+        'project/primitive/_ggm.c','project/dbshield/rocks_backend.py','lake/tabular.py','tests/profile_runtime.py')]
     paths+=list((ROOT/'project/primitive').glob('_ggm*.so'))
     paths += [Path(__file__),Path(__file__).with_name('tpch_data.py'),LINEITEM_TEMPLATE]
     hashes={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}

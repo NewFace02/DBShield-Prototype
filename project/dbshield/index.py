@@ -1,11 +1,6 @@
-"""Node/record encodings and the legacy ColumnIndex persistence facade.
-
-Current searches use constrained F2 capabilities and independent EDB blocks.
-"""
+"""Canonical node and record identifiers for the encrypted index."""
 
 from __future__ import annotations
-
-from typing import Dict, List, Set
 
 from .codec import H3, encode_id
 
@@ -55,26 +50,3 @@ def row_binding_id(table_id: bytes, r: bytes) -> bytes:
     if not isinstance(r, bytes):
         raise TypeError("record identifier must be bytes")
     return H3(table_id + r)
-
-
-class ColumnIndex:
-    """EDB 的逻辑索引：keyword -> {label}。
-
-    本对象**只存密态/不透明数据**，可以安全地放在 Host 侧：它不知道 keyword 的
-    含义，也不知道 label 对应哪一行。题目要求"Host 维护 EDB"，因此该结构归属 Host。
-    """
-
-    def __init__(self) -> None:
-        self._index: Dict[bytes, Set[bytes]] = {}
-
-    def add(self, keyword: bytes, label: bytes) -> None:
-        self._index.setdefault(keyword, set()).add(label)
-
-    def __len__(self) -> int:
-        return len(self._index)
-
-    def keyword_count(self) -> int:
-        return len(self._index)
-
-    def to_dict(self) -> Dict[bytes, List[bytes]]:
-        return {k: sorted(v) for k, v in self._index.items()}

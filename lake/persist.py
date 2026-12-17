@@ -31,7 +31,7 @@ from dbshield import scalar_field
 from dbshield.protocol_parameters import COUNTER_SPACE
 from dbshield.cprf_adapter import F1, F2, TableRegistry
 from dbshield.domain import AttributeDomain, TextDomain
-from dbshield.roles import EDB, EMM, Enclave, Host, PublicState, Schema, SecretState
+from dbshield.roles import EMM, Enclave, Host, PublicState, Schema, SecretState
 from dbshield.sme_counter import SmeCounterEnclave, SmeCounterHost
 
 MAGIC = b"DBLAKE05"
@@ -105,19 +105,22 @@ def _h2b(s: str) -> bytes:
 
 def _ser_domain(d: AttributeDomain | TextDomain) -> Dict[str, Any]:
     if isinstance(d, TextDomain):
-        return {"column": d.column, "max_bytes": d.max_bytes}
-    result = {"column": d.column, "lo": d.lo, "hi": d.hi, "indexed": d.indexed}
-    if d.scale:
-        result["scale"] = d.scale
+        result = {"column": d.column, "max_bytes": d.max_bytes}
+    else:
+        result = {"column": d.column, "lo": d.lo, "hi": d.hi, "indexed": d.indexed}
+        if d.scale:
+            result["scale"] = d.scale
+    if not d.filterable:
+        result["filterable"] = False
     return result
 
 
 def _de_domain(d: Mapping[str, Any]) -> AttributeDomain | TextDomain:
     if "max_bytes" in d:
-        return TextDomain(d["column"], d["max_bytes"])
+        return TextDomain(d["column"], d["max_bytes"], filterable=d.get("filterable", True))
     return AttributeDomain(column=d["column"], lo=int(d["lo"]),
                            hi=int(d["hi"]), indexed=bool(d["indexed"]),
-                           scale=d.get("scale", 0))
+                           scale=d.get("scale", 0), filterable=d.get("filterable", True))
 
 
 # ---- F1 受限能力 k_C（Phase 6.1：持久化 k_C，从而**不再需要 K0**）----

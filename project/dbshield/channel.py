@@ -90,9 +90,10 @@ def _serve(connection, tables, protocol_lock, client_id):
     change to Algorithm 2's ciphertexts or trusted state. Compare and P1/P2 run
     under the same lock; stale submissions never enter the protocol queue.
     """
+    from primitive.sme import SMESlots
+
     from . import p1p2
     from .cprf_adapter import TableNotAuthorized
-    from .split import _slots_from_wire
 
     def authorized_world(table_id):
         tid = bytes.fromhex(table_id)
@@ -123,15 +124,21 @@ def _serve(connection, tables, protocol_lock, client_id):
                         worlds = [authorized_world(r['table_id']) for r in requests]
                         if 'counter_state' not in message:
                             raise ValueError("insert requires the public counter snapshot used by Client P1")
-                        if message['counter_state'] != _counter_state(host):
+                        snapshot = _counter_state(host)
+                        if message['counter_state'] != snapshot:
                             raise p1p2.StaleCounterState("counter state changed; rebuild P1 from current public state")
+                        # Slot IDs are already in the verified snapshot; send only the points.
+                        slot_ids = tuple(bytes.fromhex(t) for t in sorted(snapshot["ct_db"]))
                         with p1p2.p1_batch(first.enclave):
                             for request, world in zip(requests, worlds):
+                                points = request["ct_shifted"]
+                                if not isinstance(points, list) or len(points) != len(slot_ids):
+                                    raise p1p2.P1P2Error("P1 slot count differs from the public counter snapshot")
                                 req = p1p2.P1Request(seq_u=request["seq_u"], table_id=world.table_id,
-                                    record=request["record"], op=request["op"],
+                                    record=request["record"], op=request.get("op", "add"),
                                     record_id=bytes.fromhex(request["record_id"]),
                                     rho=bytes.fromhex(request["rho"]),
-                                    ct_shifted=_slots_from_wire(request["ct_shifted"]))
+                                    ct_shifted=SMESlots({t: bytes.fromhex(p) for t, p in zip(slot_ids, points)}))
                                 p1p2.enclave_accept_p1(world.enclave, host, req, client_id=client_id)
                             report = p1p2.enclave_p2_maintain(worlds[-1].enclave, host)
                         # Operator diagnostics (plaintext c_T/cr/SME counters)

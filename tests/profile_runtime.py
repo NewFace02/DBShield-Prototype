@@ -44,7 +44,7 @@ def install_worker(timing):
     timing.wrap(p1p2, 'enclave_accept_p1', 'Enclave.P1')
     timing.wrap(p1p2, 'enclave_p2_maintain', 'Enclave.P2')
     timing.wrap(Enclave, 'node_states', 'Enclave.node_states')
-    timing.wrap(edb_block, 'index_entries', 'Enclave.index_entries')
+    timing.wrap(edb_block, 'xor_entries', 'Enclave.index_masks')
     timing.wrap(query, 'execute', 'Enclave.query_plan')
     timing.wrap(query, 'compute', 'Enclave.compute')
     timing.wrap(Enclave, '_decrypt_row', 'Enclave.decrypt_row')
@@ -110,19 +110,16 @@ def install_host(timing):
     from dbshield.roles import Host
     from dbshield import edb_block
     timing.wrap(Host, 'fetch_rows_by_token', 'Host.SCEMM_search')
-    timing.wrap(edb_block, 'index_entries', 'Host.rebuild_encode')
-    from dbshield.pg_backend import PgBackend, PgBlockStore, PgEMM
+    timing.wrap(edb_block, 'xor_entries', 'Host.index_masks')
+    from dbshield.rocks_backend import RocksBackend, _Store
     timing.wrap(HostService, 'handle', lambda self, req: 'Host.' + req['op'])
     timing.wrap(HostService, 'complete_response', 'Host.after_delivery')
-    timing.wrap(PgBlockStore, 'put_many', 'PostgreSQL.blocks_bulk')
-    timing.wrap(PgBlockStore, 'put_items', 'PostgreSQL.blocks_stream')
-    timing.wrap(PgBlockStore, 'get', 'PostgreSQL.header_get')
-    timing.wrap(PgBlockStore, 'get_many', 'PostgreSQL.entries_get')
-    timing.wrap(PgBlockStore, 'delete_many', 'PostgreSQL.blocks_delete')
-    timing.wrap(PgEMM, 'put_many', 'PostgreSQL.rows_bulk')
-    timing.wrap(PgBackend, 'release_snapshot', 'PostgreSQL.release_commit')
-    timing.wrap(PgBackend, 'fetchmany', 'PostgreSQL.select_sql')
-    timing.wrap(PgBackend, '_fetch_reader', 'PostgreSQL.select_sql_parallel')
+    timing.wrap(_Store, 'put_many', 'RocksDB.put_many')
+    timing.wrap(_Store, 'put_rebuilt', 'RocksDB.put_rebuilt')
+    timing.wrap(_Store, 'delete_consumed', 'RocksDB.delete_consumed')
+    timing.wrap(_Store, 'get', 'RocksDB.get')
+    timing.wrap(_Store, 'get_many', 'RocksDB.get_many')
+    timing.wrap(RocksBackend, 'release_snapshot', 'RocksDB.write_sync')
     original_stats = HostService.rpc_stats
     def stats(self, request):
         return dict(original_stats(self, request), test_host_timing=timing.report())

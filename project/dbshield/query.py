@@ -25,6 +25,8 @@ def _scale(domains, ref):
 
 
 def _check_arguments(domain, op, args):
+    if domain is not None and not domain.filterable:
+        raise ValueError(f"{domain.column}: column has no filter index")
     if isinstance(domain, TextDomain) or (domain is None and any(isinstance(v, str) for v in args)):
         if op not in ('=', '=='):
             raise ValueError("text columns support equality only")

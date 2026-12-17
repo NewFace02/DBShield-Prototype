@@ -135,9 +135,7 @@ class SCEMM:
 
         This is a protocol-preserving engineering optimization.  It computes the
         same result as repeated ``search(token, with_op=...)`` calls, but uses
-        the backing store's ``get_many`` method when available, which is much
-        faster for PostgreSQL-backed EMM when thousands of row tokens must be
-        resolved.
+        the backing store's ``get_many`` method to resolve a page of row tokens.
 
         Returns:
             dict mapping each valid byte token to the corresponding Search

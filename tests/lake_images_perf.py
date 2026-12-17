@@ -1,4 +1,4 @@
-"""Distinct real images through Lake, PostgreSQL and Gramine Direct; no OCR."""
+"""Distinct real images through Lake, RocksDB and Gramine Direct; no OCR."""
 from pathlib import Path
 from contextlib import closing
 import argparse
@@ -11,7 +11,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'project')]
-from benchmark_support import private_postgres
+from benchmark_support import benchmark_state
 from deploy.gramine.runtime import DirectRuntime
 from dbshield.cprf_adapter import TableNotAuthorized
 from lake import Lake, LocalFileBlobStore
@@ -34,7 +34,7 @@ def run(source, output, count, batch, *, state_dir=None):
     result = dict(completed=False, images=count, batch=batch, hardware_tee=False,
                   source=manifest['source_page'], pipeline=True, checks={}, timings={})
     checks, timings = result['checks'], result['timings']
-    with private_postgres(prefix='dbshield-images-', state_dir=state_dir) as (state, dsn):
+    with benchmark_state(prefix='dbshield-images-', state_dir=state_dir) as state:
         result['state_directory'] = str(state)
         inputs = state / 'inputs'
         inputs.mkdir()
@@ -49,7 +49,7 @@ def run(source, output, count, batch, *, state_dir=None):
                 raise ValueError('source image mismatch: ' + name)
             shutil.copyfile(path, inputs / name)
         result['plaintext_bytes'] = sum((inputs / f['file']).stat().st_size for f in files)
-        options = dict(passphrase=password, pg_dsn=dsn, pg_namespace='lake_images')
+        options = dict(passphrase=password, rocks_path=state / 'rocksdb')
         with DirectRuntime(output=output / 'runtime', schemas=list(schemas.values()),
                            domains=domains, clients=grants, **options) as rt:
             result['processes'] = rt.process_info()
@@ -123,7 +123,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=ROOT/'benchmarks/data/images')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--state-dir', type=Path, help='parent directory for PostgreSQL, Lake and checkpoints')
+    parser.add_argument('--state-dir', type=Path, help='parent directory for RocksDB, Lake and checkpoints')
     parser.add_argument('--images', type=int, default=4096)
     parser.add_argument('--batch', type=int, default=128)
     args = parser.parse_args()
